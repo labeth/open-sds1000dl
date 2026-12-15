@@ -104,7 +104,7 @@ func Run() int {
 	return 0
 }
 
-// composition is the SDS1000CML+'s parts the core's application runs over
+// composition is the SDS1000DL+'s parts the core's application runs over
 // its HAL cycle: the board, its own decoded streams, the analog front end
 // and the levels its DACs hold (kept beside the instrument model), and the
 // UI model and SCPI handler they wire to one another.
@@ -304,7 +304,7 @@ func setMemoryBackstop() {
 	debug.SetMemoryLimit(max(int64(ms.Sys)+32<<20, memBackstopMin)) //nolint:gosec // G115: the process memory, far below 2^63
 }
 
-// options are the SDS1000CML+'s parts of the core's application over its
+// options are the SDS1000DL+'s parts of the core's application over its
 // HAL cycle: its power-on state and the state kept beside the model, its
 // UI model's hardware facts, its LCD, its SCPI dialect on VXI-11, its web
 // scope on :8080, and the settings file's level code.

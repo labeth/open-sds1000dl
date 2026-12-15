@@ -16,10 +16,10 @@ module decoded_event_reader #(parameter AW=0,COMPACT_IDENTITY=0)(
 );
  localparam DEPTH=1<<AW,PW=AW==0?1:AW;
  localparam STORED_BITS=COMPACT_IDENTITY ? 192 : 256;
- (* ramstyle="M9K" *) reg [STORED_BITS-1:0] mem[0:DEPTH-1];
  reg [PW-1:0] wr=0,rd=0;
  reg [AW:0] used=0;
- reg [STORED_BITS-1:0] ram_data=0,forward_data=0;
+ reg [STORED_BITS-1:0] forward_data=0;
+ wire [STORED_BITS-1:0] ram_q;
  reg forward_valid=0;
  reg identity_seen=0,identity_fault=0;
  reg [31:0] held_epoch=0,head_sequence=0,next_sequence=0;
@@ -29,7 +29,7 @@ module decoded_event_reader #(parameter AW=0,COMPACT_IDENTITY=0)(
  wire offered=event_valid && event_ready;
  wire insert=offered && identity_ok;
  wire [PW-1:0] next_rd=AW==0 ? 0 : (remove ? rd+1'b1 : rd);
- wire [STORED_BITS-1:0] stored_head=forward_valid ? forward_data : ram_data;
+ wire [STORED_BITS-1:0] stored_head=forward_valid ? forward_data : ram_q;
  wire [STORED_BITS-1:0] stored_input=COMPACT_IDENTITY ? {event_data[255:96],event_data[31:0]} : event_data;
  wire [255:0] head=COMPACT_IDENTITY ? {stored_head[191:32],head_sequence,held_epoch,stored_head[31:0]} : stored_head;
  assign available=used!=0 && !reset;
@@ -37,10 +37,23 @@ module decoded_event_reader #(parameter AW=0,COMPACT_IDENTITY=0)(
  assign count=used;
  assign data=available ? head[16*cursor+:16] : 16'd0;
  always @(posedge clk)begin
-  ram_data<=mem[next_rd];
   forward_valid<=insert && wr==next_rd;
-  if(insert)begin mem[wr]<=stored_input;forward_data<=stored_input;end
+  if(insert)forward_data<=stored_input;
  end
+ // AW=0 keeps its one entry in registers, not in a whole M9K.
+ generate if(AW==0)begin:single
+  reg [STORED_BITS-1:0] held=0;
+  always @(posedge clk)if(insert)held<=stored_input;
+  assign ram_q=held;
+ end else begin:ram
+  (* ramstyle="M9K" *) reg [STORED_BITS-1:0] mem[0:DEPTH-1];
+  reg [STORED_BITS-1:0] q=0;
+  always @(posedge clk)begin
+   q<=mem[next_rd];
+   if(insert)mem[wr]<=stored_input;
+  end
+  assign ram_q=q;
+ end endgenerate
  always @(posedge clk)begin
   if(reset)begin wr<=0;rd<=0;used<=0;cursor<=0;error<=0;identity_seen<=0;identity_fault<=0;head_sequence<=0;next_sequence<=0;held_epoch<=0;end
   else begin

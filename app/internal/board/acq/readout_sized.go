@@ -13,7 +13,7 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// recordContent is what record m holds: two 2 ns samples a word are the
+// recordContent is what record m holds: two full-rate samples a word are the
 // full rate, any other word a decimated sample; peak pairs of either are
 // the fabric's bucketed reads.
 // TRLC-LINKS: REQ-SDS-010

@@ -17,8 +17,8 @@ import (
 // programmed trigger, the decoded-event queue's epoch.
 type trigState struct {
 	caps       Caps
-	offsets    *[2][5]float64 // the converter cores' offsets in codes; nil: none measured
-	parts      [2]trigPart    // what Program staged last (parts[cur]) and the next one's buffer
+	offsets    *[2][lanes]float64 // the converter cores' offsets in codes; nil: none measured
+	parts      [2]trigPart        // what Program staged last (parts[cur]) and the next one's buffer
 	cur        int
 	free       bool // parts[cur] runs free (TriggerSpec.FreeRun)
 	norm       bool // parts[cur]'s sweep is not AUTO
@@ -114,7 +114,7 @@ func (b *Board) CodeVolts(ch int, code float64) float64 { return b.levelScale(ch
 type trigInputs struct {
 	scale       [2]sample.Scale
 	caps        Caps
-	offsets     [2][5]float64
+	offsets     [2][lanes]float64
 	haveOffsets bool
 }
 
@@ -190,6 +190,9 @@ func (b *Board) trigConfig(s *hal.TriggerSpec, in *trigInputs, tp *trigPart) err
 	}
 	if len(g.Zones) != 0 {
 		z, delayS, why := b.planZones(g.Zones, in)
+		if !b.trig.caps.Qualifier && !s.FreeRun {
+			return notOnBoard("zone trigger", "it needs the qualifier FPGA image")
+		}
 		if why != "" && !s.FreeRun {
 			return hal.Refuse("zone trigger", why)
 		}
@@ -220,7 +223,7 @@ func (b *Board) nodeConfig(g *hal.TrigStage, in *trigInputs, ch int, c *sramcapt
 		return nil
 	case hal.NodePulse, hal.NodeSlope, hal.NodeVideo:
 		if !caps.Qualifier {
-			return hal.Refuse(g.Node.String()+" trigger", "this FPGA image has no pulse, slope or video trigger")
+			return notOnBoard(g.Node.String()+" trigger", "it needs the qualifier FPGA image")
 		}
 		return b.qualConfig(g, in, ch, c)
 	case hal.NodeProtocol, hal.NodeSymbol, hal.NodeSequence, hal.NodeFrameStart:
@@ -270,6 +273,9 @@ func (b *Board) busConfig(bus *prototrig.Bus, in *trigInputs, c *sramcapture.Con
 	}
 	b.PlanSerial(c, p, false, arinc)
 	if !c.Normal && !free {
+		if image := ProtocolImage(p); image != "" && !b.HasImage(image) {
+			return notOnBoard("serial trigger", "this trigger needs the "+imageCalled(image)+" FPGA image")
+		}
 		return hal.Refuse("serial trigger", "no receiver of this FPGA image takes the request")
 	}
 	return nil

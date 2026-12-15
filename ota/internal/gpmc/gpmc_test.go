@@ -27,8 +27,8 @@ func TestEncodeAccess(t *testing.T) {
 
 // TRLC-LINKS: REQ-SDS-103
 func TestDecodeValue(t *testing.T) {
-	if got := DecodeValue([6]byte{1, 0, 0x12, 0, 0x52, 0x00}); got != VersionMagic {
-		t.Errorf("decode = 0x%04x, want 0x%04x", got, VersionMagic)
+	if got := DecodeValue([6]byte{1, 0, 0x12, 0, 0x52, 0x00}); got != CMLPlusVersion {
+		t.Errorf("decode = 0x%04x, want 0x%04x", got, CMLPlusVersion)
 	}
 	if got := DecodeValue([6]byte{1, 0, 0, 0, 0xff, 0x07}); got != 0x07ff {
 		t.Errorf("decode = 0x%04x, want 0x07ff", got)
@@ -59,5 +59,20 @@ func TestInvalidPlaneRejected(t *testing.T) {
 	}
 	if _, err := r.Read(2, 0x12); err == nil {
 		t.Error("plane 2 must be rejected")
+	}
+}
+
+// TRLC-LINKS: REQ-SDS-103
+func TestIsBoardVersion(t *testing.T) {
+	for _, c := range []struct {
+		v    uint16
+		want bool
+	}{
+		{0x0031, true}, {0x1231, true}, {0xff31, true},
+		{CMLPlusVersion, false}, {0x0000, false}, {0x3100, false}, {0xffff, false},
+	} {
+		if got := IsBoardVersion(c.v); got != c.want {
+			t.Errorf("IsBoardVersion(0x%04x) = %v, want %v", c.v, got, c.want)
+		}
 	}
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# open-sds1000cml diagnostics stick: the factory firmware runs this file from
+# open-sds1000dl diagnostics stick: the factory firmware runs this file from
 # the stick's root at boot (its own USB hook). It starts the collector in the
 # background and returns at once, so the factory firmware boots as always; the
 # collector waits for the factory app, then leaves one archive on the stick.

@@ -15,12 +15,16 @@
 //	otactl -tcp 192.168.1.209:5900 update-app ./app-arm
 //	otactl -tcp 192.168.1.209:5900 update-agent ./agent-arm
 //	otactl power -shelly 192.168.1.223 cycle
+//	otactl launch 192.168.1.209                    # vendor versions without the USB hook
 //
 // ENGMODEL-OWNER-UNIT: FU-OTA-OTACTL
 package main
 
 import (
+	"fmt"
+	"io"
 	"os"
+	"strings"
 
 	"github.com/labeth/open-dso-core/supervisor/otactl"
 
@@ -34,10 +38,48 @@ const defaultStageDir = "/usr/bin/siglent/usr/media/U-disk0/agent-slots/staging"
 
 // TRLC-LINKS: REQ-SDS-109, REQ-SDS-110, REQ-SDS-111, REQ-SDS-112, REQ-SDS-175
 func main() {
-	os.Exit(otactl.Run(os.Args[1:], os.Stdout, os.Stderr, options()))
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// options are the SDS1000CML+'s: its build and its stick's staging.
+// run is the core's otactl with this scope's launch command in front of it.
+// TRLC-LINKS: REQ-SDS-175
+func run(args []string, stdout, stderr io.Writer) int {
+	la, ok, err := parseLaunch(args)
+	if ok {
+		if err == nil {
+			err = launch(la, stdout)
+		}
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		return 0
+	}
+	code := otactl.Run(args, stdout, stderr, options())
+	if wantsUsage(args) {
+		_, _ = fmt.Fprint(stderr, launchUsage)
+	}
+	return code
+}
+
+// wantsUsage reports whether the core printed its usage: no command, or -h.
+// TRLC-LINKS: REQ-SDS-175
+func wantsUsage(args []string) bool {
+	if len(args) == 0 {
+		return true
+	}
+	for _, a := range args {
+		if a == "-h" || a == "-help" || a == "--help" {
+			return true
+		}
+		if !strings.HasPrefix(a, "-") {
+			return false
+		}
+	}
+	return false
+}
+
+// options are the SDS1000DL+'s: its build and its stick's staging.
 // TRLC-LINKS: REQ-SDS-175
 func options() otactl.Options {
 	return otactl.Options{

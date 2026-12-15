@@ -1,4 +1,4 @@
-// Package webscope is the SDS1000CML+ as the shared web server sees it: the
+// Package webscope is the SDS1000DL+ as the shared web server sees it: the
 // core's web scope (scopeweb) over this scope's engine, frame fan-out,
 // vertical front end and panel controller, with the hooks for the state the
 // engine keeps outside the core's instrument model, and the scope's own
@@ -21,6 +21,7 @@ import (
 	"github.com/labeth/open-dso-core/webserver/wire"
 	"github.com/labeth/open-sds1000dl/app/internal/buildinfo"
 	engine "github.com/labeth/open-sds1000dl/app/internal/scopeapi"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 // Engine is the engine surface the web server needs (the setters come from
@@ -129,7 +130,7 @@ type busSampler interface {
 	LeaseBusSamples(float64, time.Duration)
 }
 
-// Scope is the SDS1000CML+ as webserver.Scope: the core's web scope
+// Scope is the SDS1000DL+ as webserver.Scope: the core's web scope
 // (scopeweb) over this scope's engine, with the hooks for what the engine
 // still keeps outside the core's instrument model. The status document is
 // the engine's own counters (engine.Stats) and the front end's state; the
@@ -188,7 +189,8 @@ type FPGAStacker interface {
 }
 
 // capsOfThisScope completes the HAL's projection with what this engine
-// serves: the four trigger types it programs, 25 codes a division, its five
+// serves: the trigger type it programs (the edge: the SDS1000DL+ has no
+// qualifier image), 25 codes a division, its five
 // acquisition modes, its record depths, the 20 MHz limit, the 1 MΩ input
 // and the five F-keys (the page's own assumptions of a scope without caps,
 // so its page is the same with them), and the setup memory this adapter
@@ -199,10 +201,10 @@ func (s *Scope) capsOfThisScope(c *wire.Caps) {
 		c.Features["setups"] = wire.Feature{OK: true, Slots: panel.SetupSlots}
 	}
 	c.Vertical.BWLimits = []string{"full", "20M"}
-	c.Trigger.Types = []string{"edge", "pulse", "slope", "video"}
+	c.Trigger.Types = []string{"edge"}
 	c.Codes.CodesPerDiv = 25
 	c.Acquisition.Modes = []string{"normal", "average", "eres", "peak", "precision"}
-	c.Timebase.Depths = []int{2048, 6144, 14336, 20480}
+	c.Timebase.Depths = []int{2048, 6144, 14336, int(sramcapture.SamplesPerChannel)}
 	c.Vertical.Impedances = []string{"1M"}
 	c.UI.FKeys = 5
 }
@@ -260,7 +262,7 @@ type extensionHolder interface {
 	SetExtensions([]hal.Extension)
 }
 
-// New is the SDS1000CML+ scope over the engine sc and the board's levels lv;
+// New is the SDS1000DL+ scope over the engine sc and the board's levels lv;
 // fe and panel may be nil, and screen renders the LCD as a PNG.
 // TRLC-LINKS: REQ-SDS-161, REQ-SDS-162, REQ-SDS-163, REQ-SDS-164
 func New(sc Engine, fe Analog, lv Levels, panel Panel, screen func() []byte, opts ...Option) *Scope {

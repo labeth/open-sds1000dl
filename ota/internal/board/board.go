@@ -1,4 +1,4 @@
-// Package board is the SDS1102CML+'s side of the core update supervisor
+// Package board is the SDS1000DL+'s side of the core update supervisor
 // (open-dso-core/supervisor/agent): the boot descriptors the boot chain opens
 // (/dev/Gpmc and /dev/fpga_key: a fresh open() faults, closing the last
 // holder frees the chip select), the factory app's takeover over its own
@@ -59,7 +59,7 @@ type gpmcReader interface {
 	FillFrozen(pairs int, gap time.Duration) (bool, []uint16, error)
 }
 
-// Board is the SDS1102CML+ under the core supervisor.
+// Board is the SDS1000DL+ under the core supervisor.
 // TRLC-LINKS: REQ-SDS-122
 type Board struct {
 	cfg *config.Config

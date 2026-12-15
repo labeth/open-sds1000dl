@@ -1,6 +1,6 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-PANEL
 
-// Package panel is the SDS1000CML+'s front panel as the core UI model sees
+// Package panel is the SDS1000DL+'s front panel as the core UI model sees
 // it (the board's Input): the key matrix read through the engine's owner
 // on SIGIO from /dev/fpga_key, the knobs' quadrature and acceleration, and
 // the lamp latch. It turns the matrix into key and knob events under the

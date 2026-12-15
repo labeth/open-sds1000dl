@@ -47,7 +47,7 @@ type RollPlan struct {
 // TRLC-LINKS: REQ-SDS-010
 func PlanRoll(tdiv float64) RollPlan {
 	span := 10 * tdiv
-	p := RollPlan{Log: 4, SampleS: 32e-9, Group: 1}
+	p := RollPlan{Log: 4, SampleS: FinestDecimatedS, Group: 1}
 	for p.Log < 20 && span/p.SampleS > rollScreenSamples {
 		p.Log++
 		p.SampleS *= 2
@@ -56,7 +56,7 @@ func PlanRoll(tdiv float64) RollPlan {
 	p.Group = max(1, int(math.Ceil(span/hwS/rollScreenSamples)))
 	p.SampleS = hwS * float64(p.Group)
 	p.Screen = int(math.Max(2, math.Round(span/p.SampleS)))
-	p.Chunk = max(8, min(int(math.Round(rollChunkS/hwS)), p.Screen*p.Group))
+	p.Chunk = max(8, min(int(math.Round(rollChunkS/hwS)), p.Screen*p.Group, int(sramcapture.Words)))
 	return p
 }
 

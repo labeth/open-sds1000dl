@@ -289,7 +289,7 @@ func (p softPlan) wordRate() float64 {
 	if p.bits {
 		return decode.StreamBitsWordRate(p.period)
 	}
-	return 500e6 / float64(uint64(1)<<p.log)
+	return sramcapture.SampleRateHz / float64(uint64(1)<<p.log)
 }
 
 // pace is the plan's stream pace for sramcapture: the digital period; the
@@ -314,7 +314,7 @@ func (s *softStream) setTiming(p softPlan) {
 		s.ordStep = float64(2 * p.period)
 		return
 	}
-	s.sampleS = float64(uint64(1)<<p.log) * 2e-9 / 2
+	s.sampleS = float64(uint64(1)<<p.log) * sramcapture.SampleS / 2
 	s.ordStep = float64(uint64(1) << (p.log - 1))
 }
 
@@ -338,7 +338,7 @@ func softGapFreeLog(name string, baud int, overdrive bool) (int, bool) {
 func softCaptureLog(feature float64) uint8 {
 	log := uint8(0)
 	for l := uint8(4); l <= 12; l++ {
-		if float64(uint64(1)<<l)*2e-9*8 > feature {
+		if float64(uint64(1)<<l)*sramcapture.SampleS*8 > feature {
 			break
 		}
 		log = l
@@ -398,7 +398,7 @@ func (d *DecodedStreams) beginSoftStream(ctx context.Context, p SerialParams, tr
 			want = acq.ImageStream
 		}
 		if !d.h.hasImages() || !d.h.hasImage(want) {
-			return nil, fmt.Errorf("this build has no %s FPGA image to stream %s", want, dec.Name)
+			return nil, fmt.Errorf("not on the SDS1000DL+: streaming %s needs the %s FPGA image", dec.Name, want)
 		}
 		d.h.soundYield()
 		if err := d.h.memory().Halt(ctx); err != nil {
@@ -1347,7 +1347,7 @@ func (d *DecodedStreams) softRecordConfig(s *softStream, words uint32, log uint8
 func (d *DecodedStreams) softArmRecord(s *softStream) {
 	s.phase = softDone
 	if !d.h.hasImage(acq.ImageQualify) {
-		s.err = errors.New("no qualify FPGA image for the record")
+		s.err = errors.New("not on the SDS1000DL+: the record needs the qualify FPGA image")
 		return
 	}
 	if d.h.protocolImage() != acq.ImageQualify {
@@ -1405,9 +1405,9 @@ func (d *DecodedStreams) softArmCapture(s *softStream, feature, longest float64)
 	}
 	// A frame is handed out once Close follows it, and the first only after
 	// a quiet Close: a record holds eight, so most of its frames come out.
-	wordS := float64(uint64(1)<<log) * 2e-9
+	wordS := float64(uint64(1)<<log) * sramcapture.SampleS
 	if log == 0 {
-		wordS = 4e-9
+		wordS = sramcapture.RawWordS
 	}
 	need := 8 * s.quiet
 	if decode.StreamEdgeFramed(s.proto) {
@@ -1453,7 +1453,7 @@ func (d *DecodedStreams) softCapture(s *softStream) {
 	}
 	if !m.Frozen || !m.Ready {
 		// Fill the record's history first, then give the trigger a moment.
-		fill := time.Duration(float64(s.capCfg.PreWords) * float64(uint64(1)<<s.capCfg.DecimationLog2) * 4e-9 * float64(time.Second))
+		fill := time.Duration(float64(s.capCfg.PreWords) * float64(uint64(1)<<s.capCfg.DecimationLog2) * sramcapture.RawWordS * float64(time.Second))
 		if s.capCfg.DecimationLog2 != 0 {
 			fill /= 2 // a decimated word is one sample
 		}
@@ -1505,10 +1505,10 @@ func (d *DecodedStreams) softCapture(s *softStream) {
 	}
 	// The record ended about when it was seen frozen: place it there on the
 	// stream's clock, after the last one.
-	first := uint64(math.Max(0, end.Sub(s.start).Seconds()-span) / 2e-9)
+	first := uint64(math.Max(0, end.Sub(s.start).Seconds()-span) / sramcapture.SampleS)
 	first = max(first, s.nextOrd)
 	s.sampleS = 1 / m.SampleRateHz
-	s.ordBase, s.ordStep = float64(first), s.sampleS/2e-9
+	s.ordBase, s.ordStep = float64(first), s.sampleS/sramcapture.SampleS
 	s.nextOrd = s.ord(uint64(n)) + 1 //nolint:gosec // G115: n is a sample count
 	cutN := 0
 	if decode.StreamEdgeFramed(s.proto) {

@@ -1,7 +1,8 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-ENGINE
 
-// Package acq is the SDS1000CML+'s acquisition board: the SRAM capture
-// fabric, its FPGA images, the MAX V's panel and DAC words, behind the HAL
+// Package acq is the SDS1000DL+'s acquisition board: the record capture
+// fabric (the CML+'s SRAM capture protocol over the FPGA's on-chip record),
+// its FPGA image, the MAX V's panel and DAC words, behind the HAL
 // (open-dso-core/hal) the engine's owner loop drives.
 //
 // Setters stage; Acquirer.Arm commits the staged capture (plan and trigger
@@ -24,7 +25,7 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// Board is the SDS1000CML+ behind the HAL.
+// Board is the SDS1000DL+ behind the HAL.
 type Board struct {
 	mem   Memory // nil without the SRAM fabric (the register-path tests)
 	panel panelPort
@@ -286,7 +287,7 @@ func (b *Board) Stacker() (hal.Stacker, bool) {
 	return (*stackerFacet)(b), true
 }
 
-// Segments reports no segmented memory: the SDS1000CML+ has none, nor a
+// Segments reports no segmented memory: the SDS1000DL+ has none, nor a
 // counter, a logic probe or a generator.
 // TRLC-LINKS: REQ-SDS-001
 func (b *Board) Segments() (hal.Segments, bool) { return nil, false }

@@ -36,6 +36,10 @@ type adoptedRecord struct {
 	cfg sramcapture.Config
 }
 
+// ErrNoBusStream is the BUS stream refused on a board without the external
+// SRAM it streams through.
+var ErrNoBusStream = errors.New("not on the SDS1000DL+: the BUS stream needs the external SRAM and its stream images")
+
 // ErrLevelsLearning is a stream refused while the ARINC 429 levels are
 // learned: the core's.
 var ErrLevelsLearning = core.ErrLevelsLearning
@@ -46,6 +50,12 @@ var ErrLevelsLearning = core.ErrLevelsLearning
 // capture. value is the unit StreamOnValue matches.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func (d *DecodedStreams) BeginDecodedStream(ctx context.Context, p SerialParams, trig StreamTrigger, value int) (sramcapture.RecordIdentity, error) {
+	if !d.h.hasImage(acq.ImageStream) {
+		// The BUS stream runs gap-free through the external SRAM (the decoded
+		// events' ring, the stream and bits images' drum), which the
+		// SDS1000DL+ does not have: refused, never emulated by captures.
+		return sramcapture.RecordIdentity{}, ErrNoBusStream
+	}
 	p.Bytes, p.Addr, p.RW = nil, -1, 2
 	if acq.SymbolProtocol(p.Proto) {
 		// ADR-STREAM-SOFT-DECODE: the symbol trigger's image has no decoded

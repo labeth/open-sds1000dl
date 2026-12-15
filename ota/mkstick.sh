@@ -1,10 +1,13 @@
 #!/bin/sh
-# mkstick.sh — build a ready-to-run open-sds1000cml USB boot stick.
+# mkstick.sh — build a ready-to-run open-sds1000dl USB boot stick.
 #
-# The SDS1000CML+ firmware, at boot, mounts a USB stick at
+# The SDS1000DL+ vendor firmware (6.02.01.10R2 and later) mounts a USB stick at
 #   /usr/bin/siglent/usr/media/U-disk0   (device node /dev/sda1)
-# and runs  startup.sh  from its root. For the firmware to see it, the stick
-# MUST be:
+# and runs  startup.sh  from its root, once per vendor-app lifetime (at boot
+# with the stick in, or at the first hotplug). Vendor 6.02.01.08/.09 have no
+# such hook: there `otactl launch <ip>` starts startup.sh through the vendor
+# app's SHELLCMD over VXI-11 (spec 01 §2.2). For the firmware to see the stick,
+# it MUST be:
 #   * partitioned with an MBR (msdos) table — NOT GPT;
 #   * a single primary partition of type 0x0c (FAT32 LBA), FAT32-formatted;
 #   * that partition is what comes up as /dev/sda1 on the instrument.
@@ -16,8 +19,8 @@
 # deploy needed. (Update the app later over the network with `otactl update-app`.)
 #
 # Workflow: run this ON YOUR COMPUTER to build + populate the stick, then move
-# the stick to the scope and REBOOT it (the firmware reads the stick only at
-# boot). Then `ota/checkdev.sh <ip>` to confirm it came up.
+# the stick to the scope and REBOOT it (the hook runs once per vendor-app
+# lifetime; on .08/.09 run `otactl launch <ip>` after boot). Then `ota/checkdev.sh <ip>` to confirm it came up.
 #
 # USAGE
 #   ota/mkstick.sh <mountpoint>          build + copy onto an already-mounted,
@@ -114,7 +117,7 @@ populate() {
 # Build a release ZIP whose CONTENTS unzip onto the root of a FAT32 stick.
 zip_stick() {
   out=$1
-  [ -n "$out" ] || out="$here/dist/open-sds1000cml-$(ver)-usb.zip"
+  [ -n "$out" ] || out="$here/dist/open-sds1000dl-$(ver)-usb.zip"
   mkdir -p "$(dirname "$out")"
   # Make the output path ABSOLUTE — zip runs inside the staging tmpdir below, so a
   # relative path would resolve against that (and fail). (release-review B1.)

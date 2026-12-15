@@ -19,30 +19,26 @@ LDFLAGS := -s -w \
   -X github.com/labeth/open-sds1000dl/app/internal/buildinfo.Built=$(BUILT)
 
 DIST := dist
-# The nine shipping FPGA images (fpga/bitstreams, built by fpga/build.ts), each
-# embedded as internal/fpgaload/<name>.rbf. To try a new FPGA build, point one
-# at it (PACKET_RBF=...): a test build, not a shipping one. Every image is
-# required: the app has one way to run, with all its images.
+# The SDS1000DL+'s one FPGA image (fpga/bitstreams, built by fpga/build.ts),
+# embedded as internal/fpgaload/general.rbf. To try a new FPGA build, point
+# RBF at it: a test build, not a shipping one. The image is required: the app
+# has one way to run.
 RBF         ?= ../fpga/bitstreams/general.rbf
-STACK_RBF   ?= ../fpga/bitstreams/stacking.rbf
-PACKET_RBF  ?= ../fpga/bitstreams/packet.rbf
-LINE_RBF    ?= ../fpga/bitstreams/line.rbf
-FRAME_RBF   ?= ../fpga/bitstreams/frame.rbf
-STREAM_RBF  ?= ../fpga/bitstreams/stream.rbf
-BITS_RBF    ?= ../fpga/bitstreams/bits.rbf
-QUALIFY_RBF ?= ../fpga/bitstreams/qualify.rbf
-FAST_RBF    ?= ../fpga/bitstreams/fast.rbf
 # embedded name : source
-IMAGES := general:$(RBF) stack:$(STACK_RBF) packet:$(PACKET_RBF) line:$(LINE_RBF) frame:$(FRAME_RBF) \
-  stream:$(STREAM_RBF) bits:$(BITS_RBF) qualify:$(QUALIFY_RBF) fast:$(FAST_RBF)
+IMAGES := general:$(RBF)
 TAGS := $(foreach i,$(IMAGES),with$(firstword $(subst :, ,$(i)))bitstream)
+# The converters' encode clock (sramcapture.EncodeHz): 100 MHz by default (the
+# bench build); ENCODE=125 builds for a DL+ unit's 125 MHz.
+ifeq ($(ENCODE),125)
+TAGS += dl125
+endif
 
 .PHONY: all app app-release test vet clean
 
 all: app
 
-# app: the ARMv7 static binary with every FPGA image embedded. It loads the
-# general image at startup with LCD progress and verifies the SRAM transport
+# app: the ARMv7 static binary with the FPGA image embedded. It loads the
+# general image at startup with LCD progress and verifies the record transport
 # before acquiring. Refuses to build without an image or with one of the wrong
 # size: an EP4CE10 image is 368011 bytes uncompressed, and from a quarter of
 # that up compressed (fpgaload.validLen; the images ship compressed, which
@@ -54,7 +50,7 @@ app:
 	    { echo "app: $$f is $$s bytes, not an EP4CE10 .rbf"; exit 1; }; \
 	  cp "$$f" internal/fpgaload/$$n.rbf; done
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
-	  go build -trimpath -buildvcs=false -tags "$(TAGS)" -ldflags "$(LDFLAGS)" -o $(DIST)/app-arm ./cmd/app
+	  go build -trimpath -buildvcs=false -tags "$(strip $(TAGS))" -ldflags "$(LDFLAGS)" -o $(DIST)/app-arm ./cmd/app
 	@echo "app: $(DIST)/app-arm embeds $(foreach i,$(IMAGES),$(lastword $(subst :, ,$(i))))"
 
 # app-release: the same build (the name the stick and release scripts use).

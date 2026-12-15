@@ -10,24 +10,28 @@ import (
 
 	"github.com/labeth/open-dso-core/dsp"
 	core "github.com/labeth/open-dso-core/engine"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
+
+// lanes is the converter cores interleaved on one channel.
+const lanes = sramcapture.Lanes
 
 // InterleaveCalibration contains measured offset, gain and aperture corrections.
 // Revision 11 does not expose a converter-phase tag. Match the measured joint
 // two-channel offset fingerprint to its cyclic rotation, or leave data alone.
-// A mismatching input (including a strong Fs/5 signal) must not be calibrated
+// A mismatching input (including a strong Fs/lanes signal) must not be calibrated
 // by estimating and subtracting its own phase averages.
 // TRLC-LINKS: REQ-SDS-016
 type InterleaveCalibration struct {
-	Vdiv         [2]float64    `json:"vdiv"`
-	VerifiedVdiv [2][]float64  `json:"verified_vdiv,omitempty"`
-	Offset       [2][5]float64 `json:"offset"`
-	Gain         [2][5]float64 `json:"gain,omitempty"`
-	GainOffset   [2][5]float64 `json:"gain_offset,omitempty"`
-	GainVdiv     [2]float64    `json:"gain_vdiv,omitempty"`
-	TimingNs     [2][5]float64 `json:"timing_ns,omitempty"`
-	TimingVdiv   [2]float64    `json:"timing_vdiv,omitempty"`
-	table        [2][2][5][256]uint16
+	Vdiv         [2]float64        `json:"vdiv"`
+	VerifiedVdiv [2][]float64      `json:"verified_vdiv,omitempty"`
+	Offset       [2][lanes]float64 `json:"offset"`
+	Gain         [2][lanes]float64 `json:"gain,omitempty"`
+	GainOffset   [2][lanes]float64 `json:"gain_offset,omitempty"`
+	GainVdiv     [2]float64        `json:"gain_vdiv,omitempty"`
+	TimingNs     [2][lanes]float64 `json:"timing_ns,omitempty"`
+	TimingVdiv   [2]float64        `json:"timing_vdiv,omitempty"`
+	table        [2][2][lanes][256]uint16
 	tableReady   bool
 }
 
@@ -59,7 +63,7 @@ func parseInterleaveCalibration(b []byte) (*InterleaveCalibration, error) {
 				gainSum += gain
 				offsetSum += offset
 			}
-			if math.Abs(gainSum-5) > .001 || math.Abs(offsetSum) > .01 {
+			if math.Abs(gainSum-lanes) > .001 || math.Abs(offsetSum) > .01 {
 				return nil, errors.New("gain calibration must preserve nominal channel scale and centre")
 			}
 		}
@@ -93,7 +97,7 @@ func parseInterleaveCalibration(b []byte) (*InterleaveCalibration, error) {
 }
 
 // Apply corrects per-converter offsets (and, at their measured scales, gain
-// and aperture) on a raw 500 MS/s record. Converter offsets do not depend on
+// and aperture) on a raw full-rate record. Converter offsets do not depend on
 // V/div (measured identical at 1, 0.5 and 0.1 V/div), so the offset
 // correction applies at every scale. The record's converter rotation is found
 // from whichever channel matches its fingerprint best — one channel carrying a
@@ -104,21 +108,21 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 	if c == nil || len(a) < 2000 || len(a) != len(b) || len(q1) != len(a) || len(q2) != len(a) {
 		return false
 	}
-	var means [2][5]float64
+	var means [2][lanes]float64
 	var usable [2]bool
 	for ch, x := range [][]uint8{a, b} {
 		sums, count := phaseSums(x)
 		usable[ch] = true
 		avg := 0.0
-		for i := range 5 {
+		for i := range lanes {
 			if count[i] < len(x)/10 {
 				usable[ch] = false
 				break
 			}
 			means[ch][i] = float64(sums[i]) / float64(count[i])
-			avg += means[ch][i] / 5
+			avg += means[ch][i] / lanes
 		}
-		for i := range 5 {
+		for i := range lanes {
 			means[ch][i] -= avg
 		}
 	}
@@ -129,11 +133,11 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 			continue
 		}
 		best, second, r0 := math.Inf(1), math.Inf(1), 0
-		for r := range 5 {
+		for r := range lanes {
 			score := 0.0
-			for i := range 5 {
-				d := means[ch][i] - c.Offset[ch][(i+r)%5]
-				score += d * d / 5
+			for i := range lanes {
+				d := means[ch][i] - c.Offset[ch][(i+r)%lanes]
+				score += d * d / lanes
 			}
 			if score < best {
 				second, best, r0 = best, score, r
@@ -151,7 +155,7 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 	if !c.tableReady {
 		for ch := range 2 {
 			for mode := range 2 {
-				for phase := range 5 {
+				for phase := range lanes {
 					for v := range 256 {
 						corrected := float64(v) - c.Offset[ch][phase]
 						if mode == 1 && c.GainVdiv[ch] > 0 {
@@ -183,8 +187,8 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 		if c.GainVdiv[ch] > 0 && scale[ch] == c.GainVdiv[ch] {
 			mode = 1
 		}
-		correctPhases(x, q[:len(x)], &c.table[ch][mode], rotation%5)
-		if c.TimingVdiv[ch] > 0 && scale[ch] == c.TimingVdiv[ch] && sampleS == 2e-9 {
+		correctPhases(x, q[:len(x)], &c.table[ch][mode], rotation%lanes)
+		if c.TimingVdiv[ch] > 0 && scale[ch] == c.TimingVdiv[ch] && sampleS == sramcapture.SampleS {
 			correctAperture(q, x, c.TimingNs[ch], rotation)
 		}
 	}
@@ -193,21 +197,21 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 }
 
 // phaseSums is each converter phase's sum and count of unclipped codes in
-// x (phase i holds samples i, i+5, …). Five samples a turn, a phase each, so
-// there is no phase counter (and no i%5: no divider on this ARM); a clipped
-// code is added and taken back, which is rare.
+// x (phase i holds samples i, i+lanes, …). A turn is lanes samples, a phase
+// each, so there is no phase counter (and no i%lanes: no divider on this
+// ARM); a clipped code is added and taken back, which is rare.
 // TRLC-LINKS: REQ-SDS-016
 //
 //go:noinline
-func phaseSums(x []uint8) (sums [5]uint32, count [5]int) {
-	var s0, s1, s2, s3, s4 uint32
-	var clip [5]int
+func phaseSums(x []uint8) (sums [lanes]uint32, count [lanes]int) {
+	var s0, s1 uint32
+	var clip [lanes]int
 	turns := 0
-	for len(x) >= 5 {
-		a, b, c, d, e := uint32(x[0]), uint32(x[1]), uint32(x[2]), uint32(x[3]), uint32(x[4])
-		s0, s1, s2, s3, s4 = s0+a, s1+b, s2+c, s3+d, s4+e
-		if a-1 >= 254 || b-1 >= 254 || c-1 >= 254 || d-1 >= 254 || e-1 >= 254 {
-			for k, v := range [5]uint32{a, b, c, d, e} {
+	for len(x) >= lanes {
+		a, b := uint32(x[0]), uint32(x[1])
+		s0, s1 = s0+a, s1+b
+		if a-1 >= 254 || b-1 >= 254 {
+			for k, v := range [lanes]uint32{a, b} {
 				if v-1 >= 254 {
 					clip[k]++
 					sums[k] -= v
@@ -215,13 +219,10 @@ func phaseSums(x []uint8) (sums [5]uint32, count [5]int) {
 			}
 		}
 		turns++
-		x = x[5:]
+		x = x[lanes:]
 	}
 	sums[0] += s0
 	sums[1] += s1
-	sums[2] += s2
-	sums[3] += s3
-	sums[4] += s4
 	for k := range count {
 		count[k] = turns - clip[k]
 	}
@@ -235,27 +236,27 @@ func phaseSums(x []uint8) (sums [5]uint32, count [5]int) {
 }
 
 // correctPhases looks each code of x up in its phase's table (phase rot
-// first) into q, and rounds it back into x. Five samples a turn, a table each;
-// the tables map clipped codes to themselves.
+// first) into q, and rounds it back into x. A turn is lanes samples, a
+// table each; the tables map clipped codes to themselves.
 // TRLC-LINKS: REQ-SDS-016
 //
 //go:noinline
-func correctPhases(x []uint8, q []uint16, tbl *[5][256]uint16, rot int) {
-	var t [5]*[256]uint16
+func correctPhases(x []uint8, q []uint16, tbl *[lanes][256]uint16, rot int) {
+	var t [lanes]*[256]uint16
 	for k := range t {
 		t[k] = &tbl[rot]
-		if rot++; rot == 5 {
+		if rot++; rot == lanes {
 			rot = 0
 		}
 	}
-	t0, t1, t2, t3, t4 := t[0], t[1], t[2], t[3], t[4]
+	t0, t1 := t[0], t[1]
 	// the lookups first, then the codes rounded back in one vector pass
 	// (dsp.RoundQ8): a code is read before it is overwritten
 	n := min(len(x), len(q))
 	xs, qs := x[:n], q[:n]
-	for len(xs) >= 5 {
-		qs[0], qs[1], qs[2], qs[3], qs[4] = t0[xs[0]], t1[xs[1]], t2[xs[2]], t3[xs[3]], t4[xs[4]]
-		xs, qs = xs[5:], qs[5:]
+	for len(xs) >= lanes {
+		qs[0], qs[1] = t0[xs[0]], t1[xs[1]]
+		xs, qs = xs[lanes:], qs[lanes:]
 	}
 	for k := range xs {
 		qs[k] = t[k][xs[k]]
@@ -265,24 +266,25 @@ func correctPhases(x []uint8, q []uint16, tbl *[5][256]uint16, rot int) {
 
 // Five-point derivative shifts each converter to the common sample grid.
 // Keep original neighbours while updating in place; preserve endpoint samples.
-// Qualified for the raw 500 MS/s path, not decimated/precision records.
+// Qualified for the raw full-rate path, not decimated/precision records.
 // TRLC-LINKS: REQ-SDS-016
-func correctAperture(q []uint16, codes []uint8, delayNs [5]float64, rotation int) {
+func correctAperture(q []uint16, codes []uint8, delayNs [lanes]float64, rotation int) {
 	if len(q) < 5 {
 		return
 	}
-	// The phase counted, not i%5 (no divider on this ARM); the clamp by
+	// The phase counted, not i%lanes (no divider on this ARM); the clamp by
 	// branches; the codes rounded after, in one vector pass (dsp.RoundQ8).
-	var half [5]float64
+	// The derivative is per sample: a delay is that many sample intervals.
+	var step [lanes]float64
 	for k, d := range delayNs {
-		half[k] = d / 2
+		step[k] = d / sramcapture.SampleNs
 	}
-	ph := (2 + rotation) % 5
+	ph := (2 + rotation) % lanes
 	prev2, prev1 := float64(q[0]), float64(q[1])
 	for i := 2; i < len(q)-2; i++ {
 		current := float64(q[i])
 		derivative := (prev2 - 8*prev1 + 8*float64(q[i+1]) - float64(q[i+2])) / 12
-		corrected := math.Round(current + half[ph]*derivative)
+		corrected := math.Round(current + step[ph]*derivative)
 		switch {
 		case corrected <= 0:
 			q[i] = 0
@@ -292,7 +294,7 @@ func correctAperture(q []uint16, codes []uint8, delayNs [5]float64, rotation int
 			q[i] = uint16(corrected)
 		}
 		prev2, prev1 = prev1, current
-		if ph++; ph == 5 {
+		if ph++; ph == lanes {
 			ph = 0
 		}
 	}
@@ -303,12 +305,12 @@ func correctAperture(q []uint16, codes []uint8, delayNs [5]float64, rotation int
 // scale sampled sampleS apart.
 // TRLC-LINKS: REQ-SDS-016
 func (c *InterleaveCalibration) HasTiming(scale [2]float64, sampleS float64) bool {
-	return sampleS == 2e-9 && ((c.TimingVdiv[0] > 0 && c.TimingVdiv[0] == scale[0]) || (c.TimingVdiv[1] > 0 && c.TimingVdiv[1] == scale[1]))
+	return sampleS == sramcapture.SampleS && ((c.TimingVdiv[0] > 0 && c.TimingVdiv[0] == scale[0]) || (c.TimingVdiv[1] > 0 && c.TimingVdiv[1] == scale[1]))
 }
 
-// defaultInterleave is this unit's converter offsets, measured on
-// the inverted-sample images (300 raw 500 MS/s records, quiet CH1 fixing each
-// record's rotation; CH2 averaged under an asynchronous 10 MHz square).
+// defaultInterleave is the built-in converter offsets: none measured on
+// this board yet, so zero, which matches no record's fingerprint and leaves
+// every record as captured until a unit's offsets are measured.
 //
 //go:embed interleave_default.json
 var defaultInterleave []byte
@@ -321,7 +323,7 @@ func DefaultInterleaveCalibration() (*InterleaveCalibration, error) {
 
 // DebiasEnvelope removes the converter offsets from peak-detect extremes.
 // Envelope buckets hold (min, max) pairs taken by the FPGA over raw samples of
-// all five converters, so a bucket's maximum is the signal plus the highest
+// all the converters, so a bucket's maximum is the signal plus the highest
 // converter offset and its minimum the signal plus the lowest: on CH1 a flat
 // 3.28 V top reads 3.52 V and the base -0.24 V, a 0.48 V amplitude error at
 // 1 V/div. Minima drop the lowest offset, maxima the

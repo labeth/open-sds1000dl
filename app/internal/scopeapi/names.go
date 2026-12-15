@@ -1,6 +1,6 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-ENGINE
 
-// Package scopeapi is the SDS1000CML+'s scope vocabulary as its app, web,
+// Package scopeapi is the SDS1000DL+'s scope vocabulary as its app, web,
 // SCPI, panel and settings share it: the control and status types (the
 // core engine's and the instrument model's), the timebase ladder, the
 // trigger level's DAC codes and the board's planning helpers.

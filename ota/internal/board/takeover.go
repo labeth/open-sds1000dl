@@ -110,8 +110,8 @@ func (b *Board) VendorHolders() []fdinherit.Holder { return b.factoryCandidates(
 //     and stops)
 //  3. drive the factory app to STOP over its own VXI-11 SCPI service — STOP
 //     halts the engine at every timebase (spec 01 §6)
-//  4. confirm the idle landing on the inherited fd: version 0x12 == 0x0052
-//     AND fill counter 0x46 frozen across consecutive reads. These reads
+//  4. confirm the idle landing on the inherited fd: version 0x12 is the
+//     SDS1000DL+ vendor bitstream's (gpmc.IsBoardVersion) AND fill counter 0x46 frozen across consecutive reads. These reads
 //     happen while the factory app is still alive, post-STOP.
 //
 // The supervisor then persists taken_over, calls Takeover (the kill and the
@@ -148,7 +148,7 @@ func (b *Board) Land(res *agent.TakeoverResult, opts agent.TakeoverOpts) bool {
 
 	// Gate 3: idle landing confirmed on the inherited fd (post-STOP reads).
 	// Force skips only the idle half: an FPGA that never reads this board's
-	// version is another board (an SDS1000DL+ shares the stick layout), and
+	// version is another board (an SDS1000CML+ shares the stick layout), and
 	// taking it over would load this board's images onto different wiring.
 	if err := b.confirmIdle(res, takeoverIdleTimeout); err != nil {
 		if !opts.Force || errors.Is(err, errNotThisBoard) {
@@ -162,7 +162,7 @@ func (b *Board) Land(res *agent.TakeoverResult, opts agent.TakeoverOpts) bool {
 
 // errNotThisBoard is confirmIdle's verdict when the version register never
 // read this board's value during the whole wait.
-var errNotThisBoard = errors.New("the FPGA is not this board's")
+var errNotThisBoard = errors.New("the FPGA is not this board's (not the SDS1000DL+ vendor bitstream)")
 
 // stopGate sends the factory app STOP when it holds the bus, and reports
 // whether the takeover may go on: a failed STOP stops it unless forced.
@@ -226,7 +226,7 @@ func (b *Board) factoryStop() error {
 	return nil
 }
 
-// confirmIdle polls until version 0x12 reads 0x0052 AND the fill counter
+// confirmIdle polls until version 0x12 reads this board's version AND the fill counter
 // 0x46 is frozen across 3 consecutive pairs 50 ms apart (spec 01 §6: the
 // reliable halted signal is the frozen fill counter, not a status bit). A
 // version that never matches wraps errNotThisBoard.
@@ -238,7 +238,7 @@ func (b *Board) confirmIdle(res *agent.TakeoverResult, timeout time.Duration) er
 	for time.Now().Before(deadline) {
 		v, ok := b.gpmc.VerifyVersion()
 		if !ok {
-			lastErr = fmt.Errorf("version 0x12 read 0x%04x, want 0x%04x", v, gpmc.VersionMagic)
+			lastErr = fmt.Errorf("version 0x12 read 0x%04x, want low byte 0x%02x (SDS1000DL+)", v, gpmc.VersionLow)
 			time.Sleep(300 * time.Millisecond)
 			continue
 		}
@@ -251,9 +251,9 @@ func (b *Board) confirmIdle(res *agent.TakeoverResult, timeout time.Duration) er
 		}
 		if frozen {
 			if st, err := b.gpmc.Read(gpmc.PlaneCS1, gpmc.SelStatus); err == nil {
-				res.Step("idle confirmed: version=0x0052 fill frozen at %v status38=0x%04x", seen, st)
+				res.Step("idle confirmed: version=0x%04x fill frozen at %v status38=0x%04x", v, seen, st)
 			} else {
-				res.Step("idle confirmed: version=0x0052 fill frozen at %v", seen)
+				res.Step("idle confirmed: version=0x%04x fill frozen at %v", v, seen)
 			}
 			return nil
 		}

@@ -27,13 +27,27 @@ const (
 
 	PlaneCS1 = 1 // the register plane (3 is CS3; 0 is never valid)
 
-	SelVersion = 0x12 // FPGA version register; must read 0x0052
+	SelVersion = 0x12 // FPGA version register; identifies the vendor bitstream
 	SelStatus  = 0x38 // held state shows ~0x8a after factory STOP (spec 01 §6)
 	SelFill    = 0x46 // 11-bit sample-write counter (mask 0x07ff)
 
-	VersionMagic = 0x0052 // what SelVersion reads on this FPGA
-	FillMask     = 0x07ff // SelFill's counter bits
+	// VersionLow is the low byte SelVersion reads under the SDS1000DL+ vendor
+	// bitstream. Only the low byte is known for this board (spec 01 §2.3), so
+	// the gate compares that byte alone; the whole word is read and logged.
+	VersionLow  = 0x31
+	VersionMask = 0x00ff
+
+	// CMLPlusVersion is the whole word the SDS1102CML+ vendor bitstream reads:
+	// the diagnostics stick's reference, and a value the gate refuses.
+	CMLPlusVersion = 0x0052
+
+	FillMask = 0x07ff // SelFill's counter bits
 )
+
+// IsBoardVersion reports whether a SelVersion word is this board's vendor
+// bitstream (spec 01 §2.3).
+// TRLC-LINKS: REQ-SDS-103
+func IsBoardVersion(v uint16) bool { return v&VersionMask == VersionLow }
 
 // Reader reads CS1 registers on a raw inherited fd. It never closes the fd.
 // TRLC-LINKS: REQ-SDS-103
@@ -85,11 +99,12 @@ func (r *Reader) Read(plane uint8, sel uint16) (uint16, error) {
 	return DecodeValue(b), nil
 }
 
-// VerifyVersion confirms the CS1 window responds (selector 0x12 == 0x0052).
+// VerifyVersion confirms the CS1 window responds with this board's version
+// (selector 0x12, IsBoardVersion).
 // TRLC-LINKS: REQ-SDS-103
 func (r *Reader) VerifyVersion() (uint16, bool) {
 	v, err := r.Read(PlaneCS1, SelVersion)
-	return v, err == nil && v == VersionMagic
+	return v, err == nil && IsBoardVersion(v)
 }
 
 // FillFrozen reports whether the fill counter 0x46 holds still across

@@ -9,13 +9,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 // Converter health. Now and then a configuration of the acquisition FPGA
 // leaves converters that never convert: both cores of such a converter (one
 // CH1, one CH2) hold one code while the channels' other cores follow the
-// signal, and every capture shows a fake pattern at a fifth of the sample
-// rate. The encode clocks start with the configuration, as its PLL locks;
+// signal, and every capture shows a fake pattern at 1/converters of the
+// sample rate. The encode clocks start with the configuration, as its PLL locks;
 // stopped and started again cleanly they bring the converters back, as
 // another configuration does. So on every freshly configured fabric (the
 // start, each image load) the engine restarts the encode clocks, then reads
@@ -25,6 +27,9 @@ import (
 // reads 64 snapshots of the cores (about 130 ms of bus reads on the unit), so
 // between them the full-rate records' own samples are looked at, for free,
 // and a record with a held core brings the next check forward.
+
+// converters is the board's dual converters (sramcapture.Converters).
+const converters = sramcapture.Converters
 
 const (
 	// adcSnaps is the snapshots one check reads: a held core is told from a
@@ -43,7 +48,8 @@ const (
 	adcRetryAfter = 5 * time.Minute
 )
 
-// ConverterPort reads the ten converter cores at one instant and restarts
+// ConverterPort reads the converter cores at one instant (the first
+// 2·converters bytes of a snapshot; the rest are unused) and restarts
 // their encode clocks: the SRAM fabric's, or a test's.
 type ConverterPort struct {
 	Snapshot func(context.Context) ([10]uint8, error)
@@ -119,9 +125,9 @@ func stuckCores(snaps [][10]uint8) uint16 {
 	}
 	var stuck uint16
 	for ch := range 2 {
-		var held [5]bool
+		var held [converters]bool
 		moving := false
-		for p := range 5 {
+		for p := range converters {
 			// the core's codes as a histogram: held is all of them one code,
 			// the median the code whose running count passes n/2 (what a sort
 			// put at n/2)
@@ -163,13 +169,13 @@ func stuckCores(snaps [][10]uint8) uint16 {
 	return stuck
 }
 
-// recordStuck looks at a full-rate record's raw codes (2 ns apart, so
-// sample i of a channel is core i mod 5 of it) as stuckCores looks at
+// recordStuck looks at a full-rate record's raw codes (a sample interval apart, so
+// sample i of a channel is core i mod converters of it) as stuckCores looks at
 // snapshots: up to 512 instants spread over the record. Its bits number the
 // cores by their place in the record, not by converter.
 // TRLC-LINKS: REQ-SDS-231
 func recordStuck(c1, c2 []uint8) uint16 {
-	periods := min(len(c1), len(c2)) / 5
+	periods := min(len(c1), len(c2)) / converters
 	if periods < adcSnaps {
 		return 0
 	}
@@ -179,8 +185,8 @@ func recordStuck(c1, c2 []uint8) uint16 {
 	at, rem := 0, 0 // j·periods/m, stepped: a period index and its remainder
 	step, frac := periods/m, periods%m
 	for j := range snaps {
-		k := 5 * at
-		for r := range 5 {
+		k := converters * at
+		for r := range converters {
 			snaps[j][2*r], snaps[j][2*r+1] = c1[k+r], c2[k+r]
 		}
 		at += step
@@ -212,7 +218,7 @@ func (b *Board) NoteRecordCores(c1, c2 []uint8) {
 // TRLC-LINKS: REQ-SDS-231
 func coreNames(stuck uint16) string {
 	var names []string
-	for p := range 5 {
+	for p := range converters {
 		switch (stuck >> (2 * p)) & 3 {
 		case 3:
 			names = append(names, fmt.Sprintf("E%d", p+1))
@@ -254,7 +260,7 @@ func (b *Board) CheckCores() (uint16, time.Duration, error) {
 				differs |= 1 << k
 			}
 		}
-		if differs == 1<<10-1 {
+		if differs == 1<<(2*converters)-1 {
 			snaps = snaps[:i+1]
 			break
 		}

@@ -45,11 +45,11 @@ type RollPeakPlan struct {
 func PlanRollPeak(tdiv float64) RollPeakPlan {
 	span := 10 * tdiv
 	p := RollPeakPlan{Log: 8}
-	for p.Log < 20 && span*500e6/float64(uint64(1)<<p.Log) > rollScreenSamples/2 {
+	for p.Log < 20 && span/sramcapture.SampleS/float64(uint64(1)<<p.Log) > rollScreenSamples/2 {
 		p.Log++
 	}
-	p.Group = max(1, int(math.Ceil(span*500e6/float64(uint64(1)<<p.Log)/(rollScreenSamples/2))))
-	bucketS := float64(uint64(1)<<p.Log) * float64(p.Group) / 500e6
+	p.Group = max(1, int(math.Ceil(span/sramcapture.SampleS/float64(uint64(1)<<p.Log)/(rollScreenSamples/2))))
+	bucketS := float64(uint64(1)<<p.Log) * float64(p.Group) * sramcapture.SampleS
 	p.SampleS = bucketS / 2
 	p.Screen = int(math.Max(2, 2*math.Round(span/bucketS)))
 	return p
@@ -106,7 +106,7 @@ type peakState struct {
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-035
 func (b *Board) peakStart(spec hal.StreamSpec) error {
 	if !b.HasImage(ImageStream) {
-		return hal.Refuse("roll stream", "this build has no stream image")
+		return notOnBoard("gap-free roll", "it needs the stream FPGA image and the external SRAM")
 	}
 	st := &b.stream
 	if b.imageLoaded != ImageStream || st.reload {

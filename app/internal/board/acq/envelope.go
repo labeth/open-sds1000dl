@@ -7,8 +7,8 @@ import (
 )
 
 // FinestDecimatedS is the fabric's first decimated sample interval (/16 of
-// the 2 ns full rate).
-const FinestDecimatedS = 32e-9
+// the full rate).
+const FinestDecimatedS = 16 * sramcapture.SampleS
 
 // EnvelopeWindow buckets a live recall window for the display: words per
 // bucket, and the window it covers - the requested one widened about its

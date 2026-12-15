@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""SDS1000CML+ calibration.dat helper (format per open-sds1000cml specs/10-calibration.md).
+"""SDS1000DL+ / SDS1000CML+ calibration.dat helper (format per specs/10-calibration.md: the DL+
+file has the CML+ file's size, scramble, checksum and guards, so every command reads and writes both).
 
   decode  calibration.dat               -> checksum, which sections are present, the Block-A records
   mem2cal out.dat ADDR=dump.bin [ADDR=dump.bin ...] [--base orig.dat] [--map map.json]
@@ -13,7 +14,8 @@
 
 File: u32 LE word0 checksum + 0xabc scrambled payload. Accepted iff (sum(payload bytes)+word0)==0
 mod 2^32. Descramble = reverse, NOT back half, NOT triangular indices (1,3,6,10,...).
-Block A: 24 records x 8 B at descrambled byte 0: i16 gainDAC, i16 offset-zero, f32 gain.
+Block A: 24 records x 8 B at descrambled byte 0: i16 gainDAC, i16 offset-zero, f32 gain (on a DL+
+some gainDAC fields carry a high byte the hardware ignores: it gets gainDAC & 0xff).
 The factory app applies each payload section only when the guard word after it is present, so a
 file must carry every section's guard (specs/10-calibration.md section 3.2 maps them all).
 
@@ -21,8 +23,9 @@ mem2cal reads every section from where the factory app keeps it after loading th
 ADDR=dump.bin is a raw dump of the app's memory starting at address ADDR (hex); one dump of its
 data and bss (the app's rw mappings in /proc/PID/maps, 0x2b0000-0x27e2000 on 6.01.01.21R2) covers
 them all. Read it with process_vm_readv: on the scope's kernel a read of /proc/PID/mem is refused.
---map names a known firmware (*IDN? gives it: 6.01.01.25, the default, or 6.01.01.21R2) or a JSON
-file of the same names for another one. To find them for another firmware, dump its memory and
+--map names a known CML+ firmware (*IDN? gives it: 6.01.01.25, the default, or 6.01.01.21R2) or a
+JSON file of the same names for another one; a DL+ vendor app keeps its sections elsewhere, so a DL+
+needs its own --map JSON. To find them for another firmware, dump its memory and
 search it for the unit's own file sections; the loader's address list sits in the app binary
 next to the words 0x7d64 0x7e09.
 With --base, a section the dumps do not cover is kept from orig.dat, and so are the factory-mode

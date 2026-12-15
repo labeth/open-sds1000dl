@@ -52,7 +52,7 @@ func PlanHardwareUART(p *core.SerialParams, sample bool) sramcapture.UARTTrigger
 		if bits != 8 || par != 0 || !generalUARTReach(float64(p.Baud), 10) {
 			return sramcapture.UARTTriggerConfig{}
 		}
-		c.BitTicks = uint32(math.Round(125e6 / float64(p.Baud)))
+		c.BitTicks = uint32(math.Round(sramcapture.ReceiverHz / float64(p.Baud)))
 	}
 	for _, b := range p.Bytes {
 		if b < 0 || b > 255 || b >= 1<<bits {
@@ -77,7 +77,7 @@ func generalUARTReach(baud, frameBits float64) bool {
 	if !(baud > 0) {
 		return false
 	}
-	bit := 125e6 / baud
+	bit := sramcapture.ReceiverHz / baud
 	ticks := math.Round(bit)
 	return ticks >= 4 && ticks <= 0xffffff && (frameBits-0.5)*(math.Abs(ticks-bit)+0.02*bit)+2 <= bit/2
 }
@@ -85,8 +85,8 @@ func generalUARTReach(baud, frameBits float64) bool {
 // SampleUARTMatchLagS is how long after the matched frame's stop-bit
 // centre the FPGA's trigger lands with the UART receiver on the samples:
 // the receiver's latency (decode.SampleUARTLatency receiver clocks of 8 ns)
-// and the trigger path's eight acquisition words of 4 ns.
-const SampleUARTMatchLagS = (decode.SampleUARTLatency*8 + 8*4) * 1e-9
+// and the trigger path's eight acquisition words.
+const SampleUARTMatchLagS = (decode.SampleUARTLatency*8 + 8*sramcapture.RawWordNs) * 1e-9
 
 // generalI2CReachHz is the fastest I2C clock the general image's receiver
 // takes: it samples SCL and SDA as 125 MHz levels, 8 ns apart, which holds

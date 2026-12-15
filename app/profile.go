@@ -1,6 +1,6 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-APP
 
-// Package scope is the SDS1000CML+'s data sheet as the core reads it: its
+// Package scope is the SDS1000DL+'s data sheet as the core reads it: its
 // profile (profile.yaml), embedded so the app carries the one the tests
 // check against its constants.
 package scope
@@ -12,23 +12,40 @@ import (
 
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/profile"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 //go:embed profile.yaml
 var profileYAML []byte
 
-// Profile is the scope's profile for the unit id names.
+// Model is the product this app runs on, as its identity, profile variant
+// and *IDN? name it: the SDS1000DL+ family (its models differ in bandwidth
+// only).
+const Model = "SDS1000DL+"
+
+// Profile is the scope's profile for the unit id names. Its sample rate is
+// the build's (sramcapture.SampleRateHz: the encode clock is chosen at build
+// time), whatever profile.yaml lists.
 // TRLC-LINKS: REQ-SDS-010
-func Profile(id hal.Identity) (hal.Profile, error) { return profile.Load(profileYAML, id) }
+func Profile(id hal.Identity) (hal.Profile, error) {
+	p, err := profile.Load(profileYAML, id)
+	if err != nil {
+		return p, err
+	}
+	for i := range p.Rates {
+		p.Rates[i].SamplesPerS = sramcapture.SampleRateHz
+	}
+	return p, nil
+}
 
 // systemInfo is the vendor's unit record on the internal flash.
 const systemInfo = "/usr/bin/siglent/usr/system/system_info.dat"
 
-// Identity is the unit this app runs on: a Siglent SDS1102CML+ (the only
-// unit it starts on: the original CML has no Linux) with its serial.
+// Identity is the unit this app runs on: a Siglent SDS1000DL+ with its
+// serial.
 // TRLC-LINKS: REQ-SDS-010
 func Identity() hal.Identity {
-	return hal.Identity{Vendor: "Siglent", Model: "SDS1102CML+", Serial: UnitSerial()}
+	return hal.Identity{Vendor: "Siglent", Model: Model, Serial: UnitSerial()}
 }
 
 // UnitSerial is the unit's serial number, best effort: it lives in the

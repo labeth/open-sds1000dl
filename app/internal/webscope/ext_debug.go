@@ -12,7 +12,7 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// extensions are the SDS1000CML+'s own routes beside the shared API, one
+// extensions are the SDS1000DL+'s own routes beside the shared API, one
 // hal.Extension a feature: the SRAM decoded capture where the board or the
 // engine has it (the board's decoded streams first: decodedSource), the
 // FPGA stacking session (stack, the board's session on the core's cycle,

@@ -62,7 +62,7 @@ jobs:
       - name: Build the USB image zip (agent + app, ARMv7)
         run: |
           mkdir -p dist
-          ota/mkstick.sh --zip "$GITHUB_WORKSPACE/dist/open-sds1000cml-${GITHUB_REF_NAME}-usb.zip"
+          ota/mkstick.sh --zip "$GITHUB_WORKSPACE/dist/open-sds1000dl-${GITHUB_REF_NAME}-usb.zip"
 
       - name: Build otactl host controllers (linux / macOS / Windows)
         working-directory: ota
@@ -81,46 +81,46 @@ jobs:
 
       - name: Build the diagnostics stick zip (sdsdiag, ARMv7)
         working-directory: ota
-        run: make diag-zip DIAG_ZIP="$GITHUB_WORKSPACE/dist/open-sds1000cml-${GITHUB_REF_NAME}-diagnostics.zip"
+        run: make diag-zip DIAG_ZIP="$GITHUB_WORKSPACE/dist/open-sds1000dl-${GITHUB_REF_NAME}-diagnostics.zip"
 
       - name: Package + checksums
         run: |
           cp LICENSE SAFETY.txt THIRD_PARTY_LICENSES.txt dist/
           cd dist
           # fail loudly if the zip is missing/empty (guards against a silent build slip)
-          test -s open-sds1000cml-*-usb.zip || { echo "::error::USB zip missing or empty"; exit 1; }
-          test -s open-sds1000cml-*-diagnostics.zip || { echo "::error::diagnostics zip missing or empty"; exit 1; }
+          test -s open-sds1000dl-*-usb.zip || { echo "::error::USB zip missing or empty"; exit 1; }
+          test -s open-sds1000dl-*-diagnostics.zip || { echo "::error::diagnostics zip missing or empty"; exit 1; }
           # checksum EVERY uploaded artifact (zip + controllers + license/safety
           # text), so `sha256sum -c SHA256SUMS` verifies the whole download set
-          sha256sum open-sds1000cml-*-usb.zip open-sds1000cml-*-diagnostics.zip otactl-* LICENSE SAFETY.txt THIRD_PARTY_LICENSES.txt > SHA256SUMS
+          sha256sum open-sds1000dl-*-usb.zip open-sds1000dl-*-diagnostics.zip otactl-* LICENSE SAFETY.txt THIRD_PARTY_LICENSES.txt > SHA256SUMS
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "open-sds1000cml ${{ github.ref_name }}"
+          name: "open-sds1000dl ${{ github.ref_name }}"
           generate_release_notes: true
           files: |
-            dist/open-sds1000cml-*-usb.zip
-            dist/open-sds1000cml-*-diagnostics.zip
+            dist/open-sds1000dl-*-usb.zip
+            dist/open-sds1000dl-*-diagnostics.zip
             dist/otactl-*
             dist/SHA256SUMS
             dist/LICENSE
             dist/SAFETY.txt
             dist/THIRD_PARTY_LICENSES.txt
           body: |
-            Clean-room replacement firmware for the Siglent SDS1000CML+ (validated on the SDS1102CML+).
+            Clean-room replacement firmware for the Siglent SDS1000DL+, under development (ported from open-sds1000cml; not yet validated on a DL+).
 
             ## Install (no build needed)
-            1. Download `open-sds1000cml-${{ github.ref_name }}-usb.zip`.
+            1. Download `open-sds1000dl-${{ github.ref_name }}-usb.zip`.
             2. Format a USB stick as **MBR + FAT32** (Windows: **Rufus**, Partition scheme MBR + FAT32 — the built-in tools can't make FAT32 above 32 GB · macOS: Disk Utility, **MS-DOS (FAT)** + **Master Boot Record** · Linux: GParted **msdos** + **fat32**).
             3. Extract the zip so its contents land on the **root** of the stick — the top level must be `startup.sh`, `ota/`, `agent-slots/`. On Windows, "Extract All" adds a folder named after the zip: **clear it so the destination is just the drive letter (e.g. `E:\`)**, then confirm `startup.sh` sits directly on the drive, not inside a subfolder.
-            4. Eject the stick (wait for the flush to finish), plug it into the scope, and **reboot the scope**. It takes over and serves the web UI within a couple of seconds.
+            4. Eject the stick (wait for the flush to finish), plug it into the scope, and **reboot the scope**. On vendor 6.02.01.10R2 and later the vendor app starts the stick by itself; on 6.02.01.08/.09 run `otactl launch <scope-ip>` once the scope has booted. It takes over and serves the web UI within a couple of seconds.
             5. Open `http://<scope-ip>:8080/`: the scope's LCD shows the address at the top (your router's DHCP client list has it too). The phone remote is `/r`.
 
             Verify a download: `sha256sum -c SHA256SUMS` (Linux) / `shasum -a 256 -c SHA256SUMS` (macOS) / `CertUtil -hashfile <file> SHA256` (Windows), against `SHA256SUMS`.
 
-            Host controller: grab the matching `otactl-<os>-<arch>` (first run: macOS `chmod +x … && xattr -d com.apple.quarantine …`; Linux `chmod +x …`; Windows SmartScreen → *More info → Run anyway*). The README's *Install, update and remove* section covers updating, rolling back and removing the firmware; `docs/` has the release notes and known limitations.
+            Host controller: grab the matching `otactl-<os>-<arch>` (first run: macOS `chmod +x … && xattr -d com.apple.quarantine …`; Linux `chmod +x …`; Windows SmartScreen → *More info → Run anyway*). The README's *Getting it started on a unit* section and `ota/README.md` cover starting, updating, rolling back and removing the firmware.
 
-            Own another SDS1000 model (an SDS1000DL+ or another variant)? `open-sds1000cml-${{ github.ref_name }}-diagnostics.zip` is a stick that runs alongside the factory firmware and records what the project needs to support it; its `README.txt` says how to use it and what to send.
+            `open-sds1000dl-${{ github.ref_name }}-diagnostics.zip` is a stick that runs alongside the factory firmware and records what the project needs to support a unit, with board checks against the SDS1102CML+ reference; its `README.txt` says how to use it and what to send.
 
-            > ⚠️ Experimental firmware for the SDS1000CML+ series only. It takes over **whatever** SDS1000CML+ you boot it in, at every boot with the stick in; take the stick out for the factory firmware. No warranty.
+            > ⚠️ Experimental firmware for the SDS1000DL+ series only. It takes over **whatever** SDS1000DL+ starts it, whenever the stick is in; take the stick out for the factory firmware. No warranty.

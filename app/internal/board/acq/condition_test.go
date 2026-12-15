@@ -57,7 +57,7 @@ func TestReadConditions(t *testing.T) {
 	m := &fakeMem{freezeAt: 1, caps: map[string]bool{}}
 	b := New(Config{Memory: rampMem{m}, Panel: &cs3Log{}})
 	b.ProbeImage(func(string, ...any) {})
-	cal := &InterleaveCalibration{Vdiv: [2]float64{1, 1}, Offset: [2][5]float64{{1, -1, 0, 0, 0}, {2, -2, 0, 0, 0}}}
+	cal := &InterleaveCalibration{Vdiv: [2]float64{1, 1}, Offset: [2][lanes]float64{{1, -1}, {2, -2}}}
 	b.SetInterleaveCalibration(cal)
 	b.SetRecordScale([2]float64{1, 1})
 	md := sramcapture.Metadata{Length: 8192, TriggerIndex: 4096, SamplesPerWord: 2, Decimation: 1, SampleRateHz: 500e6, Revision: 10}

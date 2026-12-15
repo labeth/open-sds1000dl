@@ -129,7 +129,7 @@ func (b *Board) PlanSerial(c *sramcapture.Config, serial core.SerialParams, fall
 // codes (the interleave calibration's), which the trigger's re-arm band
 // spans; nil: none measured.
 // TRLC-LINKS: REQ-SDS-011, REQ-SDS-016
-func (b *Board) SetConverterOffsets(off *[2][5]float64) { b.trig.offsets = off }
+func (b *Board) SetConverterOffsets(off *[2][lanes]float64) { b.trig.offsets = off }
 
 // PlanHysteresis sets the fabric trigger's re-arm band from the converter
 // offsets of the trigger channel (and the second line of I2C/SPI), at

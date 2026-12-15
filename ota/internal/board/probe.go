@@ -80,9 +80,9 @@ func (b *Board) probe(readGpmc, takenOver bool) ProbeReport {
 
 	if g := b.reader(); readGpmc && g.OK() {
 		if v, ok := g.VerifyVersion(); ok {
-			r.GpmcVersion = "0x0052 (verified)"
+			r.GpmcVersion = hex4(v) + " (verified: SDS1000DL+ vendor bitstream)"
 		} else {
-			r.GpmcVersion = hex4(v) + " (UNEXPECTED — want 0x0052)"
+			r.GpmcVersion = hex4(v) + " (UNEXPECTED — want low byte 0x31, the SDS1000DL+ vendor bitstream)"
 		}
 		if fill, err := g.Read(gpmc.PlaneCS1, gpmc.SelFill); err == nil {
 			r.GpmcFill = hex4(fill & gpmc.FillMask)

@@ -4,19 +4,21 @@ The application that runs on the scope's ARM processor, module
 `github.com/labeth/open-sds1000dl/app`. The OTA agent ([`../ota`](../ota/README.md)) starts it and
 hands it the GPMC device, the health token's path and the stick's `ota/` directory (`SCOPE_GPMC`,
 `OTA_HEALTH_PATH`, `OTA_DIR`; the contract is in the OTA README); it refuses to start without them.
-It loads the FPGA images it embeds, owns acquisition over the GPMC bus, and serves the LCD, the front
+It loads the FPGA image it embeds, owns acquisition over the GPMC bus, and serves the LCD, the front
 panel, the web UI and phone remote (port 8080) and SCPI over VXI-11. It has one way to run: no
 alternative capture modes, environment switches or diagnostic pages (ADR-ONE-APP in the
 [model](../model/)).
 
 ```sh
-make app                   # dist/app-arm with the nine ../fpga/bitstreams/*.rbf embedded (app-release: the same)
+make app                   # dist/app-arm with ../fpga/bitstreams/general.rbf embedded (ENCODE=125: a DL+ unit's 125 MHz encode clock)
 make test                  # go test -timeout 30m ./...: unit, RTL (iverilog), browser (node + Playwright) and parity tests
 GOARCH=386 go test ./...   # the device is 32-bit
 ```
 
-`make app` refuses to build without every image. To try a new FPGA build, point one image at it
-(`PACKET_RBF=...`, see the Makefile). Browser and node tests skip without node and Playwright;
+`make app` refuses to build without the image. To try a new FPGA build, point `RBF=...` at it (see
+the Makefile). The SDS1000DL+ has the general image only: the features of the CML+'s other images
+and of its external SRAM (gap-free roll, SOUND, the BUS stream, FPGA stacking, the hardware
+qualifiers and the packet, line, frame and fast protocol triggers) are refused with that reason. Browser and node tests skip without node and Playwright;
 `CI_REQUIRE_BROWSER=1` turns the skips into failures, as in CI. Install a build on a scope with
 `../tools/deploy.sh` or `otactl update-app dist/app-arm` ([OTA README](../ota/README.md)).
 

@@ -1,9 +1,15 @@
-open-sds1000cml diagnostics stick
+open-sds1000dl diagnostics stick
 =================================
 
-This stick tells the open-sds1000cml project what your oscilloscope is and how
-its factory firmware drives it, so the project can support your model (for
-example an SDS1000DL+ or another SDS1000 variant).
+This stick tells the open-sds1000dl project what your oscilloscope is and how
+its factory firmware drives it, so the project can support your model (an
+SDS1000DL+ or another SDS1000 variant). Its board checks compare against the
+SDS1102CML+, the reference the project has measured: a difference is a
+finding, not a fault.
+
+The factory firmware runs startup.sh from the stick only from version
+6.02.01.10R2 on (once per power-on). On an older version, start it over the
+network with "otactl launch <scope-ip>" once the scope has booted.
 
 It runs alongside the factory firmware, and at the end takes the scope over for
 a few minutes. It does not install anything and writes no file of its own

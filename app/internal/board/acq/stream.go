@@ -18,7 +18,8 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// The SDS1000CML+ streams from the stream image's SRAM drum: the record
+// The stream image (not on the SDS1000DL+, which has neither it nor the
+// external SRAM: Start refuses) streams from its SRAM drum: the record
 // memory's words published bank by bank as the record writes them. A
 // decimated stream's word is both channels' averages over the bucket as
 // Q8.8 precision words (C1 then C2, little-endian). With a bus worker (the
@@ -128,7 +129,7 @@ func (s *streamerFacet) Start(spec hal.StreamSpec) error {
 		return hal.Refuse("stream channels", "the drum streams C1 and C2")
 	}
 	if !b.HasImage(ImageStream) {
-		return hal.Refuse("stream", "this build has no stream image")
+		return notOnBoard("gap-free stream", "it needs the stream FPGA image and the external SRAM")
 	}
 	cfg := b.Staged()
 	if cfg.DecimationLog2 < 8 {
@@ -155,7 +156,7 @@ func (s *streamerFacet) Start(spec hal.StreamSpec) error {
 	}
 	st.mu.Lock()
 	st.running, st.spec, st.expected, st.faults = true, spec, 0, hal.StreamFaults{}
-	st.sampleS = float64(uint64(1)<<cfg.DecimationLog2) / 500e6
+	st.sampleS = float64(uint64(1)<<cfg.DecimationLog2) * sramcapture.SampleS
 	st.mu.Unlock()
 	st.markMu.Lock()
 	st.marksOn, st.applied, st.markSeen = marks, mc, [2]uint16{}
@@ -471,5 +472,5 @@ type stackerFacet Board
 // stack job builds; hal.Stacker's record count alone cannot ask for it.
 // TRLC-LINKS: REQ-SDS-035
 func (s *stackerFacet) Stack(int) error {
-	return hal.Refuse("hardware stacking", "the stacking image needs its template request: the FPGA stack job runs it")
+	return notOnBoard("hardware stacking", "it needs the stacking FPGA image and the external SRAM")
 }

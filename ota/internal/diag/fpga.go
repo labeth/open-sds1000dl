@@ -35,7 +35,7 @@ func collectFPGA(a *Archive) (summary string, ver uint16, ok bool) {
 			v, err := r.Read(gpmc.PlaneCS1, sel)
 			fmt.Fprintf(&b, "CS1 0x%02x = 0x%04x %v\n", sel, v, core.ErrText(err))
 			if sel == gpmc.SelVersion {
-				summary = fmt.Sprintf("version register 0x%04x (0x%04x on the SDS1102CML+)", v, gpmc.VersionMagic)
+				summary = fmt.Sprintf("version register 0x%04x (CML+ reference 0x%04x; the DL+ reads low byte 0x%02x)", v, gpmc.CMLPlusVersion, gpmc.VersionLow)
 				ver, ok = v, err == nil
 			}
 		}

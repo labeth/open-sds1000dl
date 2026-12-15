@@ -16,7 +16,7 @@ import (
 
 type plannerFacet Board
 
-// Plan is the SRAM record for r: the full record at 2 ns a sample while
+// Plan is the record for r: the full record at the full rate while
 // ten divisions fit, else the smallest decimation that fits them (PlanSRAM),
 // both channels always; a roll request is the roll the roll-stream
 // preference chooses (chunks, or the stream image's peak pairs). A decimated record is filtered to Q8.8 precision
@@ -30,8 +30,11 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 	b := (*Board)(pl)
 	switch {
 	case r.Segments > 1:
-		return hal.Plan{}, hal.Refuse("segmented memory", "the SRAM holds one record")
+		return hal.Plan{}, hal.Refuse("segmented memory", "the record memory holds one record")
 	case r.Mode == hal.Stream && slices.ContainsFunc(r.Need, func(f hal.Feature) bool { return f.Name == FeatureSound }):
+		if !b.HasImage(ImageStream) {
+			return hal.Plan{}, notOnBoard("SOUND", "the gap-free audio stream needs the stream FPGA image and the external SRAM")
+		}
 		return soundPlan(r), nil
 	case r.Mode == hal.RollMode && b.mem != nil && b.rollStream.Load() && b.HasImage(ImageStream):
 		return peakRollPlanOf(r), nil
@@ -72,14 +75,14 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		plan.Note = "peak detect at the full rate reads the samples themselves"
 	}
 	if r.Depth > plan.Depth {
-		return hal.Plan{}, hal.Refuse("record depth", fmt.Sprintf("%d samples: the SRAM record at this time/div holds %d", r.Depth, plan.Depth))
+		return hal.Plan{}, hal.Refuse("record depth", fmt.Sprintf("%d samples: the record at this time/div holds %d", r.Depth, plan.Depth))
 	}
 	for _, f := range r.Need {
 		if f.Accepts&plan.Content == 0 {
 			return hal.Plan{}, hal.Refuse(f.Name, fmt.Sprintf("the record at this time/div holds %v, none of which it takes", plan.Content))
 		}
 		if f.MinDepth > plan.Depth {
-			return hal.Plan{}, hal.Refuse(f.Name, fmt.Sprintf("needs %d samples, the SRAM record holds %d", f.MinDepth, plan.Depth))
+			return hal.Plan{}, hal.Refuse(f.Name, fmt.Sprintf("needs %d samples, the record holds %d", f.MinDepth, plan.Depth))
 		}
 	}
 	return plan, nil
@@ -91,7 +94,7 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 func soundPlan(r hal.Request) hal.Plan {
 	r.Channels = []int{0, 1}
 	return hal.Plan{
-		Request: r, Mode: hal.Stream, SampleS: float64(uint64(1)<<soundLog2) / 500e6, Depth: int(sramcapture.Words), AcqDecim: 1 << soundLog2,
+		Request: r, Mode: hal.Stream, SampleS: float64(uint64(1)<<soundLog2) * sramcapture.SampleS, Depth: int(sramcapture.Words), AcqDecim: 1 << soundLog2,
 		ETSFactor: 1, Segments: 1, Content: sample.ContentSetOf(sample.RawDecimated), Note: "the audio stream: averages of 2^13 samples",
 	}
 }
@@ -119,7 +122,7 @@ func planConfig(p hal.Plan) (planPart, error) {
 	pp.perWord = 1 + shift
 	pp.words = uint32((p.Depth + shift) >> shift) //nolint:gosec // G115: the plan's samples fit the SRAM
 	if pp.words == 0 || pp.words > sramcapture.Words {
-		return planPart{}, hal.Refuse("record depth", "the SRAM holds one record of its whole memory")
+		return planPart{}, hal.Refuse("record depth", "the record memory holds one record of its whole memory")
 	}
 	frac := p.Request.PretrigFrac
 	if !(frac >= 0 && frac <= 1) {

@@ -7,7 +7,7 @@ import (
 	"github.com/labeth/open-dso-core/instrument"
 )
 
-// PowerOn is the SDS1000CML+'s instrument state at power-on, before a
+// PowerOn is the SDS1000DL+'s instrument state at power-on, before a
 // setup is restored, as its engine starts: running in AUTO at 500 us/div,
 // 16 averages, ERES off, precision words at 31.25 MHz, and the pulse,
 // slope and video qualifiers' first settings. The channels are the front

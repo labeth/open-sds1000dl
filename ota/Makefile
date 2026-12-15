@@ -37,12 +37,12 @@ sdsdiag:
 	  go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o $(DIST)/sdsdiag-arm ./cmd/sdsdiag
 
 # The diagnostics stick as a zip whose contents go on a stick's root
-# (DIAG_ZIP names it); reproducible as mkstick's. It carries the probe
-# images and the app for its takeover stage.
-DIAG_ZIP ?= $(DIST)/open-sds1000cml-$(VERSION)-diagnostics.zip
+# (DIAG_ZIP names it); reproducible as mkstick's. It carries the app and
+# no probe images (none exist for the DL+ yet).
+DIAG_ZIP ?= $(DIST)/open-sds1000dl-$(VERSION)-diagnostics.zip
 diag-zip: sdsdiag
 	$(MAKE) -C ../app app
-	./mkdiagstick.sh $(DIST)/sdsdiag-arm ../app/dist/app-arm ../fpga/bitstreams/probe.rbf ../fpga/bitstreams/probepull.rbf $(DIAG_ZIP)
+	./mkdiagstick.sh $(DIST)/sdsdiag-arm ../app/dist/app-arm $(DIAG_ZIP)
 
 test:
 	go test ./...

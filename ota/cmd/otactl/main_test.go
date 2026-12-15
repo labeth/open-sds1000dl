@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/labeth/open-dso-core/supervisor/config"
-	"github.com/labeth/open-dso-core/supervisor/otactl"
 	"github.com/labeth/open-dso-core/supervisor/slots"
 )
 
@@ -61,13 +60,13 @@ COMMANDS
   reboot [--confirm]        soft reboot (often a no-op on this unit)
   power on|off|cycle|state  Shelly mains control (hard power-cycle)
   version
-`
+` + launchUsage
 
 // The usage is this scope's, byte for byte.
 // TRLC-LINKS: REQ-SDS-175
 func TestUsageIsThisScopes(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := otactl.Run(nil, &out, &errOut, options()); code != 2 {
+	if code := run(nil, &out, &errOut); code != 2 {
 		t.Fatalf("exit %d", code)
 	}
 	if errOut.String() != usageText {

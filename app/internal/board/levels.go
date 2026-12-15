@@ -1,6 +1,6 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-ANALOG
 
-// Package board is the SDS1000CML+'s side of the controllers' boundary for
+// Package board is the SDS1000DL+'s side of the controllers' boundary for
 // the levels its DACs hold: the trigger comparator's level and the channels'
 // offsets. The controllers (panel, SCPI, web, settings) speak volts; the DAC
 // codes, their ranges and the calibration that converts them stay here, in

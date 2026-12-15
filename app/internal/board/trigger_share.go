@@ -8,7 +8,7 @@ import (
 )
 
 // ShareTrigger keeps one trigger source, slope and level across the trigger
-// types (instrument.Model.OnTrigType): the SDS1000CML+ has one comparator,
+// types (instrument.Model.OnTrigType): the SDS1000DL+ has one comparator,
 // on one channel, at one level, with one slope, whatever the type, so a
 // type picked takes them from the type before it (ADR-CML-ONE-TRIGGER-SOURCE)
 // and every read-back is the comparator's. A level never set stays unset.

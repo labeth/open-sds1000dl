@@ -37,18 +37,18 @@ func FullRateTdiv(tdivs []float64) float64 {
 	return best
 }
 
-// PlanSRAM plans the SRAM record for a timebase: the full record at 2 ns a
-// sample while ten divisions fit, else the smallest decimation that fits them.
+// PlanSRAM plans the record for a timebase: the full record at the full
+// rate (sramcapture.SampleS) while ten divisions fit, else the smallest decimation that fits them.
 // TRLC-LINKS: REQ-SDS-214
 func PlanSRAM(tdiv float64) SRAMPlan {
-	p := SRAMPlan{Samples: int(sramcapture.SamplesPerChannel), SampleS: 2e-9}
+	p := SRAMPlan{Samples: int(sramcapture.SamplesPerChannel), SampleS: sramcapture.SampleS}
 	if !(tdiv > 0) || math.IsInf(tdiv, 0) {
 		tdiv = 500e-6
 	}
 	if 10*tdiv > float64(p.Samples)*p.SampleS {
 		p.Log = 4
 		p.Samples = int(sramcapture.Words)
-		p.SampleS = 32e-9
+		p.SampleS = FinestDecimatedS
 		for p.Log < 20 && 10*tdiv > float64(p.Samples)*p.SampleS {
 			p.Log++
 			p.SampleS *= 2
@@ -92,7 +92,7 @@ func PlanPrecisionSRAM(tdiv float64, log uint8) SRAMPlan {
 	if log > 20 {
 		log = 20
 	}
-	p := SRAMPlan{Log: log, Samples: int(sramcapture.Words), SampleS: float64(uint64(1)<<log) / 500e6}
+	p := SRAMPlan{Log: log, Samples: int(sramcapture.Words), SampleS: float64(uint64(1)<<log) * sramcapture.SampleS}
 	p.Screen = int(math.Min(float64(p.Samples), math.Max(2, math.Round(10*tdiv/p.SampleS))))
 	return p
 }

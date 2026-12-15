@@ -54,7 +54,9 @@ const (
 
 // softRingSpan is the history a ring at decimation n holds, in seconds.
 // TRLC-LINKS: REQ-SDS-035, REQ-SDS-240
-func softRingSpan(n int) float64 { return float64(sramcapture.Words) * float64(uint64(1)<<n) * 2e-9 }
+func softRingSpan(n int) float64 {
+	return float64(sramcapture.Words) * float64(uint64(1)<<n) * sramcapture.SampleS
+}
 
 // softRingPlanRate is softRingPlan for a stream of rate words a second (a
 // paced stream's rate is no power of two).
@@ -72,7 +74,7 @@ func softRingPlanRate(rate, feature, longest, quiet, pushS float64) (n int, why 
 	if n > 20 {
 		return 0, fmt.Sprintf("no ring holds %.1f s", need), false
 	}
-	if word := float64(uint64(1)<<n) * 2e-9; 3*word > feature {
+	if word := float64(uint64(1)<<n) * sramcapture.SampleS; 3*word > feature {
 		return 0, fmt.Sprintf("a ring holding %.2g s has %.2g us words, coarser than a third of the %.2g us feature", need, word*1e6, feature*1e6), false
 	}
 	return n, "", true
@@ -160,7 +162,7 @@ func (d *DecodedStreams) softRingStop(s *softStream) {
 	// What places the record: the ring's geometry and pointer, its stamp,
 	// the frame's ordinal on the session's clock and what the host received.
 	d.h.logf("engine: history ring frozen: words=%d start=%d origin=%d position=%d (%d past the origin) stamp=%d (%.1f ms) frame=%d session=%d words received=%d after %v",
-		m.Length, m.Start, m.Origin, m.Position, (m.Position-m.Origin)&(sramcapture.Words-1), last, float64(last)*4e-6,
+		m.Length, m.Start, m.Origin, m.Position, (m.Position-m.Origin)&(sramcapture.Words-1), last, float64(last)*sramcapture.RawWordS*1e3,
 		s.stopFirst, uint64(float64(s.sessBase)*s.ordStep), s.expected, d.h.clock().Now().Sub(s.sessAt).Round(time.Millisecond))
 	s.softRingDone(m, last, err)
 	if s.recOK {

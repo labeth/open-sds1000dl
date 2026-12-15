@@ -372,12 +372,12 @@ func (b *Board) SetRecord(m sramcapture.Metadata) { b.rec = m; b.state = hal.Rea
 
 // AdoptRecord makes m, captured with configuration cfg by a decoded stream
 // outside the owner's plans, the record Readout reads, read as the
-// engine's stopped loop read an adopted record: a full-rate record at 2 ns,
+// engine's stopped loop read an adopted record: a full-rate record at the full rate,
 // a decimated one (a software stream's capture) at its own rate and
 // decimation, its screen at the timebase now, triggered on an edge. OWNER.
 // TRLC-LINKS: REQ-SDS-008, REQ-SDS-013
 func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config) {
-	p := SRAMPlan{Samples: int(m.Length) * 2, SampleS: 2e-9}
+	p := SRAMPlan{Samples: int(m.Length) * 2, SampleS: sramcapture.SampleS}
 	if m.SampleRateHz > 0 && m.SamplesPerWord > 0 {
 		p = SRAMPlan{Log: cfg.DecimationLog2, Samples: int(m.Length) * int(m.SamplesPerWord), SampleS: 1 / m.SampleRateHz}
 	}

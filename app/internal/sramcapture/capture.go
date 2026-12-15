@@ -17,9 +17,11 @@ import (
 	"time"
 )
 
-// The SRAM record's size and the fabric's identity values.
+// The record's size and the fabric's identity values. The SDS1000DL+ has no
+// external SRAM: the record is the FPGA's on-chip record memory of Words
+// 32-bit words, two samples of each channel a raw word.
 const (
-	Words             = uint32(1 << 19)
+	Words             = uint32(8192)
 	Bytes             = Words * 4
 	SamplesPerChannel = Words * 2
 	FabricID          = uint16(0x5a52)
@@ -463,7 +465,7 @@ func (c *Capture) status() (m Metadata, err error) {
 			m.HasRecordIdentity = true
 		}
 	}
-	m.SampleRateHz = 100000000
+	m.SampleRateHz = SampleRateHz
 	m.Decimation = 1
 	m.SampleBits = 8
 	m.SamplesPerWord = 2
@@ -475,8 +477,8 @@ func (c *Capture) status() (m Metadata, err error) {
 		if e != nil {
 			return m, e
 		}
-		if rate != 500 {
-			return m, fmt.Errorf("sramcapture: unknown interleave rate %d", rate)
+		if rate != SampleRateMHz {
+			return m, fmt.Errorf("sramcapture: interleave rate %d MS/s, this build samples at %d", rate, int(SampleRateMHz))
 		}
 		flags := late[2]
 		if !haveLate {
@@ -975,7 +977,8 @@ func (c *Capture) WaitFrozen(ctx context.Context) error {
 	}
 }
 
-// Snapshot has the fabric latch ten ADC codes and reads them back.
+// Snapshot has the fabric latch the ADC codes and reads back the two fitted
+// converters' (E3, E4: registers 22 and 23; the CML+'s E1/E2/E5 slots read 0).
 // TRLC-LINKS: REQ-SDS-084
 func (c *Capture) Snapshot(ctx context.Context) (out [10]uint8, err error) {
 	c.mu.Lock()
@@ -995,8 +998,8 @@ func (c *Capture) Snapshot(ctx context.Context) (out [10]uint8, err error) {
 			return out, e
 		}
 	}
-	for i := range 5 {
-		v, e := c.read(uint16(20 + i))
+	for i := range Converters {
+		v, e := c.read(uint16(22 + i))
 		if e != nil {
 			return out, e
 		}
@@ -1006,8 +1009,8 @@ func (c *Capture) Snapshot(ctx context.Context) (out [10]uint8, err error) {
 	return out, nil
 }
 
-// RestartEncode stops the ten converter cores' encode clocks (register 15,
-// one enable a core) and starts them again: a converter whose encode came up
+// RestartEncode stops the converter cores' encode clocks (register 15,
+// one enable a core; the bits of cores the board lacks are ignored) and starts them again: a converter whose encode came up
 // without converting starts afresh. Between acquisitions only: the cores
 // hold their last codes while stopped.
 // TRLC-LINKS: REQ-SDS-231

@@ -4,7 +4,7 @@ name: Pages
 # simulated board, built by open-dso-core from this scope's profile and
 # demo file, deployed as this repository's site. Every URL in the site is
 # relative and the service worker's scope is the page's directory, so the
-# site works at /open-sds1000cml/.
+# site works at /open-sds1000dl/.
 on:
   push:
     branches: [main]

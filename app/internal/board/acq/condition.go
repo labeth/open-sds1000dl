@@ -46,7 +46,7 @@ type condState struct {
 // TRLC-LINKS: REQ-SDS-016
 func (b *Board) SetInterleaveCalibration(c *InterleaveCalibration) {
 	b.cond.cal = c
-	var off *[2][5]float64
+	var off *[2][lanes]float64
 	if c != nil {
 		off = &c.Offset
 	}

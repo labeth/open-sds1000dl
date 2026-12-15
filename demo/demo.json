@@ -1,7 +1,7 @@
 {
-  "name": "open-sds1000cml",
-  "product": "open-sds1000cml demo",
-  "identity": {"vendor": "open-dso", "model": "SDS1102CML+", "serial": "DEMO0001"},
+  "name": "open-sds1000dl",
+  "product": "open-sds1000dl demo",
+  "identity": {"vendor": "open-dso", "model": "SDS1000DL+", "serial": "DEMO0001"},
   "channels": 2,
   "screen": {"w": 800, "h": 480},
   "touch": false,
@@ -9,9 +9,9 @@
   "level_step_v": 0.001097694840834248,
   "edge_overshoot": 0.11,
   "ladder": [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10],
-  "depth": 20480,
+  "depth": 16384,
   "record_screens": 4,
-  "record_depth": 1048576,
+  "record_depth": 16384,
   "signals": {
     "C1": "square,1e3,3,1.5,rise=2e-7",
     "C2": "sine,2.5e3,2,0,noise=0.02"

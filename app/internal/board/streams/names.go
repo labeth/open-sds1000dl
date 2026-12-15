@@ -1,6 +1,6 @@
 // ENGMODEL-OWNER-UNIT: FU-APP-ENGINE
 
-// Package streams is the SDS1000CML+ board's decoded streams: the FPGA's
+// Package streams is the SDS1000DL+ board's decoded streams: the FPGA's
 // decoded captures, the software-decoded streams of the symbol protocols
 // with their history ring, and the client decode tap a web page decodes the
 // digital stream through. The core's HAL cycle runs them as the board's

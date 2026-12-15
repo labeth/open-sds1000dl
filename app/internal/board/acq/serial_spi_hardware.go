@@ -25,7 +25,7 @@ func PlanHardwareSPI(p *core.SerialParams, sample bool) sramcapture.SPITriggerCo
 		return sramcapture.SPITriggerConfig{}
 	}
 	rate := float64(p.SPIClockHz)
-	ticks := math.Round(1.5 * 125e6 / rate)
+	ticks := math.Round(1.5 * sramcapture.ReceiverHz / rate)
 	if math.IsNaN(p.SPIDelayNs) || math.IsInf(p.SPIDelayNs, 0) {
 		return sramcapture.SPITriggerConfig{}
 	}

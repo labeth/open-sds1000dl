@@ -662,9 +662,9 @@ requirements:
   - FU-OTA-AGENT
   - FU-OTA-GPMC
   notes: Takeover serializes through tkMu. Dry-run stops after candidate discovery. With candidates present, the
-    ordinary path sends STOP, attempts TRMD STOP and queries SAST diagnostically before checking factory version
-    0x0052 and three equal masked fill-counter pairs 50 ms apart. With no candidates, STOP is omitted but idle is
-    still checked. Force attempts the same gates and ignores their errors. State is persisted before any kill; four
+    ordinary path sends STOP, attempts TRMD STOP and queries SAST diagnostically before checking the factory version
+    (low byte 0x31, the SDS1000DL+ vendor bitstream) and three equal masked fill-counter pairs 50 ms apart. With no candidates, STOP is omitted but idle is
+    still checked. Force attempts the same gates and ignores their errors, except a version that never matched, which refuses. State is persisted before any kill; four
     kill/rescan rounds are followed by watchdog acquisition or background retry and asynchronous network reassertion.
     Success does not require that all holders are gone, watchdog acquisition has succeeded or network restoration
     has completed. An already-taken-over call returns success and rearms watchdog acquisition. reclaimBus serializes
@@ -1551,7 +1551,7 @@ requirements:
   notes: Reader neither opens nor closes the descriptor. Read rejects negative descriptors and planes other than
     1 or 3, then issues read ioctl 0x80026700 with a six-byte little-endian access record. OK only checks fd >=
     0; EncodeAccess itself does not validate the plane, and Read accepts any selector. Factory version selector
-    0x12 expects 0x0052. FillFrozen masks selector 0x46 to 11 bits and compares consecutive samples. Nonpositive
+    0x12 expects low byte 0x31 (IsBoardVersion; 0x0052 is the SDS1102CML+'s, kept as CMLPlusVersion). FillFrozen masks selector 0x46 to 11 bits and compares consecutive samples. Nonpositive
     pair counts accept one successful sample, and the gap is not validated. Equal masked samples can alias counter
     wraparound; they do not independently prove stopped acquisition. These constants describe the factory ABI, not
     0xacd2.

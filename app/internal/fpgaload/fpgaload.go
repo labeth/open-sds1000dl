@@ -1,6 +1,6 @@
-// Package fpgaload configures the acquisition Cyclone with the nine embedded
-// images (fpga/README.md), the general image at boot and the others when the
-// engine switches: passive-serial reconfiguration of the volatile CRAM, bit-banged
+// Package fpgaload configures the acquisition Cyclone with the embedded
+// general image (fpga/README.md; the SDS1000DL+ has no other) at boot and on a
+// converter recovery: passive-serial reconfiguration of the volatile CRAM, bit-banged
 // through the GPMC CS3 configuration port (workplan §4.1; fpga-specs 05 §3.1).
 //
 // The idea and the proven bit map come from owned-fpga app/internal/fpgaload

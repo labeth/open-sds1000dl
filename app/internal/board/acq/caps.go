@@ -7,6 +7,17 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
+// ModelName is the board as a refusal names it.
+const ModelName = "SDS1000DL+"
+
+// notOnBoard refuses what needs a part the SDS1000DL+ lacks (an FPGA image
+// other than the general one, or the external SRAM): refused with that
+// reason, never emulated.
+// TRLC-LINKS: REQ-SDS-005
+func notOnBoard(what, why string) error {
+	return hal.Refuse(what, "not on the "+ModelName+": "+why)
+}
+
 // Caps is what the loaded image implements, as its capability registers
 // say.
 type Caps struct {

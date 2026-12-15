@@ -1,4 +1,4 @@
-// Package settings is where the SDS1000CML+ keeps its setup: the settings
+// Package settings is where the SDS1000DL+ keeps its setup: the settings
 // file and the numbered setups beside it in the stick's ota/ directory, the
 // only persistent writable store on this unit (/tmp is read-only and the
 // internal firmware paths are not ours to write; the boot anchor remounts

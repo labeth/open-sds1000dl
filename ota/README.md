@@ -2,7 +2,7 @@
 
 The remote-access and over-the-air update system for the scope, module
 `github.com/labeth/open-sds1000dl/ota`: two Go programs and the USB boot anchor. Installing a release
-on a scope, updating and removing it are in the top [README](../README.md#install-update-and-remove);
+on a scope, updating and removing it are in the top [README](../README.md#getting-it-started-on-a-unit);
 this file is for working on the OTA system and for every `otactl` command.
 
 | Piece | Where it runs | Role |
@@ -14,7 +14,7 @@ this file is for working on the OTA system and for every `otactl` command.
 The agent, otactl and the diagnostics collector are built on the core's supervisor module
 (`open-dso-core/supervisor`: the agent, its RPC and transports, A/B slots, health rollback, otactl,
 the diagnostics framework), required with a `replace` to `../../open-dso-core/supervisor`. This
-module holds the SDS1102CML+'s side: `internal/board` (the inherited descriptors, the factory
+module holds the SDS1000DL+'s side: `internal/board` (the inherited descriptors, the factory
 takeover over VXI-11 with the GPMC idle landing, the device fingerprint), `internal/watchdog` (the
 AM335x watchdog device), `internal/gpmc`, `internal/diag` (the diagnostics stages of this family:
 SCPI sweep with the GPMC register trace, probe-image census, board tests), `internal/buildinfo`
@@ -65,9 +65,14 @@ retrying it and stays reachable for an update.
   `/dev/watchdog`; an unserviced watchdog warm-resets the SoC in ~60 s and drops USB hotplug (→ physical
   power-cycle). Clean stop disarms with the magic byte `'V'`.
 - **Takeover lands at idle, never mid-frame.** `takeover` drives the factory app to `STOP` over its own
-  VXI-11 SCPI, confirms `0x12==0x0052` + a frozen `0x46`, persists `taken_over=true` in `ota/state.json`
+  VXI-11 SCPI, confirms the DL+ vendor bitstream in `0x12` + a frozen `0x46`, persists `taken_over=true` in `ota/state.json`
   **before** the kill (so a crashed successor re-acquires the watchdog immediately), then SIGKILLs the
   factory tree.
+- **Only this board's FPGA is taken over** (spec 01 §2.3). The version read post-STOP must be the
+  SDS1000DL+ vendor bitstream's: its low byte `0x31` (`gpmc.IsBoardVersion`; the high byte is not
+  yet known, so the whole word is logged). Anything else, the CML+'s `0x0052` included, is another
+  board: the takeover refuses and leaves the vendor app alive in STOP. `--force` skips a failed STOP
+  and an unconfirmed idle landing, never the identity.
 
 ## otactl
 
@@ -83,7 +88,15 @@ otactl -tcp <scope-ip>:5900 update-agent ./agent-arm
 otactl -tcp <scope-ip>:5900 scpi '*IDN?'           # raw VXI-11 SCPI to the instrument
 otactl serve                                       # embedded NATS broker (optional; TCP needs none)
 otactl power -shelly <plug-ip> cycle               # mains power-cycle through a Shelly plug
+otactl launch <scope-ip>                           # start the stick on vendor .08/.09 (no USB hook)
 ```
+
+`otactl launch [host]` is this board's own command (the rest are the core's): it sends the vendor app
+`SHELLCMD "/usr/bin/siglent/usr/media/U-disk0/startup.sh &"` over VXI-11 (portmap 111), and the
+vendor app runs the stick's boot anchor with `system()` as root, so the anchor inherits `/dev/Gpmc`
+and `/dev/fpga_key` exactly as from the USB hook (spec 01 §2.2). Vendor 6.02.01.08 and .09 have no
+USB hook, so there it is the entry point, once per boot; the trailing `&` keeps the vendor app's SCPI
+thread from blocking on the anchor. The host is the argument, else the `-tcp` host (or `OTA_TCP`).
 
 `otactl` with no command lists them all (`exec`, `sh`, `put`, `get`, `app start|stop|restart`,
 `untakeover`, `reboot`, `discover`, `watch`, `version`) and the global flags
@@ -102,7 +115,8 @@ make -C ota test
 
 ## The diagnostics stick
 
-`cmd/sdsdiag` (`internal/diag`) with `diagstick/` is a stick of its own for other SDS1000 variants,
+`cmd/sdsdiag` (`internal/diag`) with `diagstick/` is a stick of its own for an SDS1000DL+ or another
+SDS1000 variant, its board checks judged against the SDS1102CML+ reference (a difference is a finding),
 never on this firmware's stick (ADR-DIAG-STICK). The factory firmware runs its `startup.sh`, which
 starts `sds-diag/sdsdiag` in the background 20 s after boot; it writes one
 `sds-diag-<mac>-<mode>-<n>.tar.gz`, a summary and `sds-diag-status.txt` to the stick's root.
@@ -150,11 +164,13 @@ The stick shows DONE (or FAILED with the reason) on the screen once the archive 
 
 ## Making a boot stick
 
-The stock firmware, at boot, mounts a USB stick and **runs `startup.sh` from its root** (the vendor's
-own script hook). That is the entire entry point: `startup.sh` launches the agent, which then takes
-over the instrument. No firmware modification, no on-device login. The firmware reads the stick only
-at boot, and sees it only as **MBR** with a **single primary FAT32 partition** (type `0x0c`), which
-comes up as `/dev/sda1`, mounted at `/usr/bin/siglent/usr/media/U-disk0`.
+The vendor app from 6.02.01.10R2 on mounts a USB stick and **runs `startup.sh` from its root** (the
+vendor's own script hook), once per app lifetime: at boot with the stick in, or at the first hotplug
+after boot. On 6.02.01.08 and .09, which have no hook, `otactl launch <scope-ip>` has the vendor app
+run it over SCPI (above). Either way `startup.sh` launches the agent, which then takes over the
+instrument. No firmware modification, no on-device login. The vendor app sees the stick only as
+**MBR** with a **single primary FAT32 partition** (type `0x0c`), which comes up as `/dev/sda1`,
+mounted at `/usr/bin/siglent/usr/media/U-disk0`.
 
 `mkstick.sh` builds the agent and the app and makes a ready-to-run stick: the app in both app slots and
 `agent.env` with auto-takeover on, so a fresh stick boots straight into the scope and its web UI.
@@ -166,7 +182,8 @@ ota/mkstick.sh --verify /run/media/you/OPENSDS   # check a stick's layout
 ota/mkstick.sh --zip [out.zip]                   # the release zip (what release.yml publishes)
 ```
 
-Edit `<stick>/ota/agent.env` if needed, move the stick to the scope and power-cycle it. Then
+Edit `<stick>/ota/agent.env` if needed, move the stick to the scope and power-cycle it (on .08/.09,
+then `otactl launch <scope-ip>`). Then
 `ota/checkdev.sh <ip>` confirms the chain came up (agent reachable, stick mounted FAT32, boot.log
 reached the agent, app serving); it exits non-zero if any check fails.
 

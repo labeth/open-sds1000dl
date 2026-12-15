@@ -1,4 +1,4 @@
-// Package lcd is the SDS1000CML+'s display device (spec 07): the 800×480
+// Package lcd is the SDS1000DL+'s display device (spec 07): the 800×480
 // RGB565-LE panel behind /dev/fb0, double-buffered by y-pan, its bring-up
 // and backlight, and the SCDP hardcopy. The core's render package draws the
 // pictures; this package only presents them. It never touches the GPMC bus.

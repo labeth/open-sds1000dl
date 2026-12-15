@@ -131,7 +131,7 @@ func (r *readoutFacet) Read(ctx context.Context, req hal.ReadRequest, dst []*sam
 	return nil
 }
 
-// Export is the slow per-channel raw path; the SDS1000CML+ reads raw
+// Export is the slow per-channel raw path; the SDS1000DL+ reads raw
 // records through Read.
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-040
 func (r *readoutFacet) Export(context.Context, hal.RecordID, int, *sample.Trace) error {

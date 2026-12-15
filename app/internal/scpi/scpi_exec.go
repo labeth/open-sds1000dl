@@ -14,6 +14,7 @@ import (
 	"github.com/labeth/open-dso-core/sample"
 	core "github.com/labeth/open-dso-core/scpi"
 	"github.com/labeth/open-dso-core/scpi/meas"
+	scope "github.com/labeth/open-sds1000dl/app"
 	"github.com/labeth/open-sds1000dl/app/internal/analog"
 )
 
@@ -26,13 +27,13 @@ type cmd = core.Command
 // TRLC-LINKS: REQ-SDS-024
 func (h *Handler) dialect() core.Dialect {
 	d := core.Dialect{
-		Name:    "SDS1000CML+ legacy",
+		Name:    scope.Model + " legacy",
 		Grammar: core.Line,
 		Sources: []core.Source{{Prefix: "C", Min: 1, Max: 2}},
 		Status:  core.NoStatus,
 	}
 	commons := core.Commons{
-		IDN: func() string { return fmt.Sprintf("Siglent,SDS1102CML+,%s,8.01.01.99R9", h.serial) },
+		IDN: func() string { return fmt.Sprintf("Siglent,%s,%s,8.01.01.99R9", scope.Model, h.serial) },
 		Reset: func(c *core.Call) error {
 			h.reset(c)
 			return nil

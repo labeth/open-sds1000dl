@@ -10,12 +10,13 @@ import (
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/profile"
 
+	scope "github.com/labeth/open-sds1000dl/app"
 	"github.com/labeth/open-sds1000dl/app/internal/lcd"
 	engine "github.com/labeth/open-sds1000dl/app/internal/scopeapi"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// The scope's profile.yaml loads for the SDS1102CML+ and says what the
+// The scope's profile.yaml loads for the SDS1000DL+ and says what the
 // app's own constants say, so the data sheet cannot drift from the code.
 // TRLC-LINKS: REQ-SDS-010
 func TestProfileMatchesTheApp(t *testing.T) {
@@ -23,7 +24,7 @@ func TestProfileMatchesTheApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := profile.Load(data, hal.Identity{Model: "SDS1102CML+"})
+	p, err := profile.Load(data, hal.Identity{Model: scope.Model})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,10 @@ func TestProfileMatchesTheApp(t *testing.T) {
 			t.Errorf("no reason for the absent %s", part)
 		}
 	}
-	if _, err := profile.Load(data, hal.Identity{Model: "SDS1102CML"}); err == nil {
-		t.Error("the original CML (no +) is not this firmware's unit, and must be refused")
+	if _, err := profile.Load(data, hal.Identity{Model: "SDS1102CML+"}); err == nil {
+		t.Error("the CML+ is not this firmware's unit, and must be refused")
+	}
+	if sp, err := scope.Profile(scope.Identity()); err != nil || len(sp.Rates) == 0 || sp.Rates[0].SamplesPerS != sramcapture.SampleRateHz {
+		t.Errorf("the profile's rate is not the build's %g: %+v %v", sramcapture.SampleRateHz, sp.Rates, err)
 	}
 }

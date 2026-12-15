@@ -1,5 +1,5 @@
 #!/bin/sh
-# checkdev.sh — verify the open-sds1000cml boot stick + agent are healthy on a
+# checkdev.sh — verify the open-sds1000dl boot stick + agent are healthy on a
 # live device, over the agent's TCP control port (no on-device shell needed).
 #
 # It confirms the chain the takeover depends on:
@@ -26,7 +26,7 @@ bad()  { echo "  FAIL  $*"; fail=$((fail+1)); }
 # otactl sh appends an "[exit N]" trailer — strip it so it doesn't leak into captures.
 dsh()  { $otactl $D sh "$1" 2>/dev/null | sed 's/\[exit [0-9-]*\]//g'; }
 
-echo "== open-sds1000cml device check: $addr =="
+echo "== open-sds1000dl device check: $addr =="
 
 # 1. Agent reachable on the control port (this alone proves startup.sh ran the agent).
 if $otactl $D ping >/dev/null 2>&1; then

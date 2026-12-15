@@ -47,9 +47,9 @@ import (
 
 // TRLC-LINKS: REQ-SDS-027
 type fakeGpmc struct {
-	versionOK bool
-	idle      bool // frozen fill counter when true
-	stopSeen  *atomic.Bool
+	version  uint16 // what 0x12 reads
+	idle     bool   // frozen fill counter when true
+	stopSeen *atomic.Bool
 
 	mu              sync.Mutex
 	sawStopAtVerify []bool // per VerifyVersion call: had the instrument received STOP yet?
@@ -65,11 +65,12 @@ func (g *fakeGpmc) VerifyVersion() (uint16, bool) {
 		g.sawStopAtVerify = append(g.sawStopAtVerify, g.stopSeen.Load())
 	}
 	g.mu.Unlock()
-	if g.versionOK {
-		return gpmc.VersionMagic, true
-	}
-	return 0xdead, false
+	return g.version, gpmc.IsBoardVersion(g.version)
 }
+
+// dlPlusVersion is an SDS1000DL+ vendor bitstream's version word: its low
+// byte is the known one, the high byte stands for the unknown rest.
+const dlPlusVersion = 0x5a31
 
 // TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) FillFrozen(_ int, _ time.Duration) (bool, []uint16, error) {
@@ -378,7 +379,7 @@ func stepIdx(steps []string, sub string) int {
 // TRLC-LINKS: REQ-SDS-027
 func TestTakeoverHappyPathOrderOfOperations(t *testing.T) {
 	var stopSeen atomic.Bool
-	g := &fakeGpmc{versionOK: true, idle: true, stopSeen: &stopSeen}
+	g := &fakeGpmc{version: dlPlusVersion, idle: true, stopSeen: &stopSeen}
 	a, b, gpmcPath := takeoverAgent(t, g)
 	instr := newFakeInstr(t, "SAST STOP\n", func(cmd string) {
 		if strings.HasPrefix(cmd, "STOP") {
@@ -466,7 +467,7 @@ func TestTakeoverRefusesWhenFactoryWontIdle(t *testing.T) {
 	// engine never lands. Without force the takeover must refuse BEFORE the
 	// point of no return: nothing persisted, nothing killed, no watchdog, no
 	// network re-assert.
-	g := &fakeGpmc{versionOK: true, idle: false}
+	g := &fakeGpmc{version: dlPlusVersion, idle: false}
 	a, b, gpmcPath := takeoverAgent(t, g)
 	instr := newFakeInstr(t, "SAST TRIG\n", nil)
 	dialFake(t, instr)
@@ -504,7 +505,7 @@ func TestTakeoverRefusesWhenFactoryWontIdle(t *testing.T) {
 func TestTakeoverRefusesWhenFactoryStopUnreachable(t *testing.T) {
 	// The factory SCPI service can't be reached (dead portmapper). Without
 	// force this is a hard refusal at the STOP gate.
-	g := &fakeGpmc{versionOK: true, idle: true}
+	g := &fakeGpmc{version: dlPlusVersion, idle: true}
 	a, b, gpmcPath := takeoverAgent(t, g)
 	swapVxiDial(t, func(_ string, _ time.Duration) (*vxi11.Client, error) {
 		return nil, errors.New("vxi11: portmap dial: connection refused (test)")
@@ -535,7 +536,7 @@ func TestTakeoverForcePartialFailureStillReassertsNetwork(t *testing.T) {
 	// never freezes, but the sequence continues past the point of no return —
 	// and the contract is that the post-kill network re-assert is scheduled
 	// regardless of those partial failures. The FPGA is still this board's.
-	g := &fakeGpmc{versionOK: true, idle: false}
+	g := &fakeGpmc{version: dlPlusVersion, idle: false}
 	a, b, gpmcPath := takeoverAgent(t, g)
 	swapVxiDial(t, func(_ string, _ time.Duration) (*vxi11.Client, error) {
 		return nil, errors.New("vxi11: portmap dial: connection refused (test)")
@@ -570,11 +571,11 @@ func TestTakeoverForcePartialFailureStillReassertsNetwork(t *testing.T) {
 }
 
 // Force never takes over another board: an FPGA that never reads this
-// board's version (an SDS1000DL+ with a CML+ stick) is refused, forced or not,
+// board's version (an SDS1000CML+ with a DL+ stick) is refused, forced or not,
 // and the factory app is left alive.
 // TRLC-LINKS: REQ-SDS-027
 func TestTakeoverForceRefusesAnotherBoard(t *testing.T) {
-	g := &fakeGpmc{versionOK: false, idle: true}
+	g := &fakeGpmc{version: gpmc.CMLPlusVersion, idle: true}
 	a, b, gpmcPath := takeoverAgent(t, g)
 	swapVxiDial(t, func(_ string, _ time.Duration) (*vxi11.Client, error) {
 		return nil, errors.New("vxi11: portmap dial: connection refused (test)")
@@ -605,7 +606,7 @@ func TestTakeoverForceRefusesAnotherBoard(t *testing.T) {
 // supervisor reclaim the bus (kill the factory app) with no watchdog armed.
 // TRLC-LINKS: REQ-SDS-027, REQ-SDS-104
 func TestTakeoverPersistFailureLeavesStateUntaken(t *testing.T) {
-	g := &fakeGpmc{versionOK: true, idle: true}
+	g := &fakeGpmc{version: dlPlusVersion, idle: true}
 	a, _, _ := takeoverAgent(t, g)
 	if err := os.RemoveAll(os.Getenv("OTA_DIR")); err != nil { // the state file's directory is gone
 		t.Fatal(err)

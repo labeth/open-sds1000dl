@@ -1,5 +1,5 @@
 // Command agent is the on-device OTA supervisor: the core supervisor
-// (open-dso-core/supervisor/agent) on the SDS1102CML+ board. It is launched by the USB
+// (open-dso-core/supervisor/agent) on the SDS1000DL+ board. It is launched by the USB
 // boot anchor (startup.sh) as a direct child so it inherits the boot-opened
 // /dev/Gpmc and /dev/fpga_key descriptors, and it in turn launches the
 // clean-room app so the app inherits them too.

@@ -85,9 +85,23 @@
 // TRLC-LINKS: REQ-SDS-039, REQ-SDS-040, REQ-SDS-041, REQ-SDS-042, REQ-SDS-043, REQ-SDS-044, REQ-SDS-049, REQ-SDS-052, REQ-SDS-082, REQ-SDS-083, REQ-SDS-084, REQ-SDS-186
 module acq_sram_top(
  input clk,mclk_in,nCS1,nOE,nWE,input [6:2] sel,input gpmc_a2,gpmc_b1,input j1,
+`ifdef DL_BOARD
+ // The DL+ board (spec 12): two converters, no external SRAM; the SRAM
+ // balls, G2 and the other converters' balls stay reserved.
+ inout [15:0] gpmc_d,input [31:0] lane,
+ output d1,d2,f1,f2,j2,a11,output [1:0] enc_p,enc_n
+`else
  inout [15:0] gpmc_d,inout [31:0] dq,input [79:0] lane,
  output k1,k2,g1,g2,d1,d2,f1,f2,j2,a11,output [4:0] enc_p,enc_n
+`endif
 );
+`ifdef DL_BOARD
+ // The record in on-chip memory: 2^13 words, 16384 samples a channel.
+ localparam REC_AW=13;
+`else
+ localparam REC_AW=19;
+`endif
+ localparam [20:0] REC_DEPTH=21'd1<<REC_AW;
  reg [7:0] level_l=128,level_low_l=124,level_high_l=132;
 `ifdef LINE_LEVELS
  reg [7:0] level2_l=128,level2_low_l=124,level2_high_l=132;
@@ -111,6 +125,10 @@ module acq_sram_top(
  // ring lap brings at decimation 256, so a backlog drains while that stream
  // runs; the host reads the size from register 26.
  localparam BUF_AW=13;
+`elsif DL_BOARD
+ // The on-chip record takes 32 of the 46 M9Ks: the host buffer shrinks
+ // instead (the host reads its size from register 26).
+ localparam BUF_AW=`DL_BUF_AW;
 `elsif STREAM_BUFFER_AW
  localparam BUF_AW=`STREAM_BUFFER_AW;
 `else
@@ -156,12 +174,19 @@ module acq_sram_top(
  wire [19:0] drum_cmd_count;wire [31:0] drum_wdata;
 `endif
 `endif
-`ifdef INTERLEAVE
+`ifdef DL_BOARD
+ // One PLL: core is the encode clock (one word a clock), halfclk half of it.
+ wire halfclk,enc180;dl_pll #(.ENC_MHZ(`ENC_MHZ)) pll(mclk_in,core,enc180,halfclk,locked);
+ assign sample_clk=core;
+`elsif INTERLEAVE
  wire halfclk;bench_pll pll(mclk_in,core,sample_clk,locked,halfclk);
 `else
  bench_pll pll(mclk_in,core,sample_clk,locked);
 `endif
- assign g2=0;assign d1=0;assign d2=0;assign a11=1;
+`ifndef DL_BOARD
+ assign g2=0;
+`endif
+ assign d1=0;assign d2=0;assign a11=1;
  wire [79:0] cores;
 `ifdef INTERLEAVE
  wire adc_locked,il_raw_valid,il_fault;reg il_failed=0,frontend_run=0;wire [31:0] il_raw_word;
@@ -702,7 +727,12 @@ module acq_sram_top(
  wire [15:0] event_host_count;
  // Preserve full-width protocol values/counts. Both FIFO stages reconstruct
  // invariant epoch/sequence fields rather than duplicating them in RAM.
+`ifdef DL_BOARD
+ // Shallower queues: the on-chip record takes the M9Ks.
+ decoded_event_transport #(.AW(`DL_EVENT_AW),.HOST_AW(`DL_EVENT_HOST_AW)) events(
+`else
  decoded_event_transport #(.AW(10),.HOST_AW(9)) events(
+`endif
   .reset(!locked || !event_enabled),.source_clk(halfclk),.host_clk(clk),.epoch(event_epoch),
   .in_valid(event_run_sync[2] && protocol_valid_sync[1] && selected_event_valid),.in_sample(event_sample),
   .in_kind(selected_event_kind),.in_protocol(selected_event_protocol),.in_flags(selected_event_flags),
@@ -1019,8 +1049,17 @@ module acq_sram_top(
   || drum_active
 `endif
  );
+`ifdef DL_BOARD
+ // Pairs E3 and E4 keep their CML+ bits of register 15 (4..7) and their
+ // CML+ bytes of the snapshot (4..7); the others read 0.
+ wire [31:0] dual_snapshot;
+ assign cores={16'd0,dual_snapshot,32'd0};assign adc_locked=locked;
+ adc_dual frontend(.core(core),.enc180(enc180),.locked(locked),.enable(frontend_run),.lane(lane),.encode_enable(encode_enable[7:4]),
+ .snapshot_request(snap_request),.snapshot_ack(snap_ack),.word_data(il_raw_word),.valid(il_raw_valid),.fault(il_fault),.snapshot(dual_snapshot),.enc_p(enc_p),.enc_n(enc_n));
+`else
  adc_interleave frontend(.refclk(mclk_in),.memclk(core),.packclk(halfclk),.enable(frontend_run),.lane(lane),.encode_enable(encode_enable),
  .snapshot_request(snap_request),.snapshot_ack(snap_ack),.consume(frontend_consume),.word_data(il_raw_word),.valid(il_raw_valid),.fault(il_fault),.snapshot(cores),.enc_p(enc_p),.enc_n(enc_n),.locked(adc_locked));
+`endif
 `else
  genvar e;generate for(e=0;e<5;e=e+1)begin:enc
   ddio_pair pair(.outclock(core),.dh(locked),.dl(1'b0),.pad_p(enc_p[e]),.pad_n(enc_n[e]));
@@ -1039,13 +1078,13 @@ module acq_sram_top(
  gpmc_slave busif(clk,nCS1,nOE,nWE,{sel,gpmc_a2,gpmc_b1},gpmc_d,wc,ws,wd,aux,rp,rs,rd,drive);
 `endif
  reg request=0;reg [3:0] opcode=0;
- reg [19:0] pre_cfg=524271,post_cfg=17,count_cfg=512;
- reg [18:0] pre_start_host=0;
+ reg [19:0] pre_cfg=REC_DEPTH-17,post_cfg=17,count_cfg=512;
+ reg [REC_AW-1:0] pre_start_host=0;
  reg [19:0] pre_plus_one_host=0,post_minus_one_host=0;
  // Configuration writes settle before the command handshake. Compute wide
  // arithmetic at the host clock instead of across the host/core boundary.
  always @(posedge clk)begin
-  pre_start_host<=-pre_cfg[18:0];pre_plus_one_host<=pre_cfg+1'b1;post_minus_one_host<=post_cfg-1'b1;
+  pre_start_host<=-pre_cfg[REC_AW-1:0];pre_plus_one_host<=pre_cfg+1'b1;post_minus_one_host<=post_cfg-1'b1;
  end
  reg [15:0] config_word=0;reg [7:0] level=128,hysteresis=4;reg [BUF_AW-1:0] buffer_index=0;
  reg [7:0] host_level_low=124,host_level_high=132;
@@ -1206,7 +1245,7 @@ module acq_sram_top(
  // removes the wide host-to-core addition from command acceptance timing.
  reg host_geometry_ok=0;
  always @(posedge clk)host_geometry_ok<=post_cfg!=0 &&
-  ({1'b0,pre_cfg}+{1'b0,post_cfg})<=21'd524288 && config_word[3:1]<5;
+  ({1'b0,pre_cfg}+{1'b0,post_cfg})<=REC_DEPTH && config_word[3:1]<5;
 `ifdef PRECISION
  wire decim_legal=(decim_log==0 || (decim_log>=4 && decim_log<=20))
 `ifdef STREAM_CAPTURE
@@ -1218,7 +1257,7 @@ module acq_sram_top(
 `endif
  always @(posedge core)begin
   arm_geometry_ok<=decim_legal && host_geometry_ok;
-  read_geometry_ok<=count_cfg!=0 && count_cfg<=524288;
+  read_geometry_ok<=count_cfg!=0 && count_cfg<=REC_DEPTH;
 `ifdef ENVELOPE_RECALL
   // An envelope recall reduces any record window into the buffer.
   buffer_count_ok<=count_cfg<=BUF_WORDS || env_control[15];
@@ -1235,7 +1274,7 @@ module acq_sram_top(
 `else
  wire host_ready=ready;
 `endif
- wire [31:0] read_data;wire [18:0] position;
+ wire [31:0] read_data;wire [REC_AW-1:0] position;
  reg command=0,command_read=0,command_discard=0,command_continue=0,prefetch_valid=0;
  reg [19:0] command_count=0;
  reg arm=0,halt=0,force_trigger=0,command_error=0;
@@ -1248,13 +1287,16 @@ module acq_sram_top(
 `else
  reg [4:0] prime_left=0;
 `endif
- reg [18:0] origin=0;
+ reg [REC_AW-1:0] origin=0;
 `ifdef STREAM_RING
  reg [1:0] origin_step=2;
 `endif
  wire running,record_done,triggered,config_error;
- wire [18:0] write_addr,record_start;
- wire [19:0] record_length,trigger_index,filled;
+ wire [REC_AW-1:0] write_addr,record_start;
+ wire [REC_AW:0] record_length,trigger_index,filled;
+ // The host's registers keep the CML+ widths (20-bit counts, 19-bit addresses).
+ wire [19:0] record_length20=record_length,trigger_index20=trigger_index;
+ wire [18:0] record_start19=record_start,position19=position,origin19=origin;
  reg [15:0] cfg=0;
  reg [31:0] ramp=0,packed_word=0;reg ramp_carry=0;
  reg [15:0] selected=0,first_sample=0;reg half=0,packed_valid=0;
@@ -1393,13 +1435,20 @@ module acq_sram_top(
 `else
  wire drum_rewind=1'b0;
 `endif
+`ifdef DL_BOARD
+ onchip_transport #(.AW(REC_AW),.CONTINUOUS_ONLY(1)) transport(.clk(core),.reset(1'b0),.locked(locked),.rewind(drum_rewind),
+  .command(transport_command),.command_read(transport_command_read),.command_discard(transport_command_discard),.command_continue(transport_command_continue),.command_count(transport_command_count[REC_AW:0]),
+  .ready(ready),.write_data(transport_write_data),.write_valid(transport_write_valid),.write_stop(transport_write_stop),.write_ready(write_ready),
+  .read_data(read_data),.read_valid(read_valid),.done(transport_done),.position(position));
+`else
  sram_transport #(.CONTINUOUS_ONLY(1),.READ_DELAY(SRAM_READ_DELAY)) transport(.clk(core),.sample_clk(sample_clk),.reset(1'b0),.locked(locked),.rewind(drum_rewind),
   .command(transport_command),.command_read(transport_command_read),.command_discard(transport_command_discard),.command_continue(transport_command_continue),.command_count(transport_command_count),
   .ready(ready),.write_data(transport_write_data),.write_valid(transport_write_valid),.write_stop(transport_write_stop),.write_ready(write_ready),
   .read_data(read_data),.read_valid(read_valid),.done(transport_done),.position(position),.dq(dq),.k1(k1),.k2(k2),.g1(g1));
+`endif
  wire record_fire=fire;
- sram_record #(.CONFIG_VALIDATED(1),.DERIVED_CONFIG(1)) record(.clk(core),.reset(1'b0),.arm(arm),.halt(halt),.pre_count(pre_cfg),.post_count(post_cfg),
-  .pre_start_config(pre_start_host),.pre_plus_one_config(pre_plus_one_host),.post_minus_one_config(post_minus_one_host),
+ sram_record #(.AW(REC_AW),.CONFIG_VALIDATED(1),.DERIVED_CONFIG(1)) record(.clk(core),.reset(1'b0),.arm(arm),.halt(halt),.pre_count(pre_cfg[REC_AW:0]),.post_count(post_cfg[REC_AW:0]),
+  .pre_start_config(pre_start_host),.pre_plus_one_config(pre_plus_one_host[REC_AW:0]),.post_minus_one_config(post_minus_one_host[REC_AW:0]),
 `ifdef UART_TRIGGER
   .history_ready(history_ready),
 `elsif SYMBOL_TRIGGER
@@ -1731,6 +1780,11 @@ module acq_sram_top(
   // counter's add stays on the arm path.
   origin_step<=decim_active ? 2'd3 : 2'd2;
   if(arm)origin<=position+origin_step;
+`elsif DL_BOARD
+  // The on-chip array stores a write at its own pulse's counter at any
+  // pulse spacing (onchip_transport.v): the record's first word lands two
+  // pulses after arm's, decimated or not.
+  if(arm)origin<=position+2'd2;
 `else
   if(arm)origin<=position+(decim_active ? 2'd3 : 2'd2);
 `endif
@@ -1896,11 +1950,11 @@ module acq_sram_top(
 `else
    1:rd={5'b0,prefetch_valid,ack,command_error,config_error,locked,triggered,record_done,running,host_ready,2'b0};
 `endif
-   2:rd=record_length[15:0];3:rd={12'b0,record_length[19:16]};
-   4:rd=record_start[15:0];5:rd={13'b0,record_start[18:16]};
-   6:rd=trigger_index[15:0];7:rd={12'b0,trigger_index[19:16]};
-   8:rd=position[15:0];9:rd={13'b0,position[18:16]};
-   10:rd=origin[15:0];11:rd={13'b0,origin[18:16]};
+   2:rd=record_length20[15:0];3:rd={12'b0,record_length20[19:16]};
+   4:rd=record_start19[15:0];5:rd={13'b0,record_start19[18:16]};
+   6:rd=trigger_index20[15:0];7:rd={12'b0,trigger_index20[19:16]};
+   8:rd=position19[15:0];9:rd={13'b0,position19[18:16]};
+   10:rd=origin19[15:0];11:rd={13'b0,origin19[18:16]};
    12:rd=received;
 `ifdef INTERLEAVE
    `ifdef BURST_RECALL
@@ -1963,7 +2017,12 @@ module acq_sram_top(
 `endif
    14:rd=`LANEMAP_SEED_ID;
 `ifdef INTERLEAVE
+`ifdef DL_BOARD
+   // MS/s a channel: two cores at the encode clock.
+   15:rd=2*`ENC_MHZ;
+`else
    15:rd=16'd500;
+`endif
    19:rd={14'b0,adc_locked,il_failed};
 `endif
    17:rd=buffer_word[15:0];18:rd=buffer_word[31:16];
