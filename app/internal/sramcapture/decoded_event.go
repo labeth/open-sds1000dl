@@ -1,0 +1,94 @@
+// ENGMODEL-OWNER-UNIT: FU-APP-SRAMCAPTURE
+
+package sramcapture
+
+import (
+	"encoding/binary"
+	"errors"
+
+	"github.com/labeth/open-dso-core/decodedlines"
+)
+
+// DecodedEventBytes is the fixed transport record size. This ABI is proposed
+// until the general image advertises its event-stream capability.
+const DecodedEventBytes = 32
+
+// The kinds of decoded event (the core transcript's).
+const (
+	EventStart    = decodedlines.EventStart
+	EventData     = decodedlines.EventData
+	EventEnd      = decodedlines.EventEnd
+	EventError    = decodedlines.EventError
+	EventLoss     = decodedlines.EventLoss
+	EventTrigger  = decodedlines.EventTrigger
+	EventRetained = decodedlines.EventRetained
+)
+
+// DecodedEvent carries acquisition-time facts, never browser column indices
+// (the core transcript's event, decodedlines.Event). Protocol uses registry
+// IDs 1..10; zero is reserved for transport-wide loss and retained-record
+// metadata.
+type DecodedEvent = decodedlines.Event
+
+// validateEvent checks a decoded event's header against the transport.
+// TRLC-LINKS: REQ-SDS-013
+func validateEvent(e *DecodedEvent) error {
+	if e.Kind < EventStart || e.Kind > EventRetained || e.Protocol > 10 || e.Channels > 3 {
+		return errors.New("invalid decoded event header")
+	}
+	if e.Protocol == 0 && e.Kind != EventLoss && e.Kind != EventRetained {
+		return errors.New("protocol required for decoded event")
+	}
+	if (e.Kind == EventLoss || e.Kind == EventError) && e.Valid {
+		return errors.New("loss or error cannot be valid decoded data")
+	}
+	if e.Kind == EventRetained && (!e.RecordValid || e.Count == 0) {
+		return errors.New("retained event requires a record and nonempty sample range")
+	}
+	return nil
+}
+
+// MarshalEvent encodes e into a caller-owned batch without a per-event
+// allocation.
+// TRLC-LINKS: REQ-SDS-013
+func MarshalEvent(e DecodedEvent, b []byte) error {
+	if len(b) != DecodedEventBytes {
+		return errors.New("invalid decoded event output size")
+	}
+	if err := validateEvent(&e); err != nil {
+		return err
+	}
+	b[0], b[1], b[2], b[3] = 1, e.Kind, e.Protocol, e.Channels
+	if e.Valid {
+		b[3] |= 1 << 2
+	}
+	if e.RecordValid {
+		b[3] |= 1 << 3
+	}
+	binary.LittleEndian.PutUint32(b[4:8], e.Epoch)
+	binary.LittleEndian.PutUint32(b[8:12], e.Sequence)
+	binary.LittleEndian.PutUint64(b[12:20], e.Sample)
+	binary.LittleEndian.PutUint32(b[20:24], e.Record)
+	binary.LittleEndian.PutUint32(b[24:28], e.Value)
+	binary.LittleEndian.PutUint32(b[28:32], e.Count)
+	return nil
+}
+
+// ParseDecodedEvent rejects incompatible versions and reserved flag bits rather
+// than interpreting them as a different acquisition epoch or protocol.
+// TRLC-LINKS: REQ-SDS-013
+func ParseDecodedEvent(b []byte) (DecodedEvent, error) {
+	if len(b) != DecodedEventBytes || b[0] != 1 || b[3]&0xf0 != 0 {
+		return DecodedEvent{}, errors.New("invalid decoded event framing")
+	}
+	e := DecodedEvent{
+		Kind: b[1], Protocol: b[2], Channels: b[3] & 3, Valid: b[3]&4 != 0, RecordValid: b[3]&8 != 0,
+		Epoch: binary.LittleEndian.Uint32(b[4:8]), Sequence: binary.LittleEndian.Uint32(b[8:12]),
+		Sample: binary.LittleEndian.Uint64(b[12:20]), Record: binary.LittleEndian.Uint32(b[20:24]),
+		Value: binary.LittleEndian.Uint32(b[24:28]), Count: binary.LittleEndian.Uint32(b[28:32]),
+	}
+	if err := validateEvent(&e); err != nil {
+		return DecodedEvent{}, err
+	}
+	return e, nil
+}

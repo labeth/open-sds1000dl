@@ -1,0 +1,866 @@
+schemaVersion: 2
+architecture:
+  functionalGroups:
+  - id: FG-APP
+    name: Instrument application
+    description: ARM application, acquisition policy, conditioning, measurements and control.
+    prose: ARM application, acquisition policy, conditioning, measurements and control.
+  - id: FG-WEB
+    name: Browser application
+    description: Embedded JavaScript user interface, rendering, decode and analysis.
+    prose: Embedded JavaScript user interface, rendering, decode and analysis.
+  - id: FG-OTA
+    name: Operations and boot
+    description: Boot descriptor retention, watchdog, supervision, update and host tooling.
+    prose: Boot descriptor retention, watchdog, supervision, update and host tooling.
+  - id: FG-RTL
+    name: Programmable logic
+    description: Separate default, acquisition probe, profile and benchmark compositions; not interchangeable ABIs.
+    prose: Separate default, acquisition probe, profile and benchmark compositions; not interchangeable ABIs.
+  - id: FG-BUILD
+    name: Build and contracts
+    description: Code generation, pin constraints, timing checks, hardware diagnostic runners and build tooling.
+    prose: Code generation, pin constraints, timing checks, hardware diagnostic runners and build tooling.
+  - id: FG-EVIDENCE
+    name: Specifications and evidence
+    description: Committed specifications and historical observations, with unresolved conflicts recorded explicitly.
+    prose: Committed specifications and historical observations, with unresolved conflicts recorded explicitly.
+  functionalUnits:
+  - id: FU-APP-ANALOG
+    name: Analog front-end control
+    group: FG-APP
+    prose: 'Absolute SPI relay/gain writes with seeded channel state; trigger calibration and staged offset handling.
+      Software coupling behavior must not be confused with an independently qualified analog high-pass.'
+    tags:
+    - source-backed
+  - id: FU-APP-APP
+    name: Application composition root
+    group: FG-APP
+    prose: 'One composition (ADR-ONE-APP): loads the general image over the inherited descriptors, verifies the SRAM
+      transport, starts the acquisition worker, builds the board and runs the core''s application over its HAL cycle
+      (ADR-CML-ON-HAL-CYCLE), with the DAC codes and front-end channels kept beside the instrument model, the
+      board''s decoded streams as its session, the core''s HUD, and its own LCD, panel facts, SCPI dialect, web scope
+      and settings extension over the HAL scope''s engine. Diagnostic health can precede coherent frames; the health
+      refresh follows the cycle''s beats (ADR-HAL-HEALTH-BEAT). Default shutdown flushes settings and waits for the
+      cycle before the worker closes; it does not join all services. REQ-SDS-167 through REQ-SDS-168 and existing
+      descriptor, identity, health and timing contracts.'
+    tags:
+    - source-backed
+  - id: FU-APP-BUILD
+    name: App Build
+    group: FG-BUILD
+    prose: 'app/Makefile cross-compiles cmd/app for ARMv7 with all nine FPGA images from fpga/bitstreams/ embedded
+      (make app; app-release is the same build). A binary without its images does not start.'
+    tags:
+    - source-backed
+  - id: FU-APP-BUILDINFO
+    name: App Buildinfo
+    group: FG-APP
+    prose: 'Formats application version, commit and build labels supplied at link time, with dev/unknown defaults.
+      Labels are descriptive rather than validated provenance.'
+    tags:
+    - source-backed
+  - id: FU-APP-BUS
+    name: GPMC and coherent DMA
+    group: FG-APP
+    prose: 'Inherited-descriptor ioctl access with schema-guarded normal writes and explicit raw CS1 diagnostics.
+      Legacy drains can fall back after DMA failure and discard ioctl read errors; checked SRAM pops instead
+      report failure because the fabric pointer may have advanced. Userspace EDMA uses page-resolved buffers and
+      optional cache invalidation; invalidate errors are ignored and the documented fresh-buffer fallback is not
+      qualified as coherent. Frozen-record windows and test-source checks support timing sweeps and persisted
+      boot timing, with conditional restoration and fake-register verification. Read-only region mappings can
+      still have device read side effects.'
+    tags:
+    - source-backed
+  - id: FU-APP-CAL
+    name: Calibration decoder
+    group: FG-APP
+    prose: 'Reads the unit calibration blob with checksum, descrambling and Block A extraction; provides compiled
+      fallback values.'
+    tags:
+    - source-backed
+  - id: FU-APP-ENGINE
+    name: Acquisition board support
+    group: FG-APP
+    prose: 'The SDS1000CML+ acquisition HAL and decoded-stream sessions run on the shared core acquisition loop.
+      The core owns scheduling, instrument policy, frame publication and signal processing. The board owns
+      GPMC access, SRAM planning and readout, trigger programming and placement, image switching, converter
+      health, panel scanning, roll and hardware stacking. Hardware qualifiers and serial matchers are planned
+      from instrument settings and learned signal levels; unsupported plans report a refusal. Decoded streams
+      provide FPGA events, software-decoded bits and a history ring through owner-serviced sessions. Scope
+      vocabulary and the timebase ladder are shared by board, panel, settings, web and SCPI adapters.'
+    tags:
+    - source-backed
+  - id: FU-APP-FPGALOAD
+    name: Volatile fabric loader
+    group: FG-APP
+    prose: 'Checks identity/build digest and brings up the embedded default image via CS3 selector 7 before
+      acquisition. Never treats the MAX V flash port as a runtime configuration interface.'
+    tags:
+    - source-backed
+  - id: FU-APP-IFACE
+    name: App Iface
+    group: FG-APP
+    prose: 'app/internal/iface: register selectors, field layouts, opcodes and word-format models of the FPGA register
+      interface, used by the bus package. Maintained by hand.'
+    tags:
+    - source-backed
+  - id: FU-APP-LCD
+    name: LCD rendering
+    group: FG-APP
+    prose: 'RGB565 framebuffer, double buffering, trace/FFT/math/spectrogram/super-resolution and menu display, and the
+      screen saver (ADR-SCREEN-SAVER): a live mini view drifting over black, then a black screen with its backlight off.'
+    tags:
+    - source-backed
+  - id: FU-APP-PANEL
+    name: Panel policy and menus
+    group: FG-APP
+    prose: 'Key/knob semantics and instrument commands as task workspaces (ADR-TASK-WORKSPACES): five workspaces on F1-F5
+      with a pictogram rail and per-workspace knob tools, and full-screen settings sheets over one declarative row model
+      (model.go, model_rows.go) that the sheets, the knobs, the F-keys and the remote API (remote.go) change through the
+      same setter. Physical keys and knobs arrive from the FPGA panel scan (ADR-PANEL-SERIAL-SCAN); web panel actions and
+      SCPI remain usable. Host tests do not qualify physical controls. Control events, conditional dispatch, the
+      workspaces, the sheet and the remote inputs are authored in FLOW-PANEL-CONTROLS in model/behavior.yml.'
+    tags:
+    - source-backed
+  - id: FU-APP-SCPI
+    name: SCPI instrument language
+    group: FG-APP
+    prose: 'LeCroy-style command/query parser, waveform descriptor/data and hardcopy operations over VXI-11.'
+    tags:
+    - source-backed
+  - id: FU-APP-SETTINGS
+    name: App Settings
+    group: FG-APP
+    prose: 'app/internal/settings: the persisted instrument settings, their wire format, validation on apply and the
+      deferred saver. The setup memories leave out the screen saver''s times, which belong to the instrument.'
+    tags:
+    - source-backed
+  - id: FU-APP-SRAMCAPTURE
+    name: SRAM host backend
+    group: FG-APP
+    prose: 'Validates SRAM fabric identity, revisions and geometry; arms finite records, waits or forces, performs
+      repeated/windowed recall and validates streaming bank ordinals/tokens. This host targets the legacy SRAM
+      ABI, not the new profile command shell.'
+    tags:
+    - source-backed
+  - id: FU-APP-WEB
+    name: Web server and transport
+    group: FG-APP
+    prose: 'Hosts default UI assets and acquisition APIs, shapes binary frame payloads and caches derived
+      measurements, and exposes diagnostic access. SRAM capture uses a separate handler. Client epochs are
+      advisory frame admission checks, not authentication or cancellation. Control success may report staged
+      owner work; diagnostic peek directly accesses the bus outside the diagnostic owner. Host tests exercise
+      synthetic owners and records, not physical timing, calibration or production browser completeness.
+      REQ-SDS-161 through REQ-SDS-166.'
+    tags:
+    - source-backed
+  - id: FU-FPGA-BUILD
+    name: Fpga Build
+    group: FG-BUILD
+    prose: 'fpga/build.ts builds one FPGA image (general, packet, line or stacking) with headless Quartus 21.1 Lite
+      from common/, trigger/ and images/<image>/, publishes only timing-clean builds and installs them into
+      fpga/bitstreams/ with images.json. The default seeds reproduce the shipping bitstreams bit for bit.
+      fpga/sim.sh runs the self-checking iverilog testbenches.'
+    tags:
+    - source-backed
+  - id: FU-OTA-AGENT
+    name: Device operations agent
+    group: FG-OTA
+    prose: 'Preserves inherited descriptors, supervises app slots, checks health, controls takeover and serves
+      TCP/NATS RPC including upload and command execution.'
+    tags:
+    - source-backed
+  - id: FU-OTA-BOOT
+    name: USB boot anchor
+    group: FG-OTA
+    prose: 'USB shell anchor locates a payload, may remount the vendor USB path, sources trusted shell configuration,
+      runs an optional commands file and backgrounds an agent-slot respawn loop. Slot confirmation is elapsed
+      runtime after exit, not health; any nonempty intent resets fast-exit failures. Pointer writes and storage
+      assumptions are not atomic or validated. Six bounded host shell tests exercise selected stub-agent
+      behavior; native shell declaration inference remains pending.'
+    tags:
+    - source-backed
+  - id: FU-OTA-BUILD
+    name: Ota Build
+    group: FG-BUILD
+    prose: 'ota/Makefile builds the agent (ARMv7, static) and the host otactl; ota/mkstick.sh lays out the USB stick
+      installer.'
+    tags:
+    - source-backed
+  - id: FU-OTA-BUILDINFO
+    name: Ota Buildinfo
+    group: FG-OTA
+    prose: 'Formats OTA version, commit and build labels with dev/unknown defaults. Labels are descriptive, not
+      validated provenance.'
+    tags:
+    - source-backed
+  - id: FU-OTA-DIAG
+    name: Diagnostics stick
+    group: FG-OTA
+    prose: 'ota/internal/diag, cmd/sdsdiag and ota/diagstick: the diagnostics stick an owner of another SDS1000 variant
+      boots under the factory firmware. A passive stage reads the kernel, sysfs, debugfs, processes, the factory
+      firmware files, the FPGA version register through the inherited descriptor, the factory app''s settings over
+      SCPI and its screen; an active stage, after a gate, reads the SoC''s pad and GPMC configuration and traces the
+      factory app''s device syscalls while it steps the app through its settings over SCPI, then puts them back; a
+      takeover stage, after a second gate, stops the factory app, takes a census of every FPGA ball with the probe
+      image (FU-RTL-PROBE) to judge which parts of the population are fitted, and runs this firmware''s app on the
+      board. One archive on the stick holds it all.'
+    tags:
+    - source-backed
+  - id: FU-OTA-GPMC
+    name: Ota Gpmc
+    group: FG-OTA
+    prose: 'ota/internal/gpmc: read-only access to the FPGA registers over the inherited /dev/Gpmc descriptor.'
+    tags:
+    - source-backed
+  - id: FU-OTA-OTACTL
+    name: Host operations client
+    group: FG-OTA
+    prose: 'Host client and CLI provide TCP/NATS RPC, transfer/update, broker, discovery/watch, SCPI and power
+      commands. TCP takes precedence; CLI update-app redundantly uploads twice and remote exec exit status is
+      printed without propagating the local exit code. Selected subscription errors and cleanup paths are
+      unchecked. Internal client test evidence remains bounded and distinct from inspection-only command main
+      behavior.'
+    tags:
+    - source-backed
+  - id: FU-OTA-WATCHDOG
+    name: Hardware watchdog service
+    group: FG-OTA
+    prose: 'Agent-owned keepalive independent of app progress, with magic-close disarm on clean shutdown.'
+    tags:
+    - source-backed
+  - id: FU-REPOSITORY
+    name: Repository
+    group: FG-BUILD
+    prose: 'Repository-level files: README.md, LICENSE, SAFETY.txt, the top-level Makefile, .gitignore, .gitattributes
+      and the CI workflow.'
+    tags:
+    - source-backed
+  - id: FU-RTL-ACQ-SRAM-ADC-UNPACK
+    name: Rtl Acq Sram Adc Unpack
+    group: FG-RTL
+    prose: 'All five measured ADC pairs, in E1 CH1, E1 CH2, E2 CH1, ... byte order. This is a bit-weight map, not a
+      claim about interleaved sample times.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-INTERLEAVE
+    name: Rtl Acq Sram Interleave
+    group: FG-RTL
+    prose: 'RTL implementation in fpga/acq_sram/interleave.v.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-PRECISION
+    name: Rtl Acq Sram Precision
+    group: FG-RTL
+    prose: 'RTL implementation in fpga/acq_sram/precision.v.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-PRECISION-TAIL
+    name: Rtl Acq Sram Precision Tail
+    group: FG-RTL
+    prose: 'Three dual-channel CIC3 stages after the fixed /16 and configurable /1..16 stages. remaining_log=0
+      bypasses; 1..12 selects the same successive /2..16 stages as cic_stage. Hold configuration throughout
+      enable. At nonzero log, the intended input rate is <=1.953125 Mwords/s at clk=100 MHz. A four-word queue
+      absorbs uneven execution latency; overload is sticky until !enable. One synchronous state RAM and one
+      28-bit add/subtract datapath serve all six channel/stage contexts. Arithmetic and the first eight discarded
+      comb outputs match cic_stage; output latency is different, sample order is not.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-RECORD
+    name: Rtl Acq Sram Record
+    group: FG-RTL
+    prose: 'Record bookkeeping for a sequential external SRAM. There is no sample RAM here. All inputs are in clk''s
+      domain. step means one write was ACCEPTED by the SRAM writer, not merely offered by an ADC. The accepted
+      word''s logical address is write_addr. Physical addressing may have an arbitrary constant origin. pre_count
+      excludes the triggering word; post_count includes it. Counts are AW+1 bits so DEPTH itself is
+      representable. A trigger is accepted only after pre_count writes. The record remains frozen until the next
+      valid arm. Invalid configuration rejects arm without damaging an existing frozen record.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-TOP
+    name: Rtl Acq Sram Top
+    group: FG-RTL
+    prose: 'RTL implementation in fpga/acq_sram/top.v.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-SRAM-TRANSPORT
+    name: Rtl Acq Sram Transport
+    group: FG-RTL
+    prose: 'Volatile SRAM bus owner. Fixed-length bursts allow the caller to reserve FIFO space before reading; read
+      data cannot be backpressured within a burst. command_count is the payload count (1..2^AW), or zero for an
+      unlimited write until write_stop. A fresh read emits one extra K2 pulse to flush the SRAM''s two-stage
+      synchronous output. A continued read consumes the prefetched word first and needs no extra pulse. Discard
+      commands move the counter without publishing data or adding a flush. position counts EVERY enabled K2
+      pulse, including that flush, modulo 2^AW. clk=100 MHz, sample_clk=clk shifted +4 ns is the initial
+      integration target. The 250 MHz benchmark is separate: this controller requires its own timing audit and
+      board test before increasing frequency.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-ACQ-TESTS
+    name: Rtl Acq Tests
+    group: FG-BUILD
+    prose: 'RTL implementation in fpga/acq_sram/sim/ddr_model.v.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-RTL-COMMON-DDIO-PAIR
+    name: Rtl Common Ddio Pair
+    group: FG-RTL
+    prose: 'ddio_pair.v -- ALTDDIO_OUT wrappers: one DDR output cell per ball (01-CONTRACT s2.1: the five encode
+      pairs, K2, and the DDIO-class balls are all "REG_FEEDS_PIN_OUT" DDIO cells). ddio_out1 one ball. pad =
+      outclock ? datain_h : datain_l (both registered on outclock). {dh,dl} = {1,0} forwards outclock itself (a
+      200 MHz clock cannot pass through a plain register to a pad at the same rate); {d,d} outputs an SDR bit;
+      {0,0} static 0. ddio_pair two balls driven complementary from the same cell inputs: n gets {~dh,~dl}. SIM:
+      `ifdef SIM selects a behavioural model with the same edge semantics as the Cyclone IV IOE (both inputs
+      captured on the rising edge; the low half re-timed on the falling edge). Icarus cannot compile the Quartus
+      altera_mf.v library at all (elaboration errors in unrelated modules), so the megafunction itself is only
+      ever exercised by Quartus.'
+    tags:
+    - source-backed
+  - id: FU-RTL-COMMON-GPMC-SLAVE
+    name: Rtl Common Gpmc Slave
+    group: FG-RTL
+    prose: 'gpmc_slave.v -- 16-bit asynchronous GPMC slave on the C2 clock (the [BENCH]-verified shape of owned-fpga
+      fpga/standard/acq.v s1, commits 8d3a2de / 9e207e0; re-implemented here). * nCS1 / nOE / nWE are 3-flop
+      synchronized; sel and gpmc_d (write data) 2-flop, so at the commit cycle sel_q2 / d_q2 are the values
+      sampled on the same edge that first saw nWE high (the GPMC holds address and data past the nWE rise to the
+      end of the cycle). * sel is the full 7-bit selector: bit b = GPMC A(b+1). Bits 6:2 are the A3..A7 address
+      balls, bit 1 = GPMC A2 = ball A2 and bit 0 = GPMC A1 = ball B1 (DEFINITIVE, reports/2026-09-05-R0: 12/12
+      SNOOP_SEL writes) -- the top concatenates {sel[6:2], gpmc_a2, gpmc_b1}. 128 selectors (schema v3, SEL_MASK
+      0x7f); regmux.vh masks bit 7 (06-TIERS s2). * we_commit: one pulse on the nWE rising edge while nCS1 is
+      low. wr_sel is the selector as it reaches the fabric ({0, sel}); wr_aux = {B1, A2} = {sel[0], sel[1]}
+      sampled with it, kept for SNOOP_SEL bits 8/7 (they duplicate SEL[1:0] since v3). * rd_pop: one pulse on the
+      nOE rising edge while nCS1 is low, for pop-on-read selectors. rd_sel is the LIVE selector while a read is
+      in progress (the read mux must answer within the access) and the selector HELD from the last read
+      otherwise, so the pop strobe -- which fires ~3 clocks after nOE rises -- still compares against the address
+      of the read that just ended even if the GPMC has already changed the address lines. * gpmc_d is driven by
+      exactly ONE tri-state driver, only while nCS1 & nOE are both low (the AD bus is shared with the NAND
+      rootfs, 05-WORKPLAN s4.4). Read data is combinational from the live selector (all seven bits are in the 30
+      ns read through-path budget, default.sdc).'
+    tags:
+    - source-backed
+  - id: FU-RTL-COMMON-LANE-IN
+    name: Rtl Common Lane In
+    group: FG-RTL
+    prose: 'lane_in.v -- registered input lanes and the lane diagnostics shared by the acq2 designs. lane_in #(N) the
+      pad register: N inputs registered on `clk` with the fast-input-register attribute so the flop sits in the
+      IOE (05-WORKPLAN s3: register at the pad, no logic between the pad register and the sample path). lane_mon
+      #(N) per-signal ever-1 / ever-0 flags, all cleared while gate_rst is high (DIAG LANE_LVL[2:1]); every
+      monitored signal is tracked concurrently so a lane census after one gate reset needs no per-lane re-arm.
+      toggle_ctr ONE windowed toggle counter: counts observed transitions of `d` during a 65536-cycle window,
+      saturating at 0xFFFF, latches at the window end and restarts (DIAG LANE_TOG). The design muxes the selected
+      LANE_IDX signal into it; a reading is valid two windows (2 x 65536 clk cycles) after LANE_IDX changes. One
+      counter instead of 116 keeps the diagnostics under ~300 LEs.'
+    tags:
+    - source-backed
+  - id: FU-RTL-PROBE
+    name: Probe census image
+    group: FG-RTL
+    prose: 'fpga/images/probe: the diagnostics stick''s census image, built without and with the weak pull-ups. It
+      drives only the ARM bus and the ten encode legs (each off until the host turns it on); every other ball of
+      balls.txt is an input. A gate records each ball''s ever-0, ever-1 and live level, and eight channels count a
+      chosen ball''s rising edges on the ball itself and its high time on clk.'
+    tags:
+    - source-backed
+  - id: FU-RTL-COMMON-TESTS
+    name: Rtl Common Tests
+    group: FG-BUILD
+    prose: 'gpmc_bfm.v -- bus-functional model of the AM3352 GPMC as seen by the CS1 slave (sim only). Timing in ns:
+      an access is CS low ~100 ns with the strobe low 60-80 ns inside it, address and write data held from before
+      CS to after CS; 50 ns cycle gap (the app''s EDMA uses a 5-fclk gap).'
+    tags:
+    - source-backed
+  - id: FU-RTL-QUAL-TRIGGER
+    name: Rtl Hardware Trigger Qualifiers
+    group: FG-RTL
+    prose: 'fpga/images/qualify (ADR-HARDWARE-QUALIFIERS): qual_trigger.v measures a pulse''s width between edges at
+      the trigger level, a slope''s time between two levels, or counts video line syncs after a vertical sync, in
+      16-bit counts of ticks of a power-of-two prescale (1 to 65536) of the 250 MHz clock, and fires on the event''s
+      closing edge when the time meets the condition (any, under, over, between). sum_edge_pair.v gives the slope its
+      level crossings on sums of five consecutive samples (five_sum), one per interleaved converter, so the
+      converters'' offsets cancel. zone_qual.v keeps, per zone, a running count of buckets with a sample inside its
+      codes (1024 buckets of power-of-two 8 ns half clocks in block RAM) and fires a fixed time after the edge when
+      every intersect zone was entered in its window around it and no avoid zone was. symbol_trigger.v
+      (ADR-SYMBOL-TRIGGER) triggers the serial buses of timed pulses on one or two lines: runs classified through a
+      host-written table, bits from the runs, a unit sampler or a clock line, a masked 64-bit window compared at a
+      bit count after the frame''s leader.'
+    tags:
+    - source-backed
+    - experimental
+  - id: FU-SPECIFICATIONS
+    name: Specifications
+    group: FG-EVIDENCE
+    prose: 'specs/: the behavioural specifications the implementation was written from.'
+    tags:
+    - source-backed
+  - id: FU-TOOLS
+    name: Tools
+    group: FG-BUILD
+    prose: 'tools/deploy.sh builds the release app and installs it on a scope over the network with otactl.'
+    tags:
+    - source-backed
+  - id: FU-WEB-APP-CONTROLS
+    name: Web App Controls
+    group: FG-WEB
+    prose: 'app_controls.js — control wiring: acquisition/trigger/timebase/vertical + view/channel/export (classic
+      script; loaded after app.js state). ---- acquisition, trigger, timebase, vertical + view/channel/export
+      controls ---- A one-shot self-stops on capture. Poll fast until it does so the RUN button — which toggles
+      off st.running — sees the stop immediately.'
+    tags:
+    - source-backed
+  - id: FU-WEB-REMOTE
+    name: Phone remote
+    group: FG-WEB
+    prose: 'remote.html and remote_*.js - the phone remote (Tiles & Search, ADR-TASK-WORKSPACES): home tiles, every sheet
+      tab with search, the change history with undo and the physical keys, on the sheet model API; control state only, no
+      waveform.'
+    tags:
+    - source-backed
+  - id: FU-WEB-APP-SERIALTRIG
+    name: Web App Serialtrig
+    group: FG-WEB
+    prose: 'app_serialtrig.js — serial-trigger sub-panel, nested INSIDE the decode card. It reuses the live decode
+      config (dcfg): protocol, channel roles, baud, bits, parity, CPOL/CPHA/MSB and threshold all come from
+      decode, so the operator only enters the MATCH pattern here. Decode must be a concrete protocol to arm; the
+      sub-panel is inside #decRoles, so it hides automatically when decode is off, and turning decode off
+      auto-disarms. Config → POST /api/serial (the whole SerialParams, assembled from dcfg + the match), arm →
+      /api/set serialmode. strict hex-token parse: "FF 3C" / "0x24" → [255,60] / 0x24; a token that is not 1-2
+      hex digits returns null so the caller can REJECT (never silently drop or truncate — "AA GG BB" must not
+      become [AA,BB]).'
+    tags:
+    - source-backed
+  contract:
+    provides:
+    - id: CAP-SDS-ACQUISITION
+      kind: capability
+      note: Acquire both channels through the acquisition FPGA at the requested timebase and acquisition mode, as
+        a live stream or a finite pre- and post-trigger record held for recall, with every published frame carrying
+        the metadata needed to interpret it and every lost or stale sample reported rather than hidden.
+    - id: CAP-SDS-TRIGGER
+      kind: capability
+      note: Trigger on edges and levels, on zones and golden masks, and in the FPGA on the frame start and content
+        of a decoded serial bus.
+    - id: CAP-SDS-ANALOG-FRONT-END
+      kind: capability
+      note: Set each channel's vertical scale, offset, coupling, bandwidth limit and probe factor, and report the
+        signal in absolute volts at the probe tip, corrected with the unit's own calibration and with a safe default
+        when that calibration is missing or invalid.
+    - id: CAP-SDS-ENHANCED-RESOLUTION
+      kind: capability
+      note: Raise the effective resolution of a capture beyond the converters' eight bits, by precision-rate reduction
+        of the sample stream and by reference-locked reconstruction of a repetitive waveform, with the gain and bandwidth
+        cost of each setting stated.
+    - id: CAP-SDS-MEASUREMENT
+      kind: capability
+      note: Measure voltage and timing parameters of a trace, with running statistics and time and voltage cursors.
+    - id: CAP-SDS-AUTOSET
+      kind: capability
+      note: Frame an unknown signal automatically for the task of the active workspace, from the front panel or the
+        web page, leaving no trace clipped.
+    - id: CAP-SDS-SIGNAL-ANALYSIS
+      kind: capability
+      note: 'Analyse a signal in the frequency and timing domains: spectrum with peaks and distortion, spectrogram,
+        Bode transfer sweeps, and the eye diagram and jitter of a serial line.'
+    - id: CAP-SDS-COMPARE
+      kind: capability
+      note: Compare the live trace against stored references, golden masks and math traces, and average a repeating
+        signal into a master reference.
+    - id: CAP-SDS-PROTOCOL-DECODE
+      kind: capability
+      note: Decode serial, remote-control, sensor and debug protocols from the captured channels, detect an unknown
+        bus and fill in its settings, and stream the decoded transcript, with the device and the browser decoding
+        a capture alike.
+    - id: CAP-SDS-BUS-ANALYSIS
+      kind: capability
+      note: 'Read a decoded bus as the transactions of the chip or protocol layer it carries, and present it as what
+        it carries: MIDI notes and files, light levels, key presses and digital audio.'
+    - id: CAP-SDS-SOUND
+      kind: capability
+      note: 'Listen to and measure audio and synthesizer signals: hear the probe, meter levels, tune pitch, and read
+        envelopes, modulation, harmonics and a circuit''s input against its output.'
+    - id: CAP-SDS-FRONT-PANEL
+      kind: capability
+      note: 'Operate the instrument from its own front panel and LCD: task workspaces, settings sheets, knob tools,
+        indicators, the screen saver and screen images.'
+    - id: CAP-SDS-WEB-UI
+      kind: capability
+      note: Operate and observe the instrument from a web browser and a phone on the network, with the same workspaces
+        and settings as the front panel, and export calibrated waveforms.
+    - id: CAP-SDS-REMOTE-PROGRAMMING
+      kind: capability
+      note: Control the instrument and transfer waveforms from a host program with SCPI commands over VXI-11.
+    - id: CAP-SDS-SETTINGS
+      kind: capability
+      note: Keep the instrument's setup across power cycles, applying only valid values and falling back to defaults
+        when a saved setup cannot be read.
+    - id: CAP-SDS-SUPERVISED-OPERATION
+      kind: capability
+      note: Start the one application the same way every time under the OTA agent, take the scope over from the factory
+        firmware, keep the application healthy and recover it through the application slots, and hand the scope back
+        to the factory firmware on request.
+    - id: CAP-SDS-FIRMWARE-UPDATE
+      kind: capability
+      note: Install, update and roll back the application and the agent from a host, with every payload checked against
+        its digest, and maintain the instrument remotely through the agent's commands, file transfer and logs.
+    - id: CAP-SDS-FPGA-IMAGES
+      kind: capability
+      note: Ship FPGA images built reproducibly that meet timing, and configure the fabric only with a valid image
+        whose identity is checked before acquisition starts.
+    - id: CAP-SDS-DIAGNOSTICS
+      kind: capability
+      note: 'Diagnose an SDS1000-family board from a USB stick: record the factory firmware and hardware, test the
+        front end, memory, panel and processor, run this firmware''s app, and leave one archive with the results.'
+    - id: CAP-SDS-OFFLINE-VERIFICATION
+      kind: capability
+      note: Let the maintainer check the firmware's behaviour without the instrument, with browser and numerical regression
+        harnesses on synthetic fixtures and the web page's content-security budgets.
+  actors:
+  - id: ACT-OPERATOR
+    name: Instrument operator
+    description: Controls the local LCD/panel or browser; observes acquired signals.
+  - id: ACT-HOST
+    name: Remote instrument client
+    description: Uses VXI-11/SCPI to control and retrieve waveforms.
+  - id: ACT-MAINTAINER
+    name: Firmware maintainer
+    description: Builds, qualifies and updates application and FPGA images using host tooling.
+  - id: ACT-SIGNAL
+    name: Signal source
+    description: External analog signal applied to CH1, CH2 or external trigger connectors.
+  interfaces:
+  - id: IF-GPMC
+    name: GPMC register bus
+    protocol: ioctl and mmap
+    endpoint: /dev/Gpmc
+    owner: FU-APP-BUS
+  - id: IF-DMA
+    name: Coherent record drain
+    protocol: EDMA and kernel ioctl
+    endpoint: /dev/dcinv
+    owner: FU-APP-BUS
+  - id: IF-SPI
+    name: Analog range and gain
+    protocol: SPI
+    endpoint: /dev/spidev1.0 and /dev/spidev1.1
+    owner: FU-APP-ANALOG
+  - id: IF-CONFIG
+    name: Volatile FPGA configuration
+    protocol: GPMC CS3
+    endpoint: selector 0x07
+    owner: FU-APP-FPGALOAD
+  - id: IF-DEFAULT
+    name: Owned default fabric ABI
+    protocol: GPMC CS1
+    endpoint: codegen/ifacedef/default.go
+    owner: FU-APP-IFACE
+  - id: IF-SRAM
+    name: Legacy SRAM revisions 5–11
+    protocol: GPMC CS1
+    endpoint: ID 0x5a52; directional selectors
+    owner: FU-APP-SRAMCAPTURE
+  - id: IF-FRAME
+    name: Binary waveform transport
+    protocol: HTTP long poll
+    endpoint: /api/frame.bin
+    owner: FU-APP-WEB
+  - id: IF-HTTP
+    name: Browser control API
+    protocol: HTTP
+    endpoint: SCOPE_HTTP, default :8080
+    owner: FU-APP-WEB
+  - id: IF-SCPI
+    name: Remote instrument commands
+    protocol: VXI-11 ONC-RPC
+    endpoint: portmapper and DEVICE_CORE
+    owner: core::FU-DSO-VXI11SRV
+  - id: IF-OTA
+    name: Operations control
+    protocol: TCP and NATS
+    endpoint: OTA_LISTEN, default :5900
+    owner: FU-OTA-AGENT
+  - id: IF-HEALTH
+    name: App liveness token
+    protocol: filesystem
+    endpoint: OTA_HEALTH_PATH
+    owner: FU-APP-APP
+  - id: IF-LCD
+    name: Framebuffer surface
+    protocol: mmap and ioctl
+    endpoint: /dev/fb0
+    owner: FU-APP-LCD
+  - id: IF-KEY
+    name: Inherited key interrupt
+    protocol: SIGIO
+    endpoint: /dev/fpga_key
+    owner: FU-APP-PANEL
+  - id: IF-WATCHDOG
+    name: Watchdog keepalive
+    protocol: write and ioctl
+    endpoint: /dev/watchdog
+    owner: FU-OTA-WATCHDOG
+  dataObjects:
+  - id: DO-RAW
+    name: Raw captured record
+    termRef: TERM-RAW
+  - id: DO-PRECISION
+    name: Precision Q8.8 record
+    termRef: TERM-PRECISION
+  - id: DO-DESCRIPTOR
+    name: Host bank descriptor
+    termRef: TERM-DESCRIPTOR
+  - id: DO-FRAME
+    name: Display and measurement frame
+    termRef: TERM-FRAME
+  - id: DO-SETTINGS
+    name: Instrument settings
+    termRef: TERM-SETTINGS
+  - id: DO-CAL
+    name: Per-unit calibration
+    termRef: TERM-CAL
+  - id: DO-BITSTREAM
+    name: FPGA image
+    termRef: TERM-BITSTREAM
+  - id: DO-HEALTH
+    name: Health token
+    termRef: TERM-HEALTH
+  - id: DO-UPDATE
+    name: Update payload
+    termRef: TERM-UPDATE
+  - id: DO-EPOCH
+    name: Acquisition epoch
+    termRef: TERM-EPOCH
+  deploymentTargets:
+  - id: DEP-DEVICE
+    name: Instrument Linux ARMv7
+    environment: device
+  - id: DEP-BROWSER
+    name: Remote browser with WebGL
+    environment: client
+  - id: DEP-HOST
+    name: Development and operations host
+    environment: development
+  - id: DEP-FPGA
+    name: Volatile Cyclone configuration
+    environment: device
+  - id: DEP-USB
+    name: Boot and A/B slots on FAT32 USB
+    environment: device
+  hardwareItems:
+  - id: HW-INSTRUMENT
+    name: SDS1102CML+ oscilloscope
+    kind: instrument
+    description: Two-channel 100 MHz instrument. Model describes this reverse-engineered unit; no assertion of other
+      board revisions.
+    partNumber: SDS1102CML+
+    supplier: Siglent
+  - id: HW-SOC
+    name: ARM host processor
+    kind: processor
+    description: Sitara Cortex-A8, ARMv7 Linux. Exact member, RAM and flash BOM are not established by the committed
+      evidence.
+    partNumber: AM335x
+    supplier: Texas Instruments
+    hosts:
+    - FU-APP-ANALOG
+    - FU-APP-APP
+    - FU-APP-BUILDINFO
+    - FU-APP-BUS
+    - FU-APP-CAL
+    - FU-APP-ENGINE
+    - FU-APP-FPGALOAD
+    - FU-APP-IFACE
+    - FU-APP-LCD
+    - FU-APP-PANEL
+    - FU-APP-SCPI
+    - FU-APP-SETTINGS
+    - FU-APP-SRAMCAPTURE
+    - FU-APP-WEB
+    - FU-OTA-AGENT
+    - FU-OTA-WATCHDOG
+  - id: HW-FPGA
+    name: Acquisition FPGA
+    kind: fpga
+    description: 10,320 LEs, 46 M9K blocks, two PLLs; volatile passive-serial configuration.
+    partNumber: EP4CE10F17C8
+    supplier: Altera
+    hosts:
+    - FU-RTL-ACQ-SRAM-ADC-UNPACK
+    - FU-RTL-ACQ-SRAM-INTERLEAVE
+    - FU-RTL-ACQ-SRAM-PRECISION
+    - FU-RTL-ACQ-SRAM-PRECISION-TAIL
+    - FU-RTL-ACQ-SRAM-RECORD
+    - FU-RTL-ACQ-SRAM-TOP
+    - FU-RTL-ACQ-SRAM-TRANSPORT
+    - FU-RTL-COMMON-DDIO-PAIR
+    - FU-RTL-COMMON-GPMC-SLAVE
+    - FU-RTL-COMMON-LANE-IN
+  - id: HW-MAXV
+    name: Factory address/control logic
+    kind: cpld
+    description: Factory MAX V controls sequential 19-bit SRAM addressing. Its internal design is not in this repository;
+      model is an observed interface contract.
+    supplier: Altera
+  - id: HW-SRAM
+    name: External capture SRAM
+    kind: memory
+    description: 512K x 36 synchronous pipelined burst SRAM, 32 data bits used, 2 MiB payload, 19-bit ring. 250
+      MHz write clock at the stated 4 ns cycle limit.
+    partNumber: S7A163630M
+    supplier: NETSOL
+  - id: HW-ADC
+    name: Analog converter bank
+    kind: adc
+    description: RTL exposes ten 8-bit logical cores through 80 lanes. Reported physical package population conflicts
+      with the observed logical core activity; do not infer package count.
+    partNumber: AD9288 (reported)
+    supplier: Analog Devices
+  - id: HW-AFE
+    name: Two-channel analog front end
+    kind: analog
+    description: SPI range relays and gain DAC; CS3 offset/trigger DAC paths. Exact component BOM is not known.
+  - id: HW-OSC
+    name: Board reference oscillator
+    kind: clock
+    description: 100 MHz M2 reference; FPGA PLLs produce image-specific sample/packing/SRAM clocks.
+  - id: HW-LCD
+    name: Instrument display
+    kind: display
+    description: 800 x 480 RGB565 framebuffer, da8xx_fb; virtual height 960 supports double buffering.
+  - id: HW-PANEL
+    name: Keys, encoders and LEDs
+    kind: input-output
+    description: Physical control panel, a parallel-load shift chain of 64 keys and knob phases, loaded by J2,
+      clocked by F2 and read on J1; F1 is the key interrupt (ADR-PANEL-SERIAL-SCAN).
+  - id: HW-WATCHDOG
+    name: SoC watchdog
+    kind: watchdog
+    description: About 60 second reset timeout in source contract; agent keeps it serviced independently of app
+      liveness.
+  - id: HW-USB
+    name: USB boot storage
+    kind: storage
+    description: MBR/FAT32 boot anchor, A/B slots, configuration and logs; internal permanent storage is outside
+      FPGA reload path.
+  - id: HW-NETWORK
+    name: Ethernet interface
+    kind: network
+    description: Carries HTTP, VXI-11 and operations TCP/NATS; model does not assume authenticated or encrypted
+      transport.
+  - id: HW-HOST
+    name: Operator development computer
+    kind: computer
+    description: Runs browser, otactl and build/test tools.
+    hosts:
+    - FU-OTA-OTACTL
+  - id: HW-POWER
+    name: Optional Shelly power switch
+    kind: power
+    description: External recovery control; not required for ordinary acquisition.
+    supplier: Shelly
+  hardwareInterfaces:
+  - id: HWIF-GPMC
+    name: 16-bit data, byte address 2*selector; CS1 ABI differs by image
+    busType: GPMC
+    from: HW-SOC
+    to: HW-FPGA
+    direction: bidirectional
+    description: 16-bit data, byte address 2*selector; CS1 ABI differs by image. CS3 is a separate control/configuration
+      plane.
+    softwareInterfaceRef: IF-GPMC
+  - id: HWIF-SRAM
+    name: 32-bit DQ, synchronous burst transport at image-specific clocks, read pipeline and wrap accounting
+    busType: parallel
+    from: HW-FPGA
+    to: HW-SRAM
+    direction: bidirectional
+    description: 32-bit DQ, synchronous burst transport at image-specific clocks, read pipeline and wrap accounting.
+  - id: HWIF-COUNTER
+    name: K2 counter clock, G1 enable, K1 direction
+    busType: GPIO
+    from: HW-FPGA
+    to: HW-MAXV
+    direction: out
+    description: K2 counter clock, G1 enable, K1 direction. Relative address tracking; MAX V propagation is empirically
+      constrained.
+  - id: HWIF-ADC-LANES
+    name: 80 input lanes, registered and reordered into ten logical bytes
+    busType: parallel
+    from: HW-ADC
+    to: HW-FPGA
+    direction: out
+    description: 80 input lanes, registered and reordered into ten logical bytes.
+  - id: HWIF-ADC-ENCODE
+    name: Five 100 MHz encode pairs; two legs clock different logical cores
+    busType: differential clocks
+    from: HW-FPGA
+    to: HW-ADC
+    direction: out
+    description: Five 100 MHz encode pairs; two legs clock different logical cores. Full interleave targets 500
+      MS/s/channel.
+  - id: HWIF-ANALOG
+    name: Two conditioned analog channels with range, gain, offset and trigger paths
+    busType: analog
+    from: HW-AFE
+    to: HW-ADC
+    direction: out
+    description: Two conditioned analog channels with range, gain, offset and trigger paths.
+  - id: HWIF-SPI
+    name: Relay and gain DAC devices are off the GPMC bus
+    busType: SPI
+    from: HW-SOC
+    to: HW-AFE
+    direction: out
+    description: Relay and gain DAC devices are off the GPMC bus.
+    softwareInterfaceRef: IF-SPI
+  - id: HWIF-REFERENCE
+    name: 100 MHz board reference to image-specific PLLs
+    busType: clock
+    from: HW-OSC
+    to: HW-FPGA
+    direction: out
+    description: 100 MHz board reference to image-specific PLLs.
+  - id: HWIF-DISPLAY
+    name: RGB565 800 x 480 pixel display
+    busType: framebuffer
+    from: HW-SOC
+    to: HW-LCD
+    direction: out
+    description: RGB565 800 x 480 pixel display.
+    softwareInterfaceRef: IF-LCD
+  - id: HWIF-KEYS
+    name: Key/encoder and LED connectivity; no claim current default image implements the matrix
+    busType: matrix
+    from: HW-PANEL
+    to: HW-FPGA
+    direction: out
+    description: Key/encoder and LED connectivity; no claim current default image implements the matrix.
+    softwareInterfaceRef: IF-KEY
+  - id: HWIF-USB
+    name: Boot storage, A/B slots and artifacts
+    busType: USB
+    from: HW-SOC
+    to: HW-USB
+    direction: bidirectional
+    description: Boot storage, A/B slots and artifacts.
+  - id: HWIF-NETWORK
+    name: Remote control and data
+    busType: Ethernet
+    from: HW-SOC
+    to: HW-NETWORK
+    direction: bidirectional
+    description: Remote control and data.
+    softwareInterfaceRef: IF-HTTP
+  composition:
+    subsystems:
+    - id: SUB-CORE
+      name: open-dso-core
+      dependency: core
+      publication: public

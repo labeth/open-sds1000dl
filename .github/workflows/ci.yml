@@ -1,0 +1,403 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, ota]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache: false
+
+      - name: vet
+        run: go vet ./...
+
+      # The app's RTL tests drive the FPGA testbenches through iverilog.
+      - name: Install iverilog
+        if: matrix.module == 'app'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog
+
+      # The web browser E2E self-skips when Playwright is absent, so the offline
+      # suite (engine, front end, LCD, panel, measure, SCPI, web guardrails) runs.
+      # The images' top-level simulations (*TopRTL) run in the rtl-sim lane.
+      - name: test
+        run: go test -skip 'TopRTL' ./...
+
+      # The core's own suite, checked against this repository's FPGA sources
+      # and web UI (DSO_SCOPE_DIR).
+      - name: test open-dso-core
+        if: matrix.module == 'app'
+        working-directory: ${{ github.workspace }}/../open-dso-core
+        env:
+          DSO_SCOPE_DIR: ${{ github.workspace }}
+        run: go vet ./... && go test -skip 'TopRTL' ./...
+
+      # The core's supervisor module, which the ota module's agent, otactl
+      # and sdsdiag are built on.
+      - name: test open-dso-core's supervisor
+        if: matrix.module == 'ota'
+        working-directory: ${{ github.workspace }}/../open-dso-core/supervisor
+        run: go vet ./... && go test ./...
+
+  # golangci-lint with the repository's .golangci.yml (the linters, their
+  # thresholds and each exception's reason live there).
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, ota]
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          working-directory: ${{ matrix.module }}
+
+  # Known vulnerabilities the code can reach, in the standard library of the
+  # go.mod toolchain and in the modules it requires.
+  vulncheck:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, ota]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache: false
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  # Second lane: node + Playwright Chromium installed, so the browser e2e,
+  # node JS, and Go<->JS parity suites actually RUN. CI_REQUIRE_BROWSER=1 turns
+  # their environment self-skips into hard failures (internal/testenv), so this
+  # half of the product can never go silently unguarded again.
+  #
+  # This lane includes the device-free operator-fuzz campaign
+  # (TestFuzzBrowserSynthetic in internal/webscope): e2e/fuzz.mjs — the same seeded
+  # random-operator driver used against the live scope — runs 60 deterministic
+  # iterations (SEED=1) against a local httptest server with a stateful
+  # synthetic engine, so every PR replays the identical campaign and any
+  # finding fails the job with findings.jsonl in the test output.
+  browser-test:
+    # Ubuntu 24.04, not ubuntu-latest: the pinned Playwright has no Chromium
+    # build for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    env:
+      PW_VERSION: 1.58.2 # pin: cache key + reproducible lane (matches the dev machines)
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # the pinned Playwright cannot extract its browser under Node 24 (a cold cache)
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ env.PW_VERSION }}
+
+      - name: Install Playwright + Chromium
+        run: |
+          mkdir -p "$HOME/pw" && cd "$HOME/pw"
+          npm init -y >/dev/null
+          npm install "playwright@${PW_VERSION}"
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium   # browsers cached — just the OS libs
+          else
+            npx playwright install --with-deps chromium
+          fi
+          # the drivers locate the module via PLAYWRIGHT_DIR (see scope_po.mjs)
+          echo "PLAYWRIGHT_DIR=$HOME/pw/node_modules" >> "$GITHUB_ENV"
+
+      # sigrok-cli feeds the export e2e (TestSigrokExportLogicE2E): the .sr
+      # written by the real encoder must open in a real sigrok and its uart
+      # PD must decode the exported logic channel.
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog
+
+      - name: Install sigrok-cli
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sigrok-cli
+
+      - name: browser / node / JS-parity tests + operator fuzz (skips are failures here)
+        working-directory: app
+        env:
+          CI_REQUIRE_BROWSER: "1"
+          CI_REQUIRE_SIGROK: "1"
+        run: go test -timeout 25m ./internal/webscope/
+      - name: core browser / node / JS-parity tests (skips are failures here)
+        working-directory: ${{ github.workspace }}/../open-dso-core
+        env:
+          CI_REQUIRE_BROWSER: "1"
+          CI_REQUIRE_SIGROK: "1"
+          DSO_SCOPE_DIR: ${{ github.workspace }}
+        run: go test -timeout 25m ./decode/ ./superres/ ./analysis/ ./webserver/...
+
+  # Oracle lane: libsigrokdecode's protocol decoders (via sigrok-cli) act as
+  # the reference implementation for the Go protocol decoders — the
+  # oracle_*_test.go suites in internal/decode generate identical waveforms,
+  # decode them with both, and require agreement on payloads, errors, and
+  # alignment; those in internal/analysis hold the bus layers to the decoders
+  # sigrok stacks on its bus decoders. CI_REQUIRE_SIGROK=1 turns the no-sigrok self-skip into a hard
+  # failure so the suite can never silently vanish from CI (same policy as
+  # the browser lane's CI_REQUIRE_BROWSER).
+  oracle-decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache: false
+      - name: Install sigrok-cli
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sigrok-cli
+      - name: sigrok-oracle decoder cross-check (skips are failures here)
+        working-directory: ${{ github.workspace }}/../open-dso-core
+        env:
+          CI_REQUIRE_SIGROK: "1"
+          DSO_SCOPE_DIR: ${{ github.workspace }}
+        run: go test -timeout 10m -run 'TestOracle' -v ./decode/ ./analysis/
+      # Ubuntu's sigrok has no ir_sirc, sae_j1850_vpw, sdq, pjdl, cjtag, caliper or
+      # ir_irmp decoder, nor rc_encode's EV1527 coding, nor the stacked
+      # ones added since 0.5 (ad5626, ad79x0, adxl345, i2cfilter, ltc242x,
+      # ltc26x7, max72xx, mcp230xx, nrf905, sbus_futaba, st25r39xx_spi) and
+      # avr_isp's memory instructions: those run against libsigrokdecode's own
+      # decoders at a pinned commit, through the sigrok-cli stand-in in
+      # tools/sigrok-oracle (no sigrok code is vendored).
+      - name: Fetch libsigrokdecode's decoders (pinned)
+        run: |
+          git init -q "$RUNNER_TEMP/lsd"
+          git -C "$RUNNER_TEMP/lsd" fetch -q --depth 1 https://github.com/sigrokproject/libsigrokdecode.git 71f451443029322d57376214c330b518efd84f88
+          git -C "$RUNNER_TEMP/lsd" checkout -q FETCH_HEAD
+      # ir_irmp drives the IRMP library through ctypes: built from the same
+      # commit's irmp/ sources.
+      - name: Build libsigrokdecode's IRMP library (pinned)
+        run: |
+          sudo apt-get install -y --no-install-recommends libglib2.0-dev python3-dev
+          mkdir -p "$RUNNER_TEMP/irmp"
+          gcc -shared -fPIC -O2 $(pkg-config --cflags glib-2.0) $(python3-config --includes) -o "$RUNNER_TEMP/irmp/libirmp.so" "$RUNNER_TEMP/lsd/irmp/irmp-main-sharedlib.c" $(pkg-config --libs glib-2.0)
+      - name: sigrok-oracle cross-check of the decoders newer than Ubuntu's sigrok
+        working-directory: ${{ github.workspace }}/../open-dso-core
+        env:
+          CI_REQUIRE_SIGROK: "1"
+          DSO_SCOPE_DIR: ${{ github.workspace }}
+        run: |
+          set -o pipefail
+          export SRD_DECODERS="$RUNNER_TEMP/lsd/decoders"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/irmp${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          PATH="$GITHUB_WORKSPACE/tools/sigrok-oracle:$PATH" go test -count=1 -timeout 10m -run 'TestOracleIRSIRC|TestOracleJ1850|TestOracleSWIM|TestOracleSDCard|TestOracleSDQ|TestOraclePJDL|TestOracleCJTAG|TestOracleCaliper|TestOracleIRMP|TestOracleRCEncode|TestOracleLayer(AD5626|AD79x0|ADXL345|I2CFilter|LTC242x|LTC26x7|MAX72xx|MCP23008|MCP23017|NRF905|SBUS|ST25R39xx|AVRISP)$' -v ./decode/ ./analysis/ | tee "$RUNNER_TEMP/new.log"
+          ! grep -q -- '--- SKIP' "$RUNNER_TEMP/new.log"
+
+  # Self-checking RTL testbenches (fpga/sim.sh); the fixture-driven ones run
+  # inside the app's Go tests.
+  rtl-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog
+      # build.ts prepares each image's top level for the undeclared-net check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: RTL testbenches
+        run: fpga/sim.sh
+      # The images' top levels driven by the app's models (decimated records,
+      # every protocol trigger): minutes of simulation each.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache: false
+      - name: Top-level simulations
+        working-directory: app
+        run: go test -timeout 30m -run 'TopRTL' ./internal/board/acq/ ./internal/board/streams/
+      - name: Top-level simulations of the core decoders
+        working-directory: ${{ github.workspace }}/../open-dso-core
+        env:
+          DSO_SCOPE_DIR: ${{ github.workspace }}
+        run: go test -timeout 30m -run 'TopRTL' ./decode/
+
+  # The engineering model (model/) must validate without errors: requirements,
+  # catalog, and every function's TRLC-LINKS across the tree. engdoc exits
+  # non-zero on any error; warnings are reported but pass. It runs inside
+  # model/ with --code-root ..: the code scan and the test scan both resolve
+  # that path, one from the manifest's directory and one from the working
+  # directory, so only from model/ do both reach the repository and the
+  # requirements trace to their implementing code and to their tests.
+  #
+  # The model composes open-dso-core's model (dependency alias core). Until
+  # that model is published to a registry it resolves from the core checked
+  # out next to this repository, through a workspace file above both
+  # (engmod.work.yml, named by ENGMOD_WORK); with the replacement active the
+  # lock is not compared (composition.lock_check_skipped, a warning).
+  model:
+    runs-on: ubuntu-latest
+    env:
+      ENGMODEL_VERSION: v0.10.0 # pin: the engine release the model is validated with (commit 4fb9b77)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: |
+          mv .dso-core ../open-dso-core
+          printf 'schemaVersion: 2\nreplacements:\n- module: github.com/labeth/open-dso-core/model@v0\n  path: ./open-dso-core/model\n' > ../engmod.work.yml
+          echo "ENGMOD_WORK=$(cd .. && pwd)/engmod.work.yml" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: false
+      # Three tries: a module proxy lookup that times out is not a model error.
+      - name: Install engdoc
+        run: |
+          for try in 1 2 3; do
+            go install "github.com/labeth/engineering-model-go/cmd/engdoc@${ENGMODEL_VERSION}" && exit 0
+            sleep 15
+          done
+          exit 1
+      - name: validate the model
+        working-directory: model
+        run: >
+          engdoc --model engmod.yml --requirements requirements.yml
+          --design views.yml --code-root .. --lock check
+          --out "$RUNNER_TEMP/ARCHITECTURE.adoc"
+
+  cross-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # app and ota require open-dso-core from ../../open-dso-core (their go.mod
+      # replaces) until the core is released and pinned by tag.
+      - name: Check out open-dso-core
+        uses: actions/checkout@v4
+        with:
+          repository: labeth/open-dso-core
+          ref: main
+          path: .dso-core
+          token: ${{ secrets.DSO_CORE_TOKEN || github.token }}
+      - name: Place open-dso-core next to the repository
+        working-directory: ${{ github.workspace }}
+        run: mv .dso-core ../open-dso-core
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache: false
+      - name: cross-compile the ARMv7 app binary
+        working-directory: app
+        run: make app
+      - name: cross-compile otactl (host) + agent (device)
+        working-directory: ota
+        run: go build ./...

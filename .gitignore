@@ -1,9 +1,35 @@
 # Build products
-/build/
 /dist/
 /app/dist/
 /ota/dist/
+/fpga/out/
 *.zip
+# The app's copies of the bitstreams it embeds (sources: fpga/bitstreams/)
+/app/internal/fpgaload/*.rbf
+# Quartus databases and reports
+**/db/
+**/incremental_db/
+**/output_files/
+*.qws
+*.rpt
+*.summary
+*.smsg
+*.jdi
+*.pin
+*.sld
+*.done
+*.sof
+*.pof
+# Simulation outputs
+*.vcd
+*.fst
+*.vvp
 # Scratch
 /tmp/
 *.log
+__pycache__/
+node_modules/
+# Boot-anchor execution markers (startup.sh writes them where it runs)
+BOOT_MARKER.txt
+# The demo site (make demo)
+/build/demo/

@@ -2,7 +2,7 @@
 
 Implementable specs for open firmware on the Siglent SDS1000DL+ oscilloscopes. The firmware is a
 board-support package on [open-dso-core](https://github.com/labeth/open-dso-core), like
-[open-sds1000cml](https://github.com/labeth/open-sds1000cml), whose board is the DL+'s closest
+[open-sds1000cml](https://github.com/labeth/open-sds1000dl), whose board is the DL+'s closest
 relative. These specs are written as **differences from the open-sds1000cml specs**: where a spec
 here says a subject is "as CML spec NN", the CML text applies unchanged and is not repeated.
 

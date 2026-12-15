@@ -1,0 +1,1914 @@
+schemaVersion: 2
+behavior:
+  states:
+  - id: STATE-IDLE
+    name: Idle
+    description: No active producer or transport owner; requests still require readiness and released banks.
+  - id: STATE-CAPTURING
+    name: Capturing
+    description: Accepted finite capture owns the transport and advances record history.
+  - id: STATE-FROZEN
+    name: Frozen
+    description: Finite record metadata and samples are retained for recall.
+  - id: STATE-RECALL
+    name: Recall
+    description: Frozen record window is being transferred to host banks.
+  - id: STATE-STREAMING
+    name: Streaming
+    description: Continuous producer and SRAM reader operate within bounded queues.
+  - id: STATE-FAULT
+    name: Fault
+    description: Loss, invalid transport state or clock failure makes the epoch unusable.
+  - id: STATE-RESET
+    name: Reset
+    description: Epoch invalidation clears control/ownership state; RAM contents alone are not valid records.
+  - id: STATE-DECODED-CAPTURING
+    name: Decoded stream with live raw history
+    description: One acquisition owner drains timestamped decoder events while the FPGA records raw prehistory and
+      waits for a qualifying protocol trigger. Live-qualified hardware decoders are UART, I2C, SPI, SENT,
+      MIL-STD-1553 and USB LS. Manchester remains a simulated candidate; the other three hardware decoders are pending.
+  - id: STATE-DECODED-RETAINED
+    name: Decoded stream with retained raw record
+    description: The trigger freezes raw SRAM and its epoch/record identity. Decoders continue observing ADC input;
+      retrieving the retained record neither rearms SRAM nor stops decoded delivery.
+  - id: STATE-DECODED-INCOMPLETE
+    name: Incomplete decoded transcript
+    description: A framing, sequence or host-buffer error terminates the transcript explicitly. Hardware health probes
+      continue without consuming events; independently valid retained SRAM remains retrievable until session end.
+  events:
+  - id: EVT-START
+    name: Start
+    description: Accepted capture or stream start
+  - id: EVT-TRIGGER
+    name: Trigger
+    description: Qualified edge, force or match event
+  - id: EVT-RECALL
+    name: Recall
+    description: Accepted recall request
+  - id: EVT-COMPLETE
+    name: Complete
+    description: Requested operation has completed
+  - id: EVT-OVERRUN
+    name: Overrun
+    description: Storage or host service cannot accept data
+  - id: EVT-RESET
+    name: Reset
+    description: Clock loss or explicit epoch reset
+  - id: EVT-PANEL-BTNRUNSTOP
+    name: RUN/STOP press
+    description: 'Panel input at matrix 0x65:2. Toggle running from the engine''s state; with a decoded stream, stop or
+      restart the stream. Source: app/internal/panel/panel_dispatch.go; REQ-SDS-135.'
+  - id: EVT-PANEL-BTNSINGLE
+    name: SINGLE press
+    description: 'Panel input at matrix 0x65:10. Normal trigger, one triggered capture, then stop. Source: app/internal/panel/actions.go;
+      REQ-SDS-135.'
+  - id: EVT-PANEL-BTNAUTO
+    name: AUTO press
+    description: 'Panel input at matrix 0x67:10. Start a background autoset sweep that fits scales, offsets and trigger
+      to the live signal; a second press cancels it. Any menu closes and the workspace stays, re-applying its entry
+      behaviour. Source: app/internal/panel/ws_input.go, app/internal/panel/autoset.go; REQ-SDS-137, REQ-SDS-211.'
+  - id: EVT-PANEL-BTNCH1VDIVPUSH
+    name: CH1 V/DIV push
+    description: 'Panel input at matrix 0x65:9. Variable: a notice that the front end has only its 12 calibrated steps,
+      no fine V/div. Source: app/internal/panel/ws_input.go; REQ-SDS-213.'
+  - id: EVT-PANEL-BTNCH2VDIVPUSH
+    name: CH2 V/DIV push
+    description: 'Panel input at matrix 0x66:1. Variable: a notice that the front end has only its 12 calibrated steps,
+      no fine V/div. Source: app/internal/panel/ws_input.go; REQ-SDS-213.'
+  - id: EVT-PANEL-BTNTRIGLVLPUSH
+    name: TRIGGER LEVEL push
+    description: 'Panel input at matrix 0x64:9. Zero: the trigger level to 0 V. Source: app/internal/panel/actions.go;
+      REQ-SDS-213.'
+  - id: EVT-PANEL-BTNUTILITY
+    name: UTILITY press
+    description: 'Panel input at matrix 0x66:3. Open the settings sheet at its BUS tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNADJUSTPSH
+    name: ADJUST push
+    description: 'Panel input at matrix 0x65:1. No menu open: the workspace''s ADJUST push (SCOPE: open the sheet at the
+      tagged row; BUS: the byte picker, or detect again; eye: clear it; SPECTRUM: a delta reference at the marker;
+      MEASURE: cursors off, time or volts; COMPARE: the row''s action). In a sheet: edit the row (again: done), on Match
+      bytes the match editor; in the match editor: type the key. Source: app/internal/panel/ws_input.go; REQ-SDS-212,
+      REQ-SDS-213.'
+  - id: EVT-PANEL-BTNTRIGMENU
+    name: TRIGGER MENU press
+    description: 'Panel input at matrix 0x64:10. Open the settings sheet at its TRIG tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNACQUIRE
+    name: ACQUIRE press
+    description: 'Panel input at matrix 0x64:11. Open the settings sheet at its ACQ tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNDISPLAY
+    name: DISPLAY press
+    description: 'Panel input at matrix 0x65:3. Open the settings sheet at its VIEW tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNHORIZMENU
+    name: HORIZONTAL MENU press
+    description: 'Panel input at matrix 0x65:12. Open the settings sheet at its TIME tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNMENUONOFF
+    name: MENU on/off press
+    description: 'Panel input at matrix 0x64:13. Open the workspace''s sheet where it was left (the first time on the
+      workspace''s own first tab); in a sheet, close it (a sub-mode: discard it). Source: app/internal/panel/ws_input.go;
+      REQ-SDS-212.'
+  - id: EVT-PANEL-BTNMEASURE
+    name: MEASURE press
+    description: 'Panel input at matrix 0x65:4. Open the settings sheet at its MEAS tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNCURSORS
+    name: CURSORS press
+    description: 'Panel input at matrix 0x64:12. Open the settings sheet at its CURS tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNMATH
+    name: MATH press
+    description: 'Panel input at matrix 0x66:12. Open the settings sheet at its MATH/REF tab on the Math row; on that
+      tab, close the sheet. Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNREF
+    name: REF press
+    description: 'Panel input at matrix 0x67:12. Open the settings sheet at its MATH/REF tab on the Store Ref A row; on
+      that tab, close the sheet. Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNCH1
+    name: CH1 press
+    description: 'Panel input at matrix 0x66:4. Open the settings sheet at its CH1 tab, switching channel 1 on when it
+      is off; on that tab, close the sheet. Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNCH2
+    name: CH2 press
+    description: 'Panel input at matrix 0x67:4. Open the settings sheet at its CH2 tab, switching channel 2 on when it
+      is off; on that tab, close the sheet. Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNF1
+    name: F1 press
+    description: 'Panel input at matrix 0x65:5. No menu open: the SCOPE workspace (again: Y-T or X-Y). In a sheet or
+      the byte picker: the choice written beside it; in the match editor: the key set. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-211, REQ-SDS-212.'
+  - id: EVT-PANEL-BTNF2
+    name: F2 press
+    description: 'Panel input at matrix 0x65:13. No menu open: the BUS workspace (again: packets or the eye diagram).
+      In a sheet or the byte picker: the choice written beside it; in the match editor: type the key. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-211, REQ-SDS-212, REQ-SDS-214.'
+  - id: EVT-PANEL-BTNF3
+    name: F3 press
+    description: 'Panel input at matrix 0x66:5. No menu open: the SPECTRUM workspace (again: FFT, spectrogram, Bode).
+      In a sheet or the byte picker: the choice written beside it; in the match editor: delete. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-211, REQ-SDS-212, REQ-SDS-216.'
+  - id: EVT-PANEL-BTNF4
+    name: F4 press
+    description: 'Panel input at matrix 0x66:13. No menu open: the MEASURE workspace (again: statistics or all values).
+      In a sheet or the byte picker: the choice written beside it; in the match editor: OK. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-211, REQ-SDS-212, REQ-SDS-217.'
+  - id: EVT-PANEL-BTNF5
+    name: F5 press
+    description: 'Panel input at matrix 0x67:5. No menu open: the COMPARE workspace (again: stack a master, or cancel
+      the one stacking). In a sheet or the byte picker: the choice written beside it; in the match editor: cancel.
+      Source: app/internal/panel/ws_input.go; REQ-SDS-211, REQ-SDS-212, REQ-SDS-218.'
+  - id: EVT-PANEL-BTNPRINT
+    name: PRINT / Hardcopy press
+    description: 'Panel input at matrix 0x67:13. Save the screen as SDSnnnn.png on the U-disk and name it in a notice.
+      Source: app/internal/panel/save_recall.go; REQ-SDS-168.'
+  - id: EVT-PANEL-BTNSAVERECALL
+    name: SAVE/RECALL press
+    description: 'Panel input at matrix 0x65:11. Open the settings sheet at its FILE tab; on that tab, close the sheet.
+      Source: app/internal/panel/sheet.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNSET50
+    name: SET TO 50% press
+    description: 'Panel input at matrix 0x66:2. The trigger level to the midpoint of the source channel''s frame. Source:
+      app/internal/panel/panel_dispatch.go; REQ-SDS-135.'
+  - id: EVT-PANEL-BTNDEFAULTSETUP
+    name: DEFAULT SETUP press
+    description: 'Panel input at matrix 0x66:10. Factory settings; any menu closes and the workspace stays, re-applying
+      its entry behaviour. Source: app/internal/panel/ws_input.go, app/internal/panel/default_setup.go; REQ-SDS-211.'
+  - id: EVT-PANEL-BTNFORCE
+    name: FORCE press
+    description: 'Panel input at matrix 0x67:2. One untriggered capture. Source: app/internal/panel/actions.go; REQ-SDS-135.'
+  - id: EVT-PANEL-BTNHELP
+    name: HELP press
+    description: 'Panel input at matrix 0x67:11. Open the settings sheet at its SYS tab, on the guide to the workspace.
+      Source: app/internal/panel/ws_input.go, app/internal/panel/guide.go; REQ-SDS-212.'
+  - id: EVT-PANEL-BTNCH1POSPUSH
+    name: CH1 POSITION push
+    description: 'Panel input at matrix 0x64:1. Zero: channel 1''s offset to 0 V; requires the analog frontend. Source:
+      app/internal/panel/panel_dispatch.go; REQ-SDS-213.'
+  - id: EVT-PANEL-BTNCH2POSPUSH
+    name: CH2 POSITION push
+    description: 'Panel input at matrix 0x67:1. Zero: channel 2''s offset to 0 V; requires the analog frontend. Source:
+      app/internal/panel/panel_dispatch.go; REQ-SDS-213.'
+  - id: EVT-PANEL-BTNTDIVPUSH
+    name: TIME/DIV push
+    description: 'Panel input at matrix 0x66:9. Zoom on (at the last factor, 10x the first time) or off; in BUS packets,
+      zoom onto the selected packet. Source: app/internal/panel/ws_input.go; REQ-SDS-213.'
+  - id: EVT-PANEL-BTNHORIZPOSPUSH
+    name: HORIZ POSITION push
+    description: 'Panel input at matrix 0x67:9. No menu open: the workspace''s HORIZ POSITION push (SCOPE and COMPARE:
+      centre; BUS packets: back to the trigger; eye: both cursors to the crossing and the eye centre; SPECTRUM: the
+      largest peak; MEASURE: zero the statistics). In a sheet: the row''s factory value; in the match editor: clear.
+      Source: app/internal/panel/ws_input.go; REQ-SDS-212, REQ-SDS-213.'
+  - id: EVT-PANEL-HORIZPOS
+    name: HORIZ POSITION rotation
+    description: 'Panel input at matrix 0x67:14/15. No menu open: the workspace''s HORIZ POSITION tool (SCOPE and
+      COMPARE: trigger position, zoomed the zoom window; BUS packets: the next or previous packet holding the match;
+      eye: the sample-point cursor; SPECTRUM: the marker bin by bin; MEASURE: cursor B). In a sheet: the row''s value,
+      the next option or a knob step; in the match editor: the cursor. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-212, REQ-SDS-213.'
+  - id: EVT-PANEL-CH2POS
+    name: CH2 POSITION rotation
+    description: 'Panel input at matrix 0x67:6/7. Adjust channel 2 analog input offset; requires the analog frontend.
+      Source: app/internal/panel/panel_dispatch.go; REQ-SDS-135.'
+  - id: EVT-PANEL-TDIV
+    name: TIME/DIV rotation
+    description: 'Panel input at matrix 0x66:14/15. Step the timebase ladder, clamped at its ends; clockwise is faster
+      (toward nS on the printed arc). Zoomed: the zoom factor; in a sheet: the previous or next tab. Source: app/internal/panel/ws_input.go;
+      REQ-SDS-212, REQ-SDS-213.'
+  - id: EVT-PANEL-CH2VDIV
+    name: CH2 V/DIV rotation
+    description: 'Panel input at matrix 0x66:6/7. Step channel 2 analog range detents, clockwise to a smaller V/div
+      (toward mV on the printed arc); requires the analog frontend. Source: app/internal/panel/panel_dispatch.go; REQ-SDS-213.'
+  - id: EVT-PANEL-CH1VDIV
+    name: CH1 V/DIV rotation
+    description: 'Panel input at matrix 0x65:14/15. Step channel 1 analog range detents, clockwise to a smaller V/div
+      (toward mV on the printed arc); requires the analog frontend. Source: app/internal/panel/panel_dispatch.go; REQ-SDS-213.'
+  - id: EVT-PANEL-ADJUST
+    name: ADJUST rotation
+    description: 'Panel input at matrix 0x65:6/7. No menu open: the workspace''s ADJUST tool (SCOPE: the last number set
+      in a sheet, else the active cursor; BUS packets: select a packet; eye: the threshold cursor; SPECTRUM: the marker
+      peak to peak; MEASURE: cursor A; COMPARE: the row). In a sheet: the row, wrapping, or in an edit the value; in the
+      match editor: the key. Source: app/internal/panel/ws_input.go; REQ-SDS-212, REQ-SDS-213.'
+  - id: EVT-PANEL-TRIGLEVEL
+    name: TRIGGER LEVEL rotation
+    description: 'Panel input at matrix 0x64:14/15. Adjust trigger threshold within hardware limits; clockwise raises
+      physical level. Source: app/internal/panel/panel_dispatch.go; REQ-SDS-135.'
+  - id: EVT-PANEL-CH1POS
+    name: CH1 POSITION rotation
+    description: 'Panel input at matrix 0x64:6/7. Adjust channel 1 analog input offset; requires the analog frontend.
+      Source: app/internal/panel/panel_dispatch.go; REQ-SDS-135.'
+  flows:
+  - id: FLOW-GENERAL-DECODED
+    title: General image decoded streaming and retained raw capture
+    description: One image and one bus owner serve concurrent decoder-event delivery and raw record retention.
+      The branches after ARM are concurrent activities, not additional bus owners. UART, I2C, SPI, SENT and
+      MIL-STD-1553 have passed live end-to-end qualification. USB passes the deployed 1.5 Mbit/s
+      fixture through hardware triggering, continuous events, raw correspondence and browser downloads.
+      Manchester, CAN FD, ARINC 429, FlexRay and FPGA stacking remain target behavior. An isolated
+      acquisition worker inherits the existing GPMC open file after startup checks and becomes its
+      sole owner. The GUI process uses bounded IPC for controls, events and retained reads; the
+      worker drains independently into a bounded queue and reports exhaustion explicitly.
+      The general FPGA image is unchanged. Precision filter sample mapping remains unavailable.
+    entry:
+    - STEP-DECODED-ARM
+    exits:
+    - STEP-DECODED-END
+    steps:
+    - id: STEP-DECODED-ARM
+      ref: FU-APP-SRAMCAPTURE
+      action: Halt normal rearming, configure the protocol, enable a new event epoch and arm SRAM. Return only the
+        newly acknowledged record identity. Receiver startup waits for valid synchronized sliced ADC levels.
+      next:
+      - STEP-DECODED-EVENTS
+      - STEP-DECODED-HISTORY
+    - id: STEP-DECODED-EVENTS
+      ref: FU-APP-ENGINE
+      action: The isolated bus worker reserves a stable complete-event count, drains bounded DMA batches and
+        validates the epoch into its circular queue. The engine consumes complete versioned records over bounded
+        IPC and delivers them over HTTP independently of raw capture state; ordered loss records make source loss explicit.
+        Continue until session end, or enter INCOMPLETE on a transcript error.
+      next:
+      - STEP-DECODED-INCOMPLETE
+      - STEP-DECODED-END
+    - id: STEP-DECODED-HISTORY
+      ref: FU-RTL-ACQ-SRAM-RECORD
+      action: Maintain raw prehistory. Ignore protocol matches before history readiness; accept a fresh qualified
+        match and complete the configured post-trigger record.
+      next:
+      - STEP-DECODED-FROZEN
+    - id: STEP-DECODED-FROZEN
+      ref: STATE-DECODED-RETAINED
+      action: Hold raw samples and identity stable while event decoding continues. Latch the last stored ADC ordinal
+        and expose a linear sample range only for contiguous raw records whose timeline and retained identity match.
+        Await recall or explicit session end.
+      next:
+      - STEP-DECODED-RECALL
+      - STEP-DECODED-END
+    - id: STEP-DECODED-RECALL
+      ref: FU-APP-ENGINE
+      action: Stage the requested raw window through bounded acquisition-owner requests. Check record identity for
+        each chunk and service events between chunks. Return bytes only after the complete transfer succeeds.
+      next:
+      - STEP-DECODED-FROZEN
+    - id: STEP-DECODED-INCOMPLETE
+      ref: STATE-DECODED-INCOMPLETE
+      action: Preserve the original transcript error and stop event consumption. Probe FPGA health without rearming;
+        allow independent raw recall when its identity and acquisition status remain valid, or end the session.
+      next:
+      - STEP-DECODED-RECALL
+      - STEP-DECODED-END
+    - id: STEP-DECODED-END
+      ref: FU-APP-ENGINE
+      action: Halt acquisition and disable event transport. End the session explicitly; normal waveform acquisition
+        resumes only when the operator requests Run.
+  - id: FLOW-ACQUISITION-IMAGE-SWITCH
+    title: Planned acquisition image selection and safe reconfiguration
+    description: Multiple-image behavior, implemented for nine images (ADR-IMAGE-REGROUP-DECIMATION). The
+      general image (UART, I2C, SPI, precision decimation, the sequence trigger and envelope recall) is the power-on
+      selection; the packet (ARINC 429, CAN, FlexRay), frame (MIL-STD-1553, SENT, USB) and line-code (Manchester)
+      images load when a hardware trigger or decoded stream selects their protocol, the fast image for SPI, UART or
+      I2C past the general image's receivers (ADR-SAMPLE-DOMAIN-SPI), the qualify image for pulse, slope, video and
+      zone triggers, the stream image for gap-free roll, the bits image for the decoded stream, and the stacking image for an FPGA stacking session. The engine
+      switches between acquisitions, beats health during the load, re-probes capabilities, restarts and checks the
+      converters, and returns to the general image when no request needs another. Switching creates an explicit acquisition gap and is never an implicit step of active decoded
+      streaming or retained raw recall. Reference-then-stack preservation below remains planned, not implemented.
+    entry:
+    - STEP-IMAGE-SELECT
+    exits:
+    - STEP-IMAGE-READY
+    - STEP-IMAGE-FAULT
+    steps:
+    - id: STEP-IMAGE-SELECT
+      ref: FU-APP-ENGINE
+      action: Resolve the requested workflow against qualified image capabilities. Reference-then-stack selects
+        protocol capture followed by numerical acquisition; it does not require a protocol decoder in the stacking
+        image. Require concurrent capabilities only for an explicitly requested simultaneous mode. Reject combinations
+        without coverage before disturbing acquisition.
+      next:
+      - STEP-IMAGE-QUIESCE
+      - STEP-IMAGE-FAULT
+    - id: STEP-IMAGE-QUIESCE
+      ref: FU-APP-SRAMCAPTURE
+      action: Through the sole acquisition bus owner stop arming and end event delivery with an explicit epoch
+        boundary. Preserve a requested retained record and metadata in host storage before loading another image;
+        do not infer record validity from external SRAM contents surviving configuration. For reference-then-stack,
+        preserve the seed samples, both channel calibrations, sample interval, gate, trigger position and original
+        record identity. Abort on preservation failure.
+      next:
+      - STEP-IMAGE-LOAD
+      - STEP-IMAGE-FAULT
+    - id: STEP-IMAGE-LOAD
+      ref: FU-APP-FPGALOAD
+      action: Load the selected qualified bitstream, verify identity, capability ABI, clocks and acquisition readiness.
+        On failure keep acquisition stopped and permit recovery using the last qualified image. Never silently rearm.
+      next:
+      - STEP-IMAGE-READY
+      - STEP-IMAGE-FAULT
+    - id: STEP-IMAGE-READY
+      ref: FU-APP-ENGINE
+      action: Restore only compatible configuration, establish a fresh acquisition epoch and acknowledge readiness.
+        For reference-then-stack, seed the numerical matcher from the preserved waveform and metadata, keeping
+        reference provenance separate from the fresh acquisition epoch. Begin new waveform matching, alignment and
+        accumulation only after readiness checks; the decoder that qualified the seed need not remain active.
+        Honor the requested run state only after all checks pass. Keep archived old records attributed to their old epochs.
+    - id: STEP-IMAGE-FAULT
+      ref: STATE-FAULT
+      action: Report the selection, preservation or loading failure explicitly. Keep preserved records downloadable
+        and controls responsive; expose recovery without claiming that the requested workflow ran successfully.
+  - id: FLOW-PANEL-CONTROLS
+    title: Complete front-panel behavior
+    kind: interaction
+    description: Task workspaces (ADR-TASK-WORKSPACES, specs/08-front-panel.md section 7) on cyclone-spec-sram-capture.
+      Covers all 34 press inputs and eight rotary inputs of specs/08-front-panel.md section 6, and the remote inputs of
+      section 7.4. These are application semantics, not hardware qualification. The acquisition images scan the panel's
+      serial shift chain and rebuild these words (ADR-PANEL-SERIAL-SCAN); images without the scan have no physical
+      input. API-injected controls use the same handlers. During autoset, all knobs and all buttons except AUTO are
+      ignored and remote changes are refused with the reason. Analog controls require a frontend; missing hardware is
+      not evidence of a working physical control. Every key is wired. The graph is one input-dispatch flow with mutually
+      exclusive alternatives. Conditions are explicit in decision/action text because this model schema has no separate
+      guard field. Super-resolution, references, the mask, math and cursors are rows of the sheet (ACQ, MATH/REF and
+      CURS tabs); there are no softkey pages. It is a high-level source reconstruction, not an executable state machine.
+    entry:
+    - STEP-PANEL-INPUT
+    exits:
+    - STEP-PANEL-DONE
+    steps:
+    - id: STEP-PANEL-INPUT
+      ref: FU-APP-PANEL
+      kind: user_action
+      action: Decode physical press edges/knob steps when the FPGA image supplies the matrix, or accept an API-injected
+        panel event or a remote sheet change. Physical decoding services at most one knob in fixed priority order;
+        TIME/DIV and V/DIV use single detents. Every input restarts the screen saver's idle time and wakes the screen
+        (ADR-SCREEN-SAVER).
+      next:
+      - STEP-PANEL-GATE
+    - id: STEP-PANEL-GATE
+      ref: FU-APP-PANEL
+      kind: decision
+      action: 'Choose exactly one branch: a key or knob on the scope that found the screen asleep, or came within 0.5 s
+        of the one that woke it, goes to IGNORED; AUTO (or a remote Autoset action) always goes to BTNAUTO; any other
+        input while autoset is busy goes to IGNORED; otherwise READY.'
+      next:
+      - STEP-PANEL-BTNAUTO
+      - STEP-PANEL-IGNORED
+      - STEP-PANEL-READY
+    - id: STEP-PANEL-IGNORED
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'Autoset owns the controls, or the key or knob only woke the screen: ignore this event without changing
+        settings; a remote change refused during autoset is answered with the reason.'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-READY
+      ref: FU-APP-PANEL
+      kind: decision
+      action: Synchronize rotary shadows with current engine/frontend state; choose only the branch matching the input
+        event. Keys and knobs with a printed job take it in every mode; the menu keys open the settings sheet; F1-F5,
+        ADJUST, HORIZ POSITION, TIME/DIV and their pushes depend on what the LCD shows. Each branch is an alternative,
+        not a sequence.
+      next:
+      - STEP-PANEL-BTNRUNSTOP
+      - STEP-PANEL-BTNSINGLE
+      - STEP-PANEL-BTNFORCE
+      - STEP-PANEL-BTNSET50
+      - STEP-PANEL-BTNPRINT
+      - STEP-PANEL-BTNDEFAULTSETUP
+      - STEP-PANEL-BTNCH1VDIVPUSH
+      - STEP-PANEL-BTNCH2VDIVPUSH
+      - STEP-PANEL-BTNTRIGLVLPUSH
+      - STEP-PANEL-BTNCH1POSPUSH
+      - STEP-PANEL-BTNCH2POSPUSH
+      - STEP-PANEL-CH1VDIV
+      - STEP-PANEL-CH2VDIV
+      - STEP-PANEL-CH1POS
+      - STEP-PANEL-CH2POS
+      - STEP-PANEL-TRIGLEVEL
+      - STEP-PANEL-BTNMENUONOFF
+      - STEP-PANEL-BTNTRIGMENU
+      - STEP-PANEL-BTNACQUIRE
+      - STEP-PANEL-BTNCURSORS
+      - STEP-PANEL-BTNDISPLAY
+      - STEP-PANEL-BTNMEASURE
+      - STEP-PANEL-BTNSAVERECALL
+      - STEP-PANEL-BTNHORIZMENU
+      - STEP-PANEL-BTNUTILITY
+      - STEP-PANEL-BTNMATH
+      - STEP-PANEL-BTNREF
+      - STEP-PANEL-BTNHELP
+      - STEP-PANEL-BTNCH1
+      - STEP-PANEL-BTNCH2
+      - STEP-PANEL-BTNF1
+      - STEP-PANEL-BTNF2
+      - STEP-PANEL-BTNF3
+      - STEP-PANEL-BTNF4
+      - STEP-PANEL-BTNF5
+      - STEP-PANEL-ADJUST
+      - STEP-PANEL-BTNADJUSTPSH
+      - STEP-PANEL-HORIZPOS
+      - STEP-PANEL-BTNHORIZPOSPUSH
+      - STEP-PANEL-TDIV
+      - STEP-PANEL-BTNTDIVPUSH
+      - STEP-PANEL-REMOTE
+    - id: STEP-PANEL-BTNRUNSTOP
+      ref: EVT-PANEL-BTNRUNSTOP
+      kind: control_action
+      action: Toggle running from the engine's state; with a decoded stream, stop or restart the stream.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNSINGLE
+      ref: EVT-PANEL-BTNSINGLE
+      kind: control_action
+      action: Normal trigger, one triggered capture, then stop.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNAUTO
+      ref: EVT-PANEL-BTNAUTO
+      kind: control_action
+      action: Start a background autoset sweep to fit scales, offsets and trigger to the live signal; while busy, cancel
+        it instead of starting a second sweep. Any menu closes; the workspace stays and re-applies its entry behaviour.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-PANEL
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNFORCE
+      ref: EVT-PANEL-BTNFORCE
+      kind: control_action
+      action: One untriggered capture.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNSET50
+      ref: EVT-PANEL-BTNSET50
+      kind: control_action
+      action: Set the trigger level to the midpoint of the source channel's frame.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNPRINT
+      ref: EVT-PANEL-BTNPRINT
+      kind: control_action
+      action: Save the screen as SDSnnnn.png on the U-disk and name the file in a notice.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-LCD
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNDEFAULTSETUP
+      ref: EVT-PANEL-BTNDEFAULTSETUP
+      kind: control_action
+      action: Factory settings, the bus settings, the pulse, slope and video limits, full bandwidth and upright traces
+        included, with the mask cleared (its test off, its counts zeroed) and the serial trigger's match bytes cleared
+        (any I2C address and direction); the mask build's frames and tolerance, super-res's channel, grid, stop and
+        target, the averaging count, ERES length, precision rate, roll mode, FFT source, master depth and the stream's
+        stop back to their power-on values and no measurement chosen; the frequency response off on C1 / C2, its points
+        forgotten; a decoded stream ends and the scope runs again; any menu closes; the workspace stays and re-applies
+        its entry behaviour. The instrument's preferences (screen saver, screen off, remote notices) stay.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH1VDIVPUSH
+      ref: EVT-PANEL-BTNCH1VDIVPUSH
+      kind: control_action
+      action: 'Variable: show a notice that the front end has only its 12 calibrated steps, no fine V/div.'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH2VDIVPUSH
+      ref: EVT-PANEL-BTNCH2VDIVPUSH
+      kind: control_action
+      action: 'Variable: show a notice that the front end has only its 12 calibrated steps, no fine V/div.'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNTRIGLVLPUSH
+      ref: EVT-PANEL-BTNTRIGLVLPUSH
+      kind: control_action
+      action: 'Zero: set the trigger level to 0 V.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH1POSPUSH
+      ref: EVT-PANEL-BTNCH1POSPUSH
+      kind: control_action
+      action: 'Zero: set channel 1''s offset to 0 V; requires the analog frontend. If the frontend is absent, leave
+        settings unchanged.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH2POSPUSH
+      ref: EVT-PANEL-BTNCH2POSPUSH
+      kind: control_action
+      action: 'Zero: set channel 2''s offset to 0 V; requires the analog frontend. If the frontend is absent, leave
+        settings unchanged.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-CH1VDIV
+      ref: EVT-PANEL-CH1VDIV
+      kind: control_action
+      action: Step channel 1 analog range detents, clockwise to a smaller V/div; requires the analog frontend. If the
+        frontend is absent, leave settings unchanged.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-CH2VDIV
+      ref: EVT-PANEL-CH2VDIV
+      kind: control_action
+      action: Step channel 2 analog range detents, clockwise to a smaller V/div; requires the analog frontend. If the
+        frontend is absent, leave settings unchanged.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-CH1POS
+      ref: EVT-PANEL-CH1POS
+      kind: control_action
+      action: Adjust channel 1 analog input offset; requires the analog frontend. If the frontend is absent, leave
+        settings unchanged.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-CH2POS
+      ref: EVT-PANEL-CH2POS
+      kind: control_action
+      action: Adjust channel 2 analog input offset; requires the analog frontend. If the frontend is absent, leave
+        settings unchanged.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ANALOG
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-TRIGLEVEL
+      ref: EVT-PANEL-TRIGLEVEL
+      kind: control_action
+      action: Adjust trigger threshold within hardware limits; clockwise raises physical level.
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNMENUONOFF
+      ref: EVT-PANEL-BTNMENUONOFF
+      kind: control_action
+      action: No menu open, open the workspace's settings sheet where it was left (the first time on the workspace's own
+        first tab); in a sheet, close it (a sub-mode such as an edit or the match editor is discarded).
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNTRIGMENU
+      ref: EVT-PANEL-BTNTRIGMENU
+      kind: control_action
+      action: Open the settings sheet at its TRIG tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNACQUIRE
+      ref: EVT-PANEL-BTNACQUIRE
+      kind: control_action
+      action: Open the settings sheet at its ACQ tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCURSORS
+      ref: EVT-PANEL-BTNCURSORS
+      kind: control_action
+      action: Open the settings sheet at its CURS tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNDISPLAY
+      ref: EVT-PANEL-BTNDISPLAY
+      kind: control_action
+      action: Open the settings sheet at its VIEW tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNMEASURE
+      ref: EVT-PANEL-BTNMEASURE
+      kind: control_action
+      action: Open the settings sheet at its MEAS tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNSAVERECALL
+      ref: EVT-PANEL-BTNSAVERECALL
+      kind: control_action
+      action: Open the settings sheet at its FILE tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNHORIZMENU
+      ref: EVT-PANEL-BTNHORIZMENU
+      kind: control_action
+      action: Open the settings sheet at its TIME tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNUTILITY
+      ref: EVT-PANEL-BTNUTILITY
+      kind: control_action
+      action: Open the settings sheet at its BUS tab; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNMATH
+      ref: EVT-PANEL-BTNMATH
+      kind: control_action
+      action: Open the settings sheet at its MATH/REF tab on the Math row; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNREF
+      ref: EVT-PANEL-BTNREF
+      kind: control_action
+      action: Open the settings sheet at its MATH/REF tab on the Store Ref A row; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNHELP
+      ref: EVT-PANEL-BTNHELP
+      kind: control_action
+      action: Open the settings sheet at its SYS tab, on the guide to the active workspace.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH1
+      ref: EVT-PANEL-BTNCH1
+      kind: control_action
+      action: Open the settings sheet at its CH1 tab, switching channel 1 on when it is off; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNCH2
+      ref: EVT-PANEL-BTNCH2
+      kind: control_action
+      action: Open the settings sheet at its CH2 tab, switching channel 2 on when it is off; on that tab, close the sheet.
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-BTNF1
+      ref: EVT-PANEL-BTNF1
+      kind: decision
+      action: F1 depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNF2
+      ref: EVT-PANEL-BTNF2
+      kind: decision
+      action: F2 depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNF3
+      ref: EVT-PANEL-BTNF3
+      kind: decision
+      action: F3 depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNF4
+      ref: EVT-PANEL-BTNF4
+      kind: decision
+      action: F4 depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNF5
+      ref: EVT-PANEL-BTNF5
+      kind: decision
+      action: F5 depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-ADJUST
+      ref: EVT-PANEL-ADJUST
+      kind: decision
+      action: ADJUST rotation depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNADJUSTPSH
+      ref: EVT-PANEL-BTNADJUSTPSH
+      kind: decision
+      action: The ADJUST push depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-HORIZPOS
+      ref: EVT-PANEL-HORIZPOS
+      kind: decision
+      action: HORIZ POSITION rotation depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNHORIZPOSPUSH
+      ref: EVT-PANEL-BTNHORIZPOSPUSH
+      kind: decision
+      action: The HORIZ POSITION push depends on what the LCD shows; go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-TDIV
+      ref: EVT-PANEL-TDIV
+      kind: decision
+      action: TIME/DIV rotation steps the timebase ladder (clockwise faster, clamped) except zoomed (the zoom factor) or in
+        a sheet (the tab); go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-BTNTDIVPUSH
+      ref: EVT-PANEL-BTNTDIVPUSH
+      kind: decision
+      action: The TIME/DIV push (Zoom) toggles zoom at the last factor, 10x the first time, except in BUS packets (zoom
+        onto the selected packet); go to CONTEXT.
+      next:
+      - STEP-PANEL-CONTEXT
+    - id: STEP-PANEL-CONTEXT
+      ref: FU-APP-PANEL
+      kind: decision
+      action: 'Choose by what the LCD shows: the match editor goes to EDITOR; the BUS byte picker goes to PICKER; a
+        settings sheet goes to SHEET; otherwise WORKSPACE.'
+      next:
+      - STEP-PANEL-EDITOR
+      - STEP-PANEL-PICKER
+      - STEP-PANEL-SHEET
+      - STEP-PANEL-WORKSPACE
+    - id: STEP-PANEL-EDITOR
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'The match editor (a full-screen keyboard of Hex, Text and Special keys, at most 32 units): ADJUST moves the
+        key, its push types it, HORIZ POSITION moves the cursor and its push clears; F1 key set, F2 type, F3 delete, F4
+        OK (the match is set), F5 cancel; TIME/DIV leaves the editor.'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-PICKER
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'The BUS byte picker (the bytes decoded on screen, the first complete message''s first byte highlighted):
+        ADJUST moves the highlight; F1-F4 trigger on 1-4 bytes from it and set the trigger type Serial; F5 cancels.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-SHEET
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'A full-screen settings sheet with every option written out, the workspace''s own tabs first: TIME/DIV
+        changes the tab (wrapping, leaving an edit); ADJUST moves the row (wrapping), or in an edit the value; its push
+        edits the row (again: done), on Match bytes the match editor; HORIZ POSITION sets the row''s value (the next
+        option or a knob step) and its push the factory value; F1-F5 pick the row''s choices written beside them (a
+        number row: Down, Up and presets; an action row: its actions, which run only from their labelled F-key).'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WORKSPACE
+      ref: FU-APP-PANEL
+      kind: decision
+      action: 'No menu open: F1-F5 switch to SCOPE, BUS, SPECTRUM, MEASURE or COMPARE on the pictogram rail with a short
+        label beside the key (the active workspace''s key again: its next view); entering a workspace re-lays the LCD and
+        applies its entry behaviour. For the tool knobs and pushes choose the active workspace''s branch.'
+      next:
+      - STEP-PANEL-WS-SCOPE
+      - STEP-PANEL-WS-BUS
+      - STEP-PANEL-WS-BUS-EYE
+      - STEP-PANEL-WS-SPECTRUM
+      - STEP-PANEL-WS-MEASURE
+      - STEP-PANEL-WS-COMPARE
+    - id: STEP-PANEL-WS-SCOPE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'SCOPE (the full trace; again: Y-T or X-Y): ADJUST changes the last number set in a sheet, tagged in the
+        bottom row, else the active cursor, and its push opens the sheet at that row; HORIZ POSITION moves the trigger
+        position (zoomed: the zoom window) and its push centres it.'
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WS-BUS
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'BUS packets (a fixed-column hex dump, a separate string box and the match; entered with decode off, the bus
+        on CH1/CH2 is detected on a sampled record, filled into the decoder settings and decoded, at a timebase whose
+        live readout resolves it, with a notice naming both (ADR-BUS-READABLE-DECODE, ADR-DECODE-AUTO-FILLS-IN); again: the eye diagram): ADJUST selects a packet (zoomed: pans
+        to it) and its push opens the byte picker (no bus: detects again); HORIZ POSITION goes to the next or previous
+        packet holding the match and its push back to the trigger; the TIME/DIV push zooms onto the selected packet.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: core::FU-DSO-DECODE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WS-BUS-EYE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'BUS eye diagram (again: packets): ADJUST moves the threshold cursor and its push clears the eye; HORIZ
+        POSITION moves the sample-point cursor and its push puts both cursors on the crossing and the eye centre.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: core::FU-DSO-ANALYSIS
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WS-SPECTRUM
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'SPECTRUM (the FFT large, a small time trace, a peak table, the marker and THD; entered on the FFT; again:
+        FFT, spectrogram, Bode): ADJUST moves the marker peak to peak (Bode: point to point) and its push sets a delta
+        reference at the marker (again: off); HORIZ POSITION moves the marker bin by bin and its push goes to the largest
+        peak (Bode: follows the sweep).'
+      sourceRef: FU-APP-PANEL
+      destinationRef: core::FU-DSO-ANALYSIS
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WS-MEASURE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'MEASURE (statistics now, mean, min, max, sdev and N of the chosen readouts, and cursors; entered with
+        nothing chosen, Vpp and frequency of the shown channels; again: statistics or all values): ADJUST moves cursor A
+        and its push turns the cursors off, to time or to volts; HORIZ POSITION moves cursor B and its push zeroes the
+        statistics.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: core::FU-DSO-ANALYSIS
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-WS-COMPARE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'COMPARE (MASTER, REF A, REF B, MASK and MATH rows and the live difference): its key again stacks a master
+        (N captures of the trigger source averaged, stored as REF A, the mask built from it in the geometry of the live
+        captures once three in a row share it, and the test turned on with zeroed counters; refused, saying how to fix the trigger, while the source does not repeat; again while stacking:
+        cancel). ADJUST moves the row and its push runs the row''s action (MASK, once a mask exists, cycles a built mask
+        to counting, counting to stop on fail, and stop on fail to cleared); HORIZ POSITION moves the trigger position
+        and its push centres it.'
+      sourceRef: FU-APP-PANEL
+      destinationRef: FU-APP-ENGINE
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-REMOTE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: 'A remote change (specs/08-front-panel.md section 7.4, specs/11-host-interface.md section 8): a sheet row set,
+        action or preset by id, typed text, the workspace keys {"workspace"} and {"again"} (with "workspace", refused
+        unless that workspace is active), or a key or knob sent with "remote" goes through the same setter as the knobs
+        and F-keys, validated and clamped alike, and answers the device''s own error text. It runs on the panel goroutine
+        and answers with the rows it changed, the notice it raised and the sheet values'' count (SheetsSeq) after it. It
+        never opens, moves or closes the LCD''s sheet, picker or editor (except that leaving BUS closes the BUS pane''s
+        own byte picker). A remote''s menu keys and F-keys are refused. Its S/DIV, Adjust and Position turns and its Adjust
+        and Position pushes (any key or knob with "nomenu") wait while a menu is open there. Its Adjust push is refused
+        where it would open one. The LCD confirms it with a one-line REMOTE note for 1.5 s. Live texts (a mask test''s
+        counts, COMPARE''s trigger stability) are left out of the snapshot, so they do not advance the Seq. The sheet
+        model carries the TRIG tab''s status lines (whether the FPGA decides the trigger, or why not), as the LCD shows
+        them under its rows.'
+      sourceRef: FU-WEB-REMOTE
+      destinationRef: FU-APP-PANEL
+      next:
+      - STEP-PANEL-DONE
+    - id: STEP-PANEL-DONE
+      ref: FU-APP-PANEL
+      kind: control_action
+      action: Finish this input dispatch. Applicable commands change engine/frontend state; panel-local changes are
+        drawn on the next LCD frame and published to the remote snapshot (its Seq advances).
+    properties:
+      sourceBaseline: 902ad5c4e6d88680157a82b91238ab10ec663f2a
+      requirements: REQ-SDS-135, REQ-SDS-137, REQ-SDS-168, REQ-SDS-211, REQ-SDS-212, REQ-SDS-213, REQ-SDS-214, REQ-SDS-216,
+        REQ-SDS-217, REQ-SDS-218, REQ-SDS-220, REQ-SDS-221
+      reviewNext: The INTENSITY/ADJUST lamp is not driven (specs/08-front-panel.md section 8.2), since no firmware has
+        lit it. Physical key availability depends on the loaded FPGA image.
+      sourceFiles: app/internal/panel/panel.go, app/internal/panel/panel_dispatch.go, app/internal/panel/panel_led.go, app/internal/panel/ws_input.go, app/internal/panel/ws.go, app/internal/panel/sheet.go, app/internal/panel/actions.go, app/internal/panel/default_setup.go, app/internal/panel/remote.go, app/internal/panel/autoset.go, app/internal/panel/model_rows.go, app/internal/panel/textparse.go, app/internal/panel/screen.go, specs/08-front-panel.md
+      sourceSHA256: '{"app/internal/panel/actions.go": "2d830dabfb655168061e32bdcfe0b056c0a46094dbb5fbfb46d224bbc5dee6a3", "app/internal/panel/autoset.go": "3ac47397010c4969684de3e045ce91a59f61bc1ece37a0e04d5dbebeaa639b77", "app/internal/panel/default_setup.go": "229cbebbb542b4ed635e3de7c4e5cef3645c13e8ea6a80c06a5e8784064f8f43", "app/internal/panel/model_rows.go": "9df03514a69661de2a4e4b978461a2a31309b98f4abaedfd5fbab9e35fae065e", "app/internal/panel/panel.go": "856272bd9880367d44b9f06c3fb291f9b5742ddc12e5e3abfe4ab30c101ba811", "app/internal/panel/panel_dispatch.go": "082a106cd7e33d5da67c17c84aca2f0f5d57ae41b0a70c47256e3dae0255e3fc", "app/internal/panel/panel_led.go": "80d335cc7cebddf7174c194702c5f184105373323583e070b0b4ae82ed6e2ba5", "app/internal/panel/remote.go": "0c0f516ba83982f4e3f7df8f2b95f4a74e609245e74e4b17c991719101c962f3", "app/internal/panel/screen.go": "491474baff8d91e334e9207d43386e4886dbb8ead4ae11fd49bf47a11157c1f4", "app/internal/panel/sheet.go": "c0949ca7b28b9715629b43310e947f7206a6ff5153d91082ddaf8b8d18c6af5f", "app/internal/panel/textparse.go": "c5f08231502d6c18ab4d123c8517bcbec095c192cef1b1483080dbd2c22de869", "app/internal/panel/ws.go": "37d6413383af725dc63ed2bca8a27c8114f56825b151b839cf2934158fd4d47f", "app/internal/panel/ws_input.go": "8022a35c654124e1a5fd7830cbb532fac814f568f697b140f886b6c4ca0f144f", "specs/08-front-panel.md": "e1758ab4c8879b0aaadb6bddb17127521ba8fba1c30467b0c21dd64064f42642"}'
+  - id: FLOW-BOOT
+    title: USB boot and supervised application
+    description: Overview of boot dependencies, not an unconditional success path. Ordinary takeover uses the factory
+      STOP/idle gates; force and already-taken-over reclaim have explicit exceptions in REQ-SDS-027. Watchdog retry
+      and network restoration may continue asynchronously after takeover returns. Owned image acquisition uses its
+      own identity.
+    entry:
+    - STEP-BOOT-S1
+    exits:
+    - STEP-BOOT-S7
+    steps:
+    - id: STEP-BOOT-S1
+      ref: FU-OTA-BOOT
+      action: Start agent with boot descriptors
+      next:
+      - STEP-BOOT-S2
+    - id: STEP-BOOT-S2
+      ref: FU-OTA-AGENT
+      action: Retain descriptors and apply takeover policy with force/reclaim exceptions
+      next:
+      - STEP-BOOT-S3
+    - id: STEP-BOOT-S3
+      ref: FU-OTA-WATCHDOG
+      action: Acquire watchdog after takeover or arm background retry
+      next:
+      - STEP-BOOT-S4
+    - id: STEP-BOOT-S4
+      ref: FU-APP-APP
+      action: Select fabric mode and initialize application
+      next:
+      - STEP-BOOT-S5
+    - id: STEP-BOOT-S5
+      ref: FU-APP-ENGINE
+      action: Acquire coherent frames
+      next:
+      - STEP-BOOT-S6
+    - id: STEP-BOOT-S6
+      ref: IF-HEALTH
+      action: Report advancing capture health
+      next:
+      - STEP-BOOT-S7
+    - id: STEP-BOOT-S7
+      ref: FU-OTA-AGENT
+      action: Monitor liveness and roll back failed app slots
+  - id: FLOW-DEFAULT
+    title: Default acquisition and presentation
+    description: LCD and web are concurrent consumers; listed steps express dependency, not serial rendering or
+      extra bus owners.
+    entry:
+    - STEP-DEFAULT-S1
+    exits:
+    - STEP-DEFAULT-S6
+    steps:
+    - id: STEP-DEFAULT-S1
+      ref: FU-APP-ENGINE
+      action: Check identity and apply pending settings
+      next:
+      - STEP-DEFAULT-S2
+    - id: STEP-DEFAULT-S2
+      ref: FU-APP-BUS
+      action: Arm, wait, freeze and drain using the default ABI
+      next:
+      - STEP-DEFAULT-S3
+    - id: STEP-DEFAULT-S3
+      ref: FU-APP-ENGINE
+      action: Rearm and qualify the frame
+      next:
+      - STEP-DEFAULT-S4
+    - id: STEP-DEFAULT-S4
+      ref: core::FU-DSO-ENGINE
+      action: Fan out stable frame ownership
+      next:
+      - STEP-DEFAULT-S5
+    - id: STEP-DEFAULT-S5
+      ref: FU-APP-LCD
+      action: Render instrument display
+      next:
+      - STEP-DEFAULT-S6
+    - id: STEP-DEFAULT-S6
+      ref: FU-APP-WEB
+      action: Serve remote frame transport
+  - id: FLOW-LEGACY-SRAM
+    title: Revision 9–11 application capture
+    description: Frozen-record path has acquisition gaps. The standard loader is not automatically promoted to this
+      image.
+    entry:
+    - STEP-LEGACY-SRAM-S1
+    exits:
+    - STEP-LEGACY-SRAM-S5
+    steps:
+    - id: STEP-LEGACY-SRAM-S1
+      ref: FU-APP-SRAMCAPTURE
+      action: Check identity and arm finite capture
+      next:
+      - STEP-LEGACY-SRAM-S2
+    - id: STEP-LEGACY-SRAM-S2
+      ref: FU-APP-SRAMCAPTURE
+      action: Freeze and recall complete raw or precision record
+      next:
+      - STEP-LEGACY-SRAM-S3
+    - id: STEP-LEGACY-SRAM-S3
+      ref: core::FU-DSO-DSP
+      action: Condition precision samples and expose guards
+      next:
+      - STEP-LEGACY-SRAM-S4
+    - id: STEP-LEGACY-SRAM-S4
+      ref: FU-APP-ENGINE
+      action: Apply supported acquisition and trigger policies
+      next:
+      - STEP-LEGACY-SRAM-S5
+    - id: STEP-LEGACY-SRAM-S5
+      ref: core::FU-DSO-ENGINE
+      action: Publish full record to consumers
+  - id: FLOW-UPDATE
+    title: Application update and rollback
+    description: Remote execution/update endpoint is a trust boundary. Integrity checksum is not firmware authenticity.
+    entry:
+    - STEP-UPDATE-S1
+    exits:
+    - STEP-UPDATE-S6
+    steps:
+    - id: STEP-UPDATE-S1
+      ref: FU-OTA-OTACTL
+      action: Transfer staged update
+      next:
+      - STEP-UPDATE-S2
+    - id: STEP-UPDATE-S2
+      ref: FU-OTA-AGENT
+      action: Validate upload integrity
+      next:
+      - STEP-UPDATE-S3
+    - id: STEP-UPDATE-S3
+      ref: core::FU-DSO-SUPERVISOR-SLOTS
+      action: Activate inactive slot
+      next:
+      - STEP-UPDATE-S4
+    - id: STEP-UPDATE-S4
+      ref: FU-OTA-AGENT
+      action: Launch candidate with inherited descriptors
+      next:
+      - STEP-UPDATE-S5
+    - id: STEP-UPDATE-S5
+      ref: IF-HEALTH
+      action: Observe coherent capture and continued heartbeat
+      next:
+      - STEP-UPDATE-S6
+    - id: STEP-UPDATE-S6
+      ref: core::FU-DSO-SUPERVISOR-SLOTS
+      action: Confirm stable slot or revert unhealthy candidate
+  relationships:
+  - type: contains
+    from: FG-APP
+    to: FU-APP-ANALOG
+  - type: depends_on
+    from: FU-APP-ANALOG
+    to: CODE-APP-INTERNAL-ANALOG-FRONTEND-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-APP
+  - type: depends_on
+    from: FU-APP-APP
+    to: CODE-APP-CMD-APP-MAIN-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-APP-BUILD
+  - type: depends_on
+    from: FU-APP-BUILD
+    to: CODE-APP-README-MD
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-BUILDINFO
+  - type: depends_on
+    from: FU-APP-BUILDINFO
+    to: CODE-APP-INTERNAL-BUILDINFO-BUILDINFO-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-BUS
+  - type: depends_on
+    from: FU-APP-BUS
+    to: CODE-APP-INTERNAL-BUS-BUS-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-CAL
+  - type: depends_on
+    from: FU-APP-CAL
+    to: CODE-APP-INTERNAL-CAL-CAL-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-ENGINE
+  - type: depends_on
+    from: FU-APP-ENGINE
+    to: core::FU-DSO-ENGINE
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-FPGALOAD
+  - type: contains
+    from: FG-APP
+    to: FU-APP-IFACE
+  - type: depends_on
+    from: FU-APP-IFACE
+    to: CODE-APP-INTERNAL-IFACE-IFACE-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-LCD
+  - type: contains
+    from: FG-APP
+    to: FU-APP-PANEL
+  - type: depends_on
+    from: FU-APP-PANEL
+    to: CODE-APP-INTERNAL-PANEL-INPUT-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-SCPI
+  - type: depends_on
+    from: FU-APP-SCPI
+    to: CODE-APP-INTERNAL-SCPI-SCPI-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-SETTINGS
+  - type: depends_on
+    from: FU-APP-SETTINGS
+    to: CODE-APP-INTERNAL-SETTINGS-SETTINGS-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-SRAMCAPTURE
+  - type: depends_on
+    from: FU-APP-SRAMCAPTURE
+    to: CODE-APP-INTERNAL-SRAMCAPTURE-CAPTURE-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-APP
+    to: FU-APP-WEB
+  - type: contains
+    from: FG-BUILD
+    to: FU-FPGA-BUILD
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-AGENT
+  - type: depends_on
+    from: FU-OTA-AGENT
+    to: CODE-OTA-CMD-AGENT-MAIN-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-BOOT
+  - type: depends_on
+    from: FU-OTA-BOOT
+    to: CODE-OTA-BOOT-DOC-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-OTA-BUILD
+  - type: depends_on
+    from: FU-OTA-BUILD
+    to: CODE-OTA-README-MD
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-BUILDINFO
+  - type: depends_on
+    from: FU-OTA-BUILDINFO
+    to: CODE-OTA-INTERNAL-BUILDINFO-BUILDINFO-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-GPMC
+  - type: depends_on
+    from: FU-OTA-GPMC
+    to: CODE-OTA-INTERNAL-GPMC-GPMC-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-OTACTL
+  - type: depends_on
+    from: FU-OTA-OTACTL
+    to: CODE-OTA-CMD-OTACTL-MAIN-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-OTA
+    to: FU-OTA-WATCHDOG
+  - type: depends_on
+    from: FU-OTA-WATCHDOG
+    to: CODE-OTA-INTERNAL-WATCHDOG-WATCHDOG-GO
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-REPOSITORY
+  - type: depends_on
+    from: FU-REPOSITORY
+    to: CODE-GITATTRIBUTES
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-ADC-UNPACK
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-ADC-UNPACK
+    to: CODE-FPGA-COMMON-ADC-UNPACK-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-INTERLEAVE
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-INTERLEAVE
+    to: CODE-FPGA-COMMON-INTERLEAVE-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-PRECISION
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-PRECISION
+    to: CODE-FPGA-IMAGES-GENERAL-PRECISION-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-PRECISION-TAIL
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-PRECISION-TAIL
+    to: CODE-FPGA-IMAGES-GENERAL-PRECISION-TAIL-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-RECORD
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-RECORD
+    to: CODE-FPGA-COMMON-RECORD-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-TOP
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: CODE-FPGA-COMMON-TOP-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-ACQ-SRAM-TRANSPORT
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TRANSPORT
+    to: CODE-FPGA-COMMON-TRANSPORT-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-RTL-ACQ-TESTS
+  - type: depends_on
+    from: FU-RTL-ACQ-TESTS
+    to: CODE-FPGA-COMMON-SIM-DDR-MODEL-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-COMMON-DDIO-PAIR
+  - type: depends_on
+    from: FU-RTL-COMMON-DDIO-PAIR
+    to: CODE-FPGA-COMMON-DDIO-PAIR-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-COMMON-GPMC-SLAVE
+  - type: depends_on
+    from: FU-RTL-COMMON-GPMC-SLAVE
+    to: CODE-FPGA-COMMON-GPMC-SLAVE-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-RTL
+    to: FU-RTL-COMMON-LANE-IN
+  - type: depends_on
+    from: FU-RTL-COMMON-LANE-IN
+    to: CODE-FPGA-COMMON-LANE-IN-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-RTL-COMMON-TESTS
+  - type: depends_on
+    from: FU-RTL-COMMON-TESTS
+    to: CODE-FPGA-COMMON-SIM-GPMC-BFM-V
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-EVIDENCE
+    to: FU-SPECIFICATIONS
+  - type: depends_on
+    from: FU-SPECIFICATIONS
+    to: CODE-SPECS-00-OVERVIEW-MD
+    description: Primary implementation or support artifact; does not imply hardware qualification.
+  - type: contains
+    from: FG-BUILD
+    to: FU-TOOLS
+  - type: contains
+    from: FG-WEB
+    to: FU-WEB-APP-CONTROLS
+  - type: contains
+    from: FG-WEB
+    to: FU-WEB-APP-SERIALTRIG
+  - type: deployed_to
+    from: FU-APP-ANALOG
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-APP
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-BUILDINFO
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-BUS
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-CAL
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-ENGINE
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-FPGALOAD
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-IFACE
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-LCD
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-PANEL
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-SCPI
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-SETTINGS
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-SRAMCAPTURE
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-APP-WEB
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-OTA-AGENT
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-OTA-BOOT
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-OTA-BUILDINFO
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-OTA-GPMC
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-OTA-OTACTL
+    to: DEP-HOST
+  - type: deployed_to
+    from: FU-OTA-WATCHDOG
+    to: DEP-DEVICE
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-ADC-UNPACK
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-INTERLEAVE
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-PRECISION
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-PRECISION-TAIL
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-RECORD
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-ACQ-SRAM-TRANSPORT
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-COMMON-DDIO-PAIR
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-COMMON-GPMC-SLAVE
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-RTL-COMMON-LANE-IN
+    to: DEP-FPGA
+  - type: deployed_to
+    from: FU-WEB-APP-CONTROLS
+    to: DEP-BROWSER
+  - type: deployed_to
+    from: FU-WEB-APP-SERIALTRIG
+    to: DEP-BROWSER
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-SOC
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-FPGA
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-MAXV
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-SRAM
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-ADC
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-AFE
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-OSC
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-LCD
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-PANEL
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-WATCHDOG
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-USB
+  - type: contains
+    from: HW-INSTRUMENT
+    to: HW-NETWORK
+  - type: allocated_to
+    from: DEP-DEVICE
+    to: HW-SOC
+  - type: allocated_to
+    from: DEP-FPGA
+    to: HW-FPGA
+  - type: allocated_to
+    from: DEP-USB
+    to: HW-USB
+  - type: allocated_to
+    from: DEP-HOST
+    to: HW-HOST
+  - type: allocated_to
+    from: DEP-BROWSER
+    to: HW-HOST
+  - type: contains
+    from: FU-APP-BUS
+    to: IF-GPMC
+  - type: contains
+    from: FU-APP-BUS
+    to: IF-DMA
+  - type: contains
+    from: FU-APP-ANALOG
+    to: IF-SPI
+  - type: contains
+    from: FU-APP-FPGALOAD
+    to: IF-CONFIG
+  - type: contains
+    from: FU-APP-IFACE
+    to: IF-DEFAULT
+  - type: contains
+    from: FU-APP-SRAMCAPTURE
+    to: IF-SRAM
+  - type: contains
+    from: FU-APP-WEB
+    to: IF-FRAME
+  - type: contains
+    from: FU-APP-WEB
+    to: IF-HTTP
+  - type: contains
+    from: FU-OTA-AGENT
+    to: IF-OTA
+  - type: contains
+    from: FU-APP-APP
+    to: IF-HEALTH
+  - type: contains
+    from: FU-APP-LCD
+    to: IF-LCD
+  - type: contains
+    from: FU-APP-PANEL
+    to: IF-KEY
+  - type: contains
+    from: FU-OTA-WATCHDOG
+    to: IF-WATCHDOG
+  - type: interacts_with
+    from: HW-SOC
+    to: HW-FPGA
+    description: 16-bit data, byte address 2*selector; CS1 ABI differs by image. CS3 is a separate control/configuration
+      plane.
+  - type: interacts_with
+    from: HW-FPGA
+    to: HW-SRAM
+    description: 32-bit DQ, synchronous burst transport at image-specific clocks, read pipeline and wrap accounting.
+  - type: interacts_with
+    from: HW-FPGA
+    to: HW-MAXV
+    description: K2 counter clock, G1 enable, K1 direction. Relative address tracking; MAX V propagation is empirically
+      constrained.
+  - type: interacts_with
+    from: HW-ADC
+    to: HW-FPGA
+    description: 80 input lanes, registered and reordered into ten logical bytes.
+  - type: interacts_with
+    from: HW-FPGA
+    to: HW-ADC
+    description: Five 100 MHz encode pairs; two legs clock different logical cores. Full interleave targets 500
+      MS/s/channel.
+  - type: interacts_with
+    from: HW-AFE
+    to: HW-ADC
+    description: Two conditioned analog channels with range, gain, offset and trigger paths.
+  - type: interacts_with
+    from: HW-SOC
+    to: HW-AFE
+    description: Relay and gain DAC devices are off the GPMC bus.
+  - type: interacts_with
+    from: HW-OSC
+    to: HW-FPGA
+    description: 100 MHz board reference to image-specific PLLs.
+  - type: interacts_with
+    from: HW-SOC
+    to: HW-LCD
+    description: RGB565 800 x 480 pixel display.
+  - type: interacts_with
+    from: HW-PANEL
+    to: HW-FPGA
+    description: Key/encoder and LED connectivity; no claim current default image implements the matrix.
+  - type: interacts_with
+    from: HW-SOC
+    to: HW-USB
+    description: Boot storage, A/B slots and artifacts.
+  - type: interacts_with
+    from: HW-SOC
+    to: HW-NETWORK
+    description: Remote control and data.
+  - type: interacts_with
+    from: ACT-OPERATOR
+    to: FU-APP-WEB
+  - type: interacts_with
+    from: ACT-MAINTAINER
+    to: FU-OTA-AGENT
+  - type: calls
+    from: FU-APP-ENGINE
+    to: IF-GPMC
+  - type: calls
+    from: FU-APP-SRAMCAPTURE
+    to: IF-SRAM
+  - type: writes
+    from: FU-APP-ENGINE
+    to: DO-FRAME
+  - type: reads
+    from: FU-APP-LCD
+    to: DO-FRAME
+  - type: reads
+    from: FU-APP-WEB
+    to: DO-FRAME
+  - type: writes
+    from: FU-APP-SETTINGS
+    to: DO-SETTINGS
+  - type: reads
+    from: FU-APP-ENGINE
+    to: DO-SETTINGS
+  - type: writes
+    from: FU-APP-APP
+    to: DO-HEALTH
+  - type: reads
+    from: FU-OTA-AGENT
+    to: DO-HEALTH
+  - type: writes
+    from: FU-APP-FPGALOAD
+    to: DO-BITSTREAM
+  - type: reads
+    from: FU-APP-CAL
+    to: DO-CAL
+  - type: transitions_to
+    from: STATE-IDLE
+    to: STATE-CAPTURING
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-CAPTURING
+    to: STATE-FROZEN
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-FROZEN
+    to: STATE-RECALL
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-RECALL
+    to: STATE-FROZEN
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-IDLE
+    to: STATE-STREAMING
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-STREAMING
+    to: STATE-FAULT
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-CAPTURING
+    to: STATE-FAULT
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-FAULT
+    to: STATE-RESET
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-RESET
+    to: STATE-IDLE
+    description: Architectural lifecycle; guards are detailed in RTL and requirements.
+  - type: transitions_to
+    from: STATE-IDLE
+    to: STATE-DECODED-CAPTURING
+    description: A decoded stream is armed with a new event epoch and raw prehistory.
+  - type: transitions_to
+    from: STATE-DECODED-CAPTURING
+    to: STATE-DECODED-RETAINED
+    description: A qualified protocol match after history readiness completes and freezes the raw record.
+  - type: transitions_to
+    from: STATE-DECODED-CAPTURING
+    to: STATE-DECODED-INCOMPLETE
+    description: A framing, sequence or host-buffer error ends the transcript before a trigger.
+  - type: transitions_to
+    from: STATE-DECODED-RETAINED
+    to: STATE-DECODED-INCOMPLETE
+    description: Decoding continues after the trigger, so a transcript error can still end it; the retained record stays
+      retrievable.
+  - type: transitions_to
+    from: STATE-DECODED-RETAINED
+    to: STATE-IDLE
+    description: Explicit session end halts acquisition and event transport.
+  - type: transitions_to
+    from: STATE-DECODED-INCOMPLETE
+    to: STATE-IDLE
+    description: Explicit session end halts acquisition and event transport.
+  - type: triggered_by
+    from: STATE-CAPTURING
+    to: EVT-START
+  - type: triggered_by
+    from: STATE-DECODED-CAPTURING
+    to: EVT-START
+  - type: triggered_by
+    from: STATE-DECODED-RETAINED
+    to: EVT-TRIGGER
+  - type: triggered_by
+    from: STATE-FROZEN
+    to: EVT-COMPLETE
+  - type: triggered_by
+    from: STATE-RECALL
+    to: EVT-RECALL
+  - type: triggered_by
+    from: STATE-FAULT
+    to: EVT-OVERRUN
+  - type: triggered_by
+    from: STATE-RESET
+    to: EVT-RESET
+  - type: satisfies
+    from: FU-APP-ENGINE
+    to: CTRL-BUS
+  - type: satisfies
+    from: FU-APP-SRAMCAPTURE
+    to: CTRL-IDENTITY
+  - type: satisfies
+    from: FU-OTA-AGENT
+    to: CTRL-HEALTH
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-BUILDINFO
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-BUS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-CAL
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-FPGALOAD
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-IFACE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-LCD
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-PANEL
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-SCPI
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-SETTINGS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-SRAMCAPTURE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-APP
+    to: FU-APP-WEB
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-ANALOG
+    to: FU-APP-CAL
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-BUS
+    to: FU-APP-IFACE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-ENGINE
+    to: FU-APP-BUS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-ENGINE
+    to: FU-APP-IFACE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-ENGINE
+    to: FU-APP-SRAMCAPTURE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-FPGALOAD
+    to: FU-APP-BUS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-FPGALOAD
+    to: FU-APP-IFACE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-LCD
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-LCD
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-PANEL
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-PANEL
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-PANEL
+    to: FU-APP-SETTINGS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-SCPI
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-SCPI
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-SETTINGS
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-SETTINGS
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-BUILDINFO
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-BUS
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-IFACE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-SRAMCAPTURE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-ENGINE
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-APP-WEB
+    to: FU-APP-ANALOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-OTA-AGENT
+    to: FU-OTA-BUILDINFO
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-OTA-OTACTL
+    to: FU-OTA-BUILDINFO
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-OTA-AGENT
+    to: FU-OTA-GPMC
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-OTA-AGENT
+    to: FU-OTA-WATCHDOG
+    description: Resolved non-test Go import.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-INTERLEAVE
+    to: FU-RTL-COMMON-DDIO-PAIR
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-INTERLEAVE
+    to: FU-RTL-COMMON-LANE-IN
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-PRECISION
+    to: FU-RTL-ACQ-SRAM-PRECISION-TAIL
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-ACQ-SRAM-ADC-UNPACK
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-ACQ-SRAM-INTERLEAVE
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-ACQ-SRAM-PRECISION
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-ACQ-SRAM-RECORD
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-ACQ-SRAM-TRANSPORT
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-COMMON-DDIO-PAIR
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-COMMON-GPMC-SLAVE
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: depends_on
+    from: FU-RTL-ACQ-SRAM-TOP
+    to: FU-RTL-COMMON-LANE-IN
+    description: Lexically extracted RTL instantiation; elaboration and variant selection remain separate evidence.
+  - type: bounded_by
+    from: FU-APP-APP
+    to: TB-DEVICE
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: FU-OTA-AGENT
+    to: TB-DEVICE
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-OTA
+    to: TB-DEVICE
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-GPMC
+    to: TB-DEVICE
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: ACT-OPERATOR
+    to: TB-NETWORK
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: ACT-HOST
+    to: TB-NETWORK
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-HTTP
+    to: TB-NETWORK
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-SCPI
+    to: TB-NETWORK
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-OTA
+    to: TB-NETWORK
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: IF-GPMC
+    to: TB-FABRIC
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: HW-FPGA
+    to: TB-FABRIC
+    description: Authored boundary membership; does not imply authentication or enforcement.
+  - type: bounded_by
+    from: DO-DESCRIPTOR
+    to: TB-FABRIC
+    description: Authored boundary membership; does not imply authentication or enforcement.
