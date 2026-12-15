@@ -102,8 +102,14 @@ func (b *Board) conditionMain(m sramcapture.Metadata, bucket uint32, f *sample.F
 	if !full {
 		f.Traces[0].Precision, f.Traces[1].Precision = nil, nil
 	}
-	if b.cond.observe != nil && bucket == 0 && m.Decimation <= 1 && m.FractionBits == 0 && m.SamplesPerWord == 2 {
-		c.observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
+	if bucket == 0 && m.Decimation <= 1 && m.FractionBits == 0 && m.SamplesPerWord == 2 {
+		if c.observe != nil {
+			c.observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
+		}
+		if c.cal != nil && !m.PeakPairs {
+			// the raw codes, before the calibration corrects them in place
+			c.cal.Observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
+		}
 	}
 	caps := b.trig.caps
 	if full && bucket == 0 && (caps.BoxDecim || c.armedPick) && m.Decimation > 1 {
@@ -179,11 +185,17 @@ func (b *Board) calibrateRecord(f *sample.Frame, q1, q2 []uint16) {
 	q2 = core.QBuffer(q2, f.Len())
 	if !c.cal.Apply(f.Codes8(0)[:f.Len()], f.Codes8(1)[:f.Len()], q1, q2, c.scale, f.SampleS) {
 		f.Cond.Filter = "interleave calibration bypassed (scale, clipping or phase mismatch)"
+		if c.cal.Live() && !c.cal.Measured() {
+			f.Cond.Filter = "interleave calibration measuring converter offsets"
+		}
 		return
 	}
 	f.Traces[0].Precision = q1
 	f.Traces[1].Precision = q2
 	f.Cond.Filter = "interleave calibration (phase checked)"
+	if c.cal.Live() {
+		f.Cond.Filter = "interleave calibration (converter offsets measured live)"
+	}
 	if c.cal.HasTiming(c.scale, f.SampleS) {
 		f.Cond.Filter += "; aperture compensation"
 		f.Cond.Guard = 2

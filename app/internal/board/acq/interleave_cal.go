@@ -33,6 +33,9 @@ type InterleaveCalibration struct {
 	TimingVdiv   [2]float64        `json:"timing_vdiv,omitempty"`
 	table        [2][2][lanes][256]uint16
 	tableReady   bool
+	// live measures the offsets from the records (interleave_live.go); nil:
+	// a fixed table, matched to each record by its fingerprint.
+	live *offsetEstimator
 }
 
 // TRLC-LINKS: REQ-SDS-016
@@ -102,12 +105,45 @@ func parseInterleaveCalibration(b []byte) (*InterleaveCalibration, error) {
 // correction applies at every scale. The record's converter rotation is found
 // from whichever channel matches its fingerprint best — one channel carrying a
 // strong signal does not block the other — and clipped samples neither vote
-// nor change.
+// nor change. A live calibration's core order is the word layout's, so it
+// takes rotation 0 without a fingerprint, once it has measured offsets.
 // TRLC-LINKS: REQ-SDS-016
 func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]float64, sampleS float64) bool {
 	if c == nil || len(a) < 2000 || len(a) != len(b) || len(q1) != len(a) || len(q2) != len(a) {
 		return false
 	}
+	rotation := 0
+	if c.live != nil {
+		if !c.Measured() {
+			return false
+		}
+	} else if r, ok := c.fingerprint(a, b); ok {
+		rotation = r
+	} else {
+		return false
+	}
+	c.buildTables()
+	for ch, x := range [][]uint8{a, b} {
+		q := q1
+		if ch == 1 {
+			q = q2
+		}
+		mode := 0
+		if c.GainVdiv[ch] > 0 && scale[ch] == c.GainVdiv[ch] {
+			mode = 1
+		}
+		correctPhases(x, q[:len(x)], &c.table[ch][mode], rotation%lanes)
+		if c.TimingVdiv[ch] > 0 && scale[ch] == c.TimingVdiv[ch] && sampleS == sramcapture.SampleS {
+			correctAperture(q, x, c.TimingNs[ch], rotation)
+		}
+	}
+	return true
+}
+
+// fingerprint is the record's converter rotation, from whichever channel
+// matches the fixed table's offsets best; false: none matches clearly.
+// TRLC-LINKS: REQ-SDS-016
+func (c *InterleaveCalibration) fingerprint(a, b []uint8) (int, bool) {
 	var means [2][lanes]float64
 	var usable [2]bool
 	for ch, x := range [][]uint8{a, b} {
@@ -149,9 +185,13 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 			rotation, found, bestFit = r0, true, best
 		}
 	}
-	if !found {
-		return false
-	}
+	return rotation, found
+}
+
+// buildTables readies the per-core correction tables from the offsets (and
+// gains); a live calibration clears tableReady when its offsets move.
+// TRLC-LINKS: REQ-SDS-016
+func (c *InterleaveCalibration) buildTables() {
 	if !c.tableReady {
 		for ch := range 2 {
 			for mode := range 2 {
@@ -178,22 +218,6 @@ func (c *InterleaveCalibration) Apply(a, b []uint8, q1, q2 []uint16, scale [2]fl
 		}
 		c.tableReady = true
 	}
-	for ch, x := range [][]uint8{a, b} {
-		q := q1
-		if ch == 1 {
-			q = q2
-		}
-		mode := 0
-		if c.GainVdiv[ch] > 0 && scale[ch] == c.GainVdiv[ch] {
-			mode = 1
-		}
-		correctPhases(x, q[:len(x)], &c.table[ch][mode], rotation%lanes)
-		if c.TimingVdiv[ch] > 0 && scale[ch] == c.TimingVdiv[ch] && sampleS == sramcapture.SampleS {
-			correctAperture(q, x, c.TimingNs[ch], rotation)
-		}
-	}
-
-	return true
 }
 
 // phaseSums is each converter phase's sum and count of unclipped codes in
@@ -308,17 +332,23 @@ func (c *InterleaveCalibration) HasTiming(scale [2]float64, sampleS float64) boo
 	return sampleS == sramcapture.SampleS && ((c.TimingVdiv[0] > 0 && c.TimingVdiv[0] == scale[0]) || (c.TimingVdiv[1] > 0 && c.TimingVdiv[1] == scale[1]))
 }
 
-// defaultInterleave is the built-in converter offsets: none measured on
-// this board yet, so zero, which matches no record's fingerprint and leaves
-// every record as captured until a unit's offsets are measured.
+// defaultInterleave is the built-in calibration's starting table: no
+// offsets, gains or aperture corrections; the offsets are measured live.
 //
 //go:embed interleave_default.json
 var defaultInterleave []byte
 
-// DefaultInterleaveCalibration returns the built-in offset calibration.
+// DefaultInterleaveCalibration returns the built-in calibration: offsets
+// measured live from the board's full-rate records (interleave_live.go),
+// zero until measured, since the cores' offsets are per unit.
 // TRLC-LINKS: REQ-SDS-016
 func DefaultInterleaveCalibration() (*InterleaveCalibration, error) {
-	return parseInterleaveCalibration(defaultInterleave)
+	c, err := parseInterleaveCalibration(defaultInterleave)
+	if err != nil {
+		return nil, err
+	}
+	c.live = &offsetEstimator{}
+	return c, nil
 }
 
 // DebiasEnvelope removes the converter offsets from peak-detect extremes.

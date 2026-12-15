@@ -95,9 +95,9 @@ func TestDefaultInterleaveCalibration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// none measured on this board yet: zero offsets, which match no record
-	if c.Offset != ([2][lanes]float64{}) {
-		t.Fatalf("offsets %v, want none measured", c.Offset)
+	// measured live, so zero until the records have been seen
+	if !c.Live() || c.Measured() || c.Offset != ([2][lanes]float64{}) {
+		t.Fatalf("offsets %v (live %v, measured %v), want live and none measured yet", c.Offset, c.Live(), c.Measured())
 	}
 }
 
