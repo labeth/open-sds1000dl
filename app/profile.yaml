@@ -105,5 +105,13 @@ limits:
   record_max: 16384
 
 variants:
+  # the family name this app gives itself, the vendor's model names
+  # (SDS1022/1052/1102/1202DL+, differing in bandwidth only) and the
+  # SDS1102CML+ the image is brought up on (its converters and front end
+  # are the DL+'s with parts added)
   - name: sds1000dl
     match: {model: SDS1000DL+}
+  - name: sds1000dl-model
+    match: {model: "SDS1*DL+"}
+  - name: cml-bench
+    match: {model: SDS1102CML+}

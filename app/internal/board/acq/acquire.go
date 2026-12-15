@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/labeth/open-dso-core/hal"
-	"github.com/labeth/open-dso-core/sample"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
@@ -33,6 +32,7 @@ type planPart struct {
 	source    sramcapture.Source
 	decimLog2 uint8
 	pick      bool
+	peak      bool
 	words     uint32
 	pre       uint32 // words before the trigger, before a trigger's own delay
 	perWord   int
@@ -111,7 +111,7 @@ func composeInto(c *sramcapture.Config, pp *planPart, tp *trigPart) {
 	} else {
 		*c = sramcapture.Config{}
 	}
-	c.Source, c.DecimationLog2, c.Pick = pp.source, pp.decimLog2, pp.pick
+	c.Source, c.DecimationLog2, c.Pick, c.Peak = pp.source, pp.decimLog2, pp.pick, pp.peak
 	if pp.words == 0 {
 		return
 	}
@@ -384,10 +384,7 @@ func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config) {
 	plan := b.plan
 	p = RetainedSRAMPlan(p, plan.Request.TimePerDivS)
 	plan.SampleS, plan.Depth, plan.AcqDecim, plan.WinSamples = p.SampleS, p.Samples, 1<<p.Log, p.Screen
-	plan.Content = sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs)
-	if p.Log != 0 {
-		plan.Content = sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)
-	}
+	plan.Content = recordContent(m)
 	b.rec, b.state = m, hal.Ready
 	b.armedPlan, b.armedFree, b.armedNode, b.armedNorm = plan, false, hal.NodeEdge, true
 	b.armedPlace, b.cond.armedPick = triggerPlace{}, cfg.Pick

@@ -12,20 +12,41 @@
 // wraps the low one (known a clock ahead), and a word is picked where the
 // count's bit decim_log-1 turns (a one-hot mask in two halves, a stage
 // each): every 2^(decim_log-1) words, the first one the start's.
+//
+// PEAK=1 adds hardware peak detect (input peak, static while running, as
+// decim_log is): each bucket of 2^decim_log raw words (two of the
+// picking's intervals) gives its extremes over every sample in it, both of
+// a word's samples a channel, as two words in the same format: the
+// bucket's minimum, then its maximum, on consecutive clocks once the
+// bucket ends. The word rate is the picking's, so the record spans the
+// same time: words 2k and 2k+1 are the bucket that starts at raw word
+// 2k*2^(decim_log-1). The maximum's C1 fraction byte reads 1 (1/256 of a
+// code, which rounding drops): a reader finds where the pairs start in a
+// record whose first word need not be a minimum. Picking aliases a signal faster than the decimated
+// rate into stripes; the pairs keep every excursion (a UART's bits at
+// 10ms/div fill a band).
 // TRLC-LINKS: REQ-SDS-040
-module pick_decim(input core,packclk,clk100,enable,input [4:0] decim_log,input [31:0] raw,input raw_valid,
- output reg [31:0] data=0,output reg valid=0,output fault);
+module pick_decim #(parameter PEAK=0)(input core,packclk,clk100,enable,input [4:0] decim_log,input [31:0] raw,input raw_valid,
+ output reg [31:0] data=0,output reg valid=0,output fault,input peak);
  assign fault=1'b0;
  (* preserve, dont_merge *) reg run=0;
+ reg peak_on=0;
  reg [19:0] mask=0;
  integer b;
  always @(posedge core)begin
-  run<=enable;
+  run<=enable;peak_on<=PEAK!=0 && peak;
   for(b=0;b<20;b=b+1)mask[b]<=decim_log==b+1;
  end
  // stage 1: the word; stage 2: its count's bit; stage 3: whether it turned
  reg [15:0] w1=0,w2=0;reg v1=0,v2=0;
  reg [9:0] count_lo=0,count_hi=0;reg lo_top=0;reg m_lo=0,m_hi=0;reg prev=1;
+ // peak: each word's extremes a channel (stage 1, carried to 2), the
+ // bucket's so far, which half of its bucket the count is in, and the
+ // maximum word due the clock after the minimum
+ reg [7:0] lo1_c1=0,hi1_c1=0,lo1_c2=0,hi1_c2=0,lo2_c1=0,hi2_c1=0,lo2_c2=0,hi2_c2=0;
+ reg [7:0] min_c1=0,max_c1=0,min_c2=0,max_c2=0;
+ reg second_half=0,have=0,max_due=0;reg [31:0] max_word=0;
+ wire turned=(m_lo|m_hi)!=prev;
  always @(posedge core)begin
   w1<={raw[15:8],raw[7:0]};v1<=run && raw_valid;
   w2<=w1;v2<=v1;
@@ -37,9 +58,40 @@ module pick_decim(input core,packclk,clk100,enable,input [4:0] decim_log,input [
   end
   valid<=0;
   if(!run)prev<=1;
+  else if(v2)prev<=m_lo|m_hi;
+  if(!peak_on)begin
+   if(run && v2 && turned)begin valid<=1;data<={w2[15:8],8'd0,w2[7:0],8'd0};end
+  end else begin
+   // A bucket starts on every other turn, and the one before it ends
+   // there (the first has none before it). A bucket is 16 words or more:
+   // the maximum's clock never meets the next minimum's.
+   if(max_due)begin valid<=1;data<=max_word;end
+   max_due<=0;
+   if(run && v2 && turned && !second_half && have)begin
+    valid<=1;data<={min_c2,8'd0,min_c1,8'd0};
+    max_word<={max_c2,8'd0,max_c1,8'd1};max_due<=1;
+   end
+  end
+  if(!run)begin second_half<=0;have<=0;end
   else if(v2)begin
-   prev<=m_lo|m_hi;
-   if((m_lo|m_hi)!=prev)begin valid<=1;data<={w2[15:8],8'd0,w2[7:0],8'd0};end
+   if(turned)second_half<=!second_half;
+   if(turned && !second_half)begin
+    have<=1;min_c1<=lo2_c1;max_c1<=hi2_c1;min_c2<=lo2_c2;max_c2<=hi2_c2;
+   end else begin
+    if(lo2_c1<min_c1)min_c1<=lo2_c1;
+    if(hi2_c1>max_c1)max_c1<=hi2_c1;
+    if(lo2_c2<min_c2)min_c2<=lo2_c2;
+    if(hi2_c2>max_c2)max_c2<=hi2_c2;
+   end
   end
  end
+ generate if(PEAK)begin:pair
+  always @(posedge core)begin
+   lo1_c1<=raw[7:0]<raw[23:16] ? raw[7:0] : raw[23:16];
+   hi1_c1<=raw[7:0]<raw[23:16] ? raw[23:16] : raw[7:0];
+   lo1_c2<=raw[15:8]<raw[31:24] ? raw[15:8] : raw[31:24];
+   hi1_c2<=raw[15:8]<raw[31:24] ? raw[31:24] : raw[15:8];
+   lo2_c1<=lo1_c1;hi2_c1<=hi1_c1;lo2_c2<=lo1_c2;hi2_c2<=hi1_c2;
+  end
+ end endgenerate
 endmodule

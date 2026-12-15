@@ -48,5 +48,5 @@ func (Hardware) StreamMode(proto, baud int, overdrive bool) string {
 // Product is the firmware's name, version and build.
 // TRLC-LINKS: REQ-SDS-212, REQ-SDS-174
 func (Hardware) Product() string {
-	return "open-sds1000cml " + buildinfo.Version + "  (" + buildinfo.Commit + ")"
+	return "open-sds1000dl " + buildinfo.Version + "  (" + buildinfo.Commit + ")"
 }

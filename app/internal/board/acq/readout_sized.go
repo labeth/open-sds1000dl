@@ -15,9 +15,13 @@ import (
 
 // recordContent is what record m holds: two full-rate samples a word are the
 // full rate, any other word a decimated sample; peak pairs of either are
-// the fabric's bucketed reads.
+// the fabric's bucketed reads. A peak record (Metadata.PeakPairs) holds
+// pairs only: its words are no samples.
 // TRLC-LINKS: REQ-SDS-010
 func recordContent(m sramcapture.Metadata) sample.ContentSet {
+	if m.PeakPairs {
+		return sample.ContentSetOf(sample.PeakPairs)
+	}
 	if m.SamplesPerWord == 2 && m.FractionBits == 0 {
 		return sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs)
 	}
@@ -51,6 +55,7 @@ type sized struct {
 	skip   int        // samples read before the window's first
 	bucket int        // samples a delivered point (1: every sample)
 	fabric bool       // peak pairs the fabric reduced (fabricEnvelope): read as they are
+	lead   int        // a peak record's word read before its first whole pair (pairLead)
 }
 
 // sizeWindows resolves the windows of dst's empty frames (the board sizes
@@ -182,6 +187,16 @@ func (b *Board) finishSized(sz []sized, dst []*sample.Frame) {
 			f.Traces = keepChannels(f.Traces, s.w.Channels)
 			continue
 		}
+		if b.rec.PeakPairs {
+			// whole pairs from the first minimum; the pairs as recorded
+			// (a point a word) end on a maximum too
+			s.skip += s.lead
+			s.w.StartSample += int64(s.lead)
+			s.w.Span -= int64(s.lead)
+			if s.bucket == 1 {
+				s.w.Span &^= 1
+			}
+		}
 		n := int(s.w.Span)
 		for ch := range f.Traces {
 			t := &f.Traces[ch]
@@ -212,6 +227,11 @@ func (b *Board) stateFrame(f *sample.Frame, s sized) {
 	switch {
 	case peak && s.fabric:
 		content, half = sample.PeakPairs, 2
+	case peak && s.bucket == 1 && m.PeakPairs:
+		// the fabric's pairs as recorded: a code a word, a word's interval
+		// apart (a pair is two words' time)
+		orderPairs(f)
+		content = sample.PeakPairs
 	case peak:
 		n = peakPairs(f, s.bucket)
 		content, half = sample.PeakPairs, 2
@@ -299,6 +319,36 @@ func peakPairs(f *sample.Frame, bucket int) int {
 	return 2 * pairs
 }
 
+// peakMaxMark is a peak record's maximum word's C1 fraction byte (the
+// fabric marks the second word of each pair; pick_decim.v): the minimum's
+// is 0.
+const peakMaxMark = 1
+
+// pairLead is how many words frame f's read holds, from its skip-th, before
+// a peak record's first whole pair: 1 when that word is a pair's maximum
+// (the record or the window starts mid-pair), as its mark says.
+// TRLC-LINKS: REQ-SDS-010
+func pairLead(f *sample.Frame, skip int) int {
+	q := f.Precision(0)
+	if skip < len(q) && q[skip]&0xff == peakMaxMark {
+		return 1
+	}
+	return 0
+}
+
+// orderPairs readies a peak record's pairs, read as recorded, for the
+// display: codes only (a pair is codes, the marks go), each pair in the
+// order that continues the trace (OrderEnvelope).
+// TRLC-LINKS: REQ-SDS-010
+func orderPairs(f *sample.Frame) {
+	for ch := range f.Traces {
+		t := &f.Traces[ch]
+		t.Precision = nil
+		OrderEnvelopeHead(t.Codes8, nil)
+		OrderEnvelope(t.Codes8, nil)
+	}
+}
+
 // keepChannels is traces without the channels a window did not ask for
 // (none named: all of them).
 // TRLC-LINKS: REQ-SDS-010
@@ -334,6 +384,9 @@ func (b *Board) readSized(ctx context.Context, req hal.ReadRequest, dst []*sampl
 			f.SetLen(n)
 			sz[i].w.Span = int64(max(0, n-sz[i].skip))
 			continue
+		}
+		if s := &sz[i]; s.on && !s.fabric && b.rec.PeakPairs {
+			s.lead = pairLead(f, s.skip) // before conditioning drops the marks
 		}
 		b.condition(b.rec, rr.Windows[i], b.scratch.windows[i], f)
 	}

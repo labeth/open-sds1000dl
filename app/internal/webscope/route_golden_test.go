@@ -25,6 +25,8 @@ import (
 	"testing"
 	"time"
 
+	scope "github.com/labeth/open-sds1000dl/app"
+
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/profile"
 	"github.com/labeth/open-dso-core/sample"
@@ -639,7 +641,7 @@ func goldenCaps() *Server {
 	if err != nil {
 		panic(err)
 	}
-	p, err := profile.Load(data, hal.Identity{Model: "SDS1102CML+"})
+	p, err := profile.Load(data, hal.Identity{Model: scope.Model})
 	if err != nil {
 		panic(err)
 	}

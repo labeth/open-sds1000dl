@@ -270,7 +270,7 @@ func New(sc Engine, fe Analog, lv Levels, panel Panel, screen func() []byte, opt
 	o := options{Config: scopeweb.Config{
 		Frames:   frameSource{s},
 		Version:  buildinfo.String(),
-		Product:  "open-sds1000cml",
+		Product:  "open-sds1000dl",
 		Screen:   screen,
 		Parts:    s.parts(),
 		Status:   s.status,

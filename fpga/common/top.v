@@ -206,6 +206,14 @@ module acq_sram_top(
  (* preserve, dont_merge *) reg decim_pick=0,decim_pick_data=0;
  always @(posedge core)if(config_idle)begin decim_pick<=decim_pick_request;decim_pick_data<=decim_pick_request;end
 `endif
+`ifdef PEAK_DECIM
+ // register 18 bit 6: a decimated record holds each bucket's (min, max)
+ // instead of picked samples (pick_decim.v); register 28 bit 5 reads it
+ // back for the record read, register 79 marks the image that does it.
+ reg decim_peak_request=0;
+ (* preserve, dont_merge *) reg decim_peak=0;
+ always @(posedge core)if(config_idle)decim_peak<=decim_peak_request;
+`endif
  (* preserve, dont_merge *) reg [4:0] decim_log=0;
  (* preserve, dont_merge *) reg decim_active=0;
  (* preserve, dont_merge *) reg decim_data_active=0,decim_trigger_active=0;
@@ -226,7 +234,12 @@ module acq_sram_top(
  box_decim precision(core,halfclk,mclk_in,precision_enable,decim_log,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault);
 `elsif PICK_DECIM
  // The fast image: every 2^n-th sample (pick_decim.v).
- pick_decim precision(core,halfclk,mclk_in,precision_enable,decim_log,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault);
+`ifdef PEAK_DECIM
+ // or, asked to, each bucket's extremes as (min, max) word pairs
+ pick_decim #(.PEAK(1)) precision(core,halfclk,mclk_in,precision_enable,decim_log,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault,decim_peak);
+`else
+ pick_decim precision(core,halfclk,mclk_in,precision_enable,decim_log,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault,1'b0);
+`endif
 `elsif PICK_ALT
  // The qualify image: the record takes the precision filter's words, or
  // (register 18 bit 5, which BUS's sampled records ask for while a serial
@@ -238,7 +251,7 @@ module acq_sram_top(
  (* preserve, dont_merge *) reg pick_enable=0;
  always @(posedge core)pick_enable<=frontend_run && decim_active && decim_pick;
  adc_precision #(.SHARED_TAIL(1)) precision(core,halfclk,mclk_in,precision_enable,decim_request,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault);
- pick_decim pick(core,halfclk,mclk_in,pick_enable,decim_log,il_raw_word,il_raw_valid,pick_word,pick_valid,pick_fault);
+ pick_decim pick(core,halfclk,mclk_in,pick_enable,decim_log,il_raw_word,il_raw_valid,pick_word,pick_valid,pick_fault,1'b0);
 `else
  adc_precision #(.SHARED_TAIL(1)) precision(core,halfclk,mclk_in,precision_enable,decim_request,il_raw_word,il_raw_valid,precision_word,precision_valid,precision_fault);
 `endif
@@ -1224,6 +1237,9 @@ module acq_sram_top(
 `ifdef PICK_ALT
    decim_pick_request<=wd[5];
 `endif
+`ifdef PEAK_DECIM
+   decim_peak_request<=wd[6];
+`endif
   end
 `endif
 `ifdef STREAM_CAPTURE
@@ -1968,7 +1984,14 @@ module acq_sram_top(
 `else
    13:rd=16'h0009;
 `endif
+`ifdef PEAK_DECIM
+   // bit 5: the record holds peak pairs (register 18 bit 6)
+   28:rd={10'b0,decim_peak,decim_log};
+   // peak detect in hardware on asking (register 18 bit 6)
+   79:rd=16'h5044;
+`else
    28:rd={11'b0,decim_log};
+`endif
    29:rd=decim_active ? 16'd16 : 16'd8;
 `ifdef BOX_DECIM
    // the decimation is box averages, not the precision filter

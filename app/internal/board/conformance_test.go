@@ -52,10 +52,16 @@ func (f *fabric) fires() bool {
 
 func (f *fabric) meta() sramcapture.Metadata {
 	words := f.armed.PreWords + f.armed.PostWords
-	return sramcapture.Metadata{
+	m := sramcapture.Metadata{
 		Frozen: true, Ready: true, Triggered: f.fires() && !f.forced, Length: words, TriggerIndex: f.armed.PreWords,
 		SamplesPerWord: 2, RecordID: f.seq, EventEpoch: 1, HasRecordIdentity: true, Revision: 10,
+		Decimation: 1, SampleBits: 8,
 	}
+	if log := f.armed.DecimationLog2; log != 0 {
+		// a decimated record: one Q8.8 sample of each channel a word
+		m.Decimation, m.SampleBits, m.FractionBits, m.SamplesPerWord = 1<<log, 16, 8, 1
+	}
+	return m
 }
 
 func (f *fabric) Poll() (sramcapture.Metadata, error) {

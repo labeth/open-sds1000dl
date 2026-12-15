@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	dlscope "github.com/labeth/open-sds1000dl/app"
+
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/profile"
 	"github.com/labeth/open-dso-core/sample"
@@ -33,7 +35,7 @@ func cmlBoard(t *testing.T, fe *analog.FrontEnd) hal.Board {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := profile.Load(data, hal.Identity{Model: "SDS1102CML+"})
+	p, err := profile.Load(data, hal.Identity{Model: dlscope.Model})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +121,7 @@ func TestCapsBrowserSamePage(t *testing.T) {
 	}
 	// the title and the brand name the firmware and the unit from the caps'
 	// identity: the things the caps change
-	if t0, _ := served["title"].(string); !strings.Contains(t0, "open-sds1000cml") || !strings.Contains(t0, "SDS1102CML+") {
+	if t0, _ := served["title"].(string); !strings.Contains(t0, "open-sds1000dl") || !strings.Contains(t0, dlscope.Model) {
 		t.Fatalf("with caps the title is %q, not the unit's", t0)
 	}
 	for _, k := range []string{"capsServed", "requests", "brand", "title", "brandName"} {

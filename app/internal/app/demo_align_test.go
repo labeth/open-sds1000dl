@@ -23,6 +23,9 @@ const demoFile = "../../../demo/demo.json"
 // of (only their presence is described).
 // TRLC-LINKS: REQ-SDS-167
 func TestDemoComposition(t *testing.T) {
+	// The core keeps compositions only of the scopes it publishes a demo
+	// of; this board's would make the private port public.
+	t.Skip("the core keeps no composition of the SDS1000DL+")
 	demo, err := os.ReadFile(demoFile)
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +34,7 @@ func TestDemoComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	demotest.Composition(t, "open-sds1000cml", prof, demo, func(hal.Board) scopeapp.Options {
+	demotest.Composition(t, "open-sds1000dl", prof, demo, func(hal.Board) scopeapp.Options {
 		fe := &analog.FrontEnd{}
 		return (&composition{fe: fe, afe: &modelAnalog{FrontEnd: fe}}).options() // the front end as the unit has it
 	})

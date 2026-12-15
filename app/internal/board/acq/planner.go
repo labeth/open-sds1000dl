@@ -20,7 +20,9 @@ type plannerFacet Board
 // ten divisions fit, else the smallest decimation that fits them (PlanSRAM),
 // both channels always; a roll request is the roll the roll-stream
 // preference chooses (chunks, or the stream image's peak pairs). A decimated record is filtered to Q8.8 precision
-// words (or box averages, or picked samples, on images that do so). The
+// words (or box averages, or picked samples, on images that do so); in
+// Peak Detect, on an image that keeps them, it is the fabric's (min, max)
+// pairs over every sample instead, which picking would alias away. The
 // record is always the whole memory, so any depth up to it is served; a
 // deeper one, or a feature of r.Need the record's content or depth cannot
 // serve, is refused. A request of ScreenSamples gets a record of a screen
@@ -70,6 +72,10 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		if !caps.BoxDecim {
 			plan.Precision = hal.PrecisionSpec{RateHz: 1 / p.SampleS, Guard: dsp.PrecisionGuard, PassbandHz: .075 / p.SampleS}
 		}
+		if r.Mode == hal.PeakDetect && caps.PeakDetect {
+			plan.Content = sample.ContentSetOf(sample.PeakPairs)
+			plan.Pick, plan.Precision = false, hal.PrecisionSpec{}
+		}
 	}
 	if r.Mode == hal.PeakDetect && p.Log == 0 {
 		plan.Note = "peak detect at the full rate reads the samples themselves"
@@ -99,8 +105,16 @@ func soundPlan(r hal.Request) hal.Plan {
 	}
 }
 
+// peakPlan reports a plan whose records are the fabric's peak pairs: Peak
+// Detect, decimated, its content the pairs alone (Plan).
+// TRLC-LINKS: REQ-SDS-010
+func peakPlan(p hal.Plan) bool {
+	return p.Mode == hal.PeakDetect && p.AcqDecim > 1 && p.Content == sample.ContentSetOf(sample.PeakPairs)
+}
+
 // planConfig is plan p as the capture configuration's plan fields: the
-// decimation, picking, the record's words and those before the trigger.
+// decimation, picking or peak pairs, the record's words and those before
+// the trigger.
 // TRLC-LINKS: REQ-SDS-010
 func planConfig(p hal.Plan) (planPart, error) {
 	var pp planPart
@@ -115,6 +129,7 @@ func planConfig(p hal.Plan) (planPart, error) {
 		return pp, hal.Refuse("pretrigger room", "the room before the trigger is a count of samples")
 	}
 	pp.source, pp.decimLog2, pp.pick = sramcapture.ADC, uint8(log), p.Pick && log != 0 //nolint:gosec // G115: 0 or 4..20
+	pp.peak = peakPlan(p)
 	// A raw word packs two samples, a decimated one one: the divisions by
 	// the samples a word are shifts (the Cortex-A8 has no divide
 	// instruction, and the owner configures at every pass and look).

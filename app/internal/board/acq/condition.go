@@ -115,6 +115,9 @@ func (b *Board) conditionMain(m sramcapture.Metadata, bucket uint32, f *sample.F
 			f.Cond.PassbandHz, f.Cond.BandwidthHz = .5/f.SampleS, .5/f.SampleS
 			f.Cond.Filter = "every 2^n-th sample"
 		}
+		if m.PeakPairs {
+			f.Cond.Filter = "peak detect: each word pair a bucket's extremes over every sample"
+		}
 		dsp.RoundQ8(f.Codes8(0)[:n], f.Precision(0)[:n])
 		dsp.RoundQ8(f.Codes8(1)[:n], f.Precision(1)[:n])
 	} else if full && bucket == 0 {

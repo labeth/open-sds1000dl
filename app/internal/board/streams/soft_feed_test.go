@@ -114,7 +114,7 @@ func TestFeedPeakSame(t *testing.T) {
 		if trial%2 == 1 {
 			cal = &InterleaveCalibration{}
 			for ch := range 2 {
-				for k := range 5 {
+				for k := range cal.Offset[ch] {
 					cal.Offset[ch][k] = rng.Float64()*6 - 3
 				}
 			}

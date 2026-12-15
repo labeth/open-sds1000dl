@@ -57,7 +57,9 @@ func TestDecodedStreamOnErrorPlansTheErrorToken(t *testing.T) {
 			t.Errorf("protocol %d on the %s image: %v", c.p.Proto, c.image, err)
 			continue
 		}
-		if uint64(cfg.PreWords)*2 != decodedlines.HistorySamples {
+		// the history is the transcript's window, or half the record where
+		// the record is shorter (the DL+'s on-chip one)
+		if want := min(decodedlines.HistorySamples, uint64(sramcapture.SamplesPerChannel)/2); uint64(cfg.PreWords)*2 != want {
 			t.Errorf("protocol %d: a history of %d words, the transcript's window %d samples", c.p.Proto, cfg.PreWords, decodedlines.HistorySamples)
 		}
 		if cfg.Sequence.Length != 1 || cfg.Sequence.Elements[0].Kind != sramcapture.SequenceError || cfg.Sequence.Qualify || !cfg.Normal {

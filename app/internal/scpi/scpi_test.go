@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	scope "github.com/labeth/open-sds1000dl/app"
+
 	inst "github.com/labeth/open-dso-core/instrument"
 	"github.com/labeth/open-dso-core/sample"
 	"github.com/labeth/open-sds1000dl/app/internal/analog"
@@ -255,7 +257,7 @@ func TestIDN(t *testing.T) {
 	h, _ := newH(t)
 	got := do(t, h, "*IDN?")
 	parts := strings.Split(strings.TrimSpace(got), ",")
-	if len(parts) != 4 || parts[0] != "Siglent" || parts[1] != "SDS1102CML+" {
+	if len(parts) != 4 || parts[0] != "Siglent" || parts[1] != scope.Model {
 		t.Fatalf("*IDN? = %q", got)
 	}
 }

@@ -113,7 +113,11 @@ type Config struct {
 	DecimationLog2 uint8                   `json:"decimation_log2"`
 	// Pick decimates by picking every 2^n-th sample instead of the precision
 	// filter, on an image that does so on asking (PickOnAsking).
-	Pick              bool   `json:"pick,omitempty"`
+	Pick bool `json:"pick,omitempty"`
+	// Peak decimates into each bucket's extremes, a (min, max) word pair for
+	// every two decimated intervals, on an image that does so on asking
+	// (PeakDetect); the record's Metadata.PeakPairs says it did.
+	Peak              bool   `json:"peak,omitempty"`
 	Pair              uint8  `json:"pair"`
 	PreWords          uint32 `json:"pre_words"`
 	PostWords         uint32 `json:"post_words"`
@@ -210,6 +214,10 @@ type Metadata struct {
 	// stream's software trigger (ADR-STREAM-RING), placed on the stream's
 	// frame through the ring's time stamp; the fabric reports a stopped ring.
 	HostTrigger bool `json:"host_trigger,omitempty"`
+	// PeakPairs: a decimated record's words come in (min, max) pairs, words
+	// 2k and 2k+1 the extremes of the bucket of 2*Decimation samples that
+	// starts at word 2k's time (Config.Peak; register 28 bit 5).
+	PeakPairs bool `json:"peak_pairs,omitempty"`
 }
 
 // New is a capture on b once the fabric proves to be the SRAM image: its
@@ -503,11 +511,14 @@ func (c *Capture) status() (m Metadata, err error) {
 		if e != nil {
 			return m, e
 		}
+		peak := log&peakPairsBit != 0
+		log &^= peakPairsBit
 		if log != 0 && (log < 4 || log > 20) {
 			return m, fmt.Errorf("sramcapture: invalid decimation %d", log)
 		}
 		m.Decimation = uint32(1) << log
 		m.SampleRateHz /= float64(m.Decimation)
+		m.PeakPairs = peak && log != 0
 		if log != 0 {
 			m.SampleBits = 16
 			m.FractionBits = 8
@@ -878,6 +889,9 @@ func (c *Capture) Arm(ctx context.Context, cfg Config) (err error) { //nolint:go
 		reg := uint16(cfg.DecimationLog2)
 		if cfg.Pick && cfg.DecimationLog2 != 0 {
 			reg |= 1 << 5 // register 18 bit 5: picked samples
+		}
+		if cfg.Peak && cfg.DecimationLog2 != 0 {
+			reg |= 1 << 6 // register 18 bit 6: peak pairs
 		}
 		if e = c.write(18, reg); e != nil {
 			return e

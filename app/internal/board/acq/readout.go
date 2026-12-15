@@ -208,6 +208,8 @@ func Window(m sramcapture.Metadata, role sample.Role, offset, words, bucket uint
 	switch {
 	case bucket != 0:
 		w.Points, w.Want = int(words/bucket), sample.PeakPairs
+	case m.PeakPairs:
+		w.Want = sample.PeakPairs // the fabric's pairs as recorded, no points
 	case m.SamplesPerWord == 2 && m.FractionBits == 0:
 		w.Want = sample.RawFullRate
 	}

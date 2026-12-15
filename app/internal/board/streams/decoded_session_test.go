@@ -25,7 +25,7 @@ func halSessionRig(t *testing.T, events int) (*core.HALCycle, *acq.Board, *Decod
 		t.Fatal(err)
 	}
 	b := acq.New(acq.Config{Memory: capture})
-	prof, err := scope.Profile(hal.Identity{Vendor: "Siglent", Model: "SDS1102CML+"})
+	prof, err := scope.Profile(hal.Identity{Vendor: "Siglent", Model: scope.Model})
 	if err != nil {
 		t.Fatal(err)
 	}

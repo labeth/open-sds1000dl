@@ -29,6 +29,13 @@ type Caps struct {
 	Packet                           uint16 // the packet receiver's protocol set
 	RawOnly                          bool   // records raw samples only
 	BoxDecim, PickDecim, PickAlt     bool   // decimation by box averages, by picking, picking on asking
+	PeakDetect                       bool   // decimation into each bucket's (min, max) on asking
+}
+
+// peakDetector is a fabric that may keep peak pairs on asking
+// (sramcapture.Capture.PeakDetect); a fabric without the method has none.
+type peakDetector interface {
+	PeakDetect() (bool, error)
 }
 
 // ProbeImage reads the loaded image's capabilities, in the order the
@@ -79,6 +86,11 @@ func (b *Board) ProbeImage(logf func(string, ...any)) Caps {
 	c.BoxDecim = c.BoxDecim || c.PickDecim
 	if c.PickAlt, err = b.mem.PickOnAsking(); err != nil {
 		logf("pick-on-asking capability: %v", err)
+	}
+	if pd, ok := b.mem.(peakDetector); ok {
+		if c.PeakDetect, err = pd.PeakDetect(); err != nil {
+			logf("peak detect capability: %v", err)
+		}
 	}
 	b.trig.caps = c
 	return c

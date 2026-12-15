@@ -8,7 +8,8 @@
 // its transport, the two-converter front end, panel scan, clocks and GPMC)
 // plus trigger/ (decoded events, sequence trigger, envelope recall) and the
 // UART, I2C and SPI triggers; decimation picks samples (a 16k record cannot
-// low-pass a slow screen without averaging its signal away). The DL+ board has no
+// low-pass a slow screen without averaging its signal away) or, asked to,
+// keeps each bucket's extremes (peak detect, PEAK_DECIM). The DL+ board has no
 // external SRAM (spec 12), so the CML+'s SRAM images (stream, bits,
 // stacking) do not exist here.
 //
@@ -97,7 +98,7 @@ if(image.trigger){
  project('bench.sdc',(image.precision ? sdc : sdc.split('\n').filter(l=>!/precision/i.test(l)).join('\n')));
  // A bare image (stream) leaves out the protocol baseline (sequence trigger,
  // protocol scratch): it triggers on nothing and needs the room at 250 MHz.
- defines=[...(image.bare ? [] : ['UART_TRIGGER','PROTOCOL_SET']),...image.defines,...dlDefines,`ENC_MHZ ${encode}`,'INTERLEAVE','BURST_RECALL',...(image.precision || image.box || image.pick ? ['PRECISION'] : []),...(image.box ? ['BOX_DECIM'] : []),...(image.pick ? ['PICK_DECIM'] : []),...(image.pickAlt ? ['PICK_ALT'] : []),'HOST_READ_FIX'];
+ defines=[...(image.bare ? [] : ['UART_TRIGGER','PROTOCOL_SET']),...image.defines,...dlDefines,`ENC_MHZ ${encode}`,'INTERLEAVE','BURST_RECALL',...(image.precision || image.box || image.pick ? ['PRECISION'] : []),...(image.box ? ['BOX_DECIM'] : []),...(image.pick ? ['PICK_DECIM','PEAK_DECIM'] : []),...(image.pickAlt ? ['PICK_ALT'] : []),'HOST_READ_FIX'];
 }else throw Error('every image here has the trigger set');
 writeFileSync(join(out,'bench.v'),defines.map(d=>'`define '+d+'\n').join('')+readFileSync(join(root,'common','top.v'),'utf8'));
 inputs['bench.v']=sha(readFileSync(join(out,'bench.v')));

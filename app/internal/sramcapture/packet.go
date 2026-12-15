@@ -235,6 +235,29 @@ func (c *Capture) PickOnAsking() (bool, error) {
 // pickOnAskingMark is register 30 on an image that picks samples on asking.
 const pickOnAskingMark = 0x5041
 
+// PeakDetect reports an image that, asked to (Config.Peak), decimates into
+// each bucket's (min, max) pair over every sample instead of picking
+// (register 79 reads 0x5044): the SDS1000DL+ general image, whose record
+// is too short to keep a slow screen's signal by picking.
+// TRLC-LINKS: REQ-SDS-010
+func (c *Capture) PeakDetect() (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	revision, err := c.read(13)
+	if err != nil || revision != 10 {
+		return false, err
+	}
+	v, err := c.read(79)
+	return v == peakDetectMark, err
+}
+
+// peakDetectMark is register 79 on an image that keeps peak pairs on asking.
+const peakDetectMark = 0x5044
+
+// peakPairsBit is register 28's bit saying the record holds peak pairs
+// (below it the decimation's power of two).
+const peakPairsBit = 1 << 5
+
 // RawOnly reports an image without precision decimation (register 30).
 // TRLC-LINKS: REQ-SDS-010
 func (c *Capture) RawOnly() (bool, error) {

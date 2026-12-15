@@ -54,8 +54,13 @@ func TestProfileMatchesTheApp(t *testing.T) {
 			t.Errorf("no reason for the absent %s", part)
 		}
 	}
-	if _, err := profile.Load(data, hal.Identity{Model: "SDS1102CML+"}); err == nil {
-		t.Error("the CML+ is not this firmware's unit, and must be refused")
+	if _, err := profile.Load(data, hal.Identity{Model: "SDS2102X"}); err == nil {
+		t.Error("another scope is not this firmware's unit, and must be refused")
+	}
+	for _, m := range []string{"SDS1000DL+", "SDS1022DL+", "SDS1202DL+", "SDS1102CML+"} {
+		if _, err := profile.Load(data, hal.Identity{Model: m}); err != nil {
+			t.Errorf("%s: %v", m, err)
+		}
 	}
 	if sp, err := scope.Profile(scope.Identity()); err != nil || len(sp.Rates) == 0 || sp.Rates[0].SamplesPerS != sramcapture.SampleRateHz {
 		t.Errorf("the profile's rate is not the build's %g: %+v %v", sramcapture.SampleRateHz, sp.Rates, err)
