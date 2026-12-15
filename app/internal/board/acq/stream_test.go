@@ -106,16 +106,22 @@ func newDrumBoard(t *testing.T) (*Board, *drumMem, *switcher) {
 // the timebase: the plan says its rate, Start loads the stream image and
 // starts the drum with the marks asked, and each block is the channels'
 // Q8.8 runs, channel-major, numbered by stream word, at the delivered rate,
-// with the level crossings the image counted since the last block.
+// with the level crossings the image counted since the last block. A board
+// without the stream image (the DL+) refuses it.
 // TRLC-LINKS: REQ-SDS-265, REQ-SDS-272
 func TestAudioStream(t *testing.T) {
-	b, m, sw := newDrumBoard(t)
 	r := hal.Request{Channels: []int{0}, TimePerDivS: 1e-3, Mode: hal.Stream, Need: []hal.Feature{{Name: FeatureSound}}}
+	if none, _, _ := newTestBoard(); none.HasImage(ImageStream) {
+		t.Fatal("a board without images has the stream image")
+	} else if _, err := none.Planner().Plan(r); err == nil {
+		t.Fatal("SOUND planned without the stream image")
+	}
+	b, m, sw := newDrumBoard(t)
 	plan, err := b.Planner().Plan(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := float64(uint64(1)<<soundLog2) / 500e6; plan.SampleS != want || plan.AcqDecim != 1<<soundLog2 {
+	if want := float64(uint64(1)<<soundLog2) / sramcapture.SampleRateHz; plan.SampleS != want || plan.AcqDecim != 1<<soundLog2 {
 		t.Fatalf("plan %g s a sample, decimation %d", plan.SampleS, plan.AcqDecim)
 	}
 	if soundLog2 != core.SoundLog2 {

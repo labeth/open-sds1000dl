@@ -12,7 +12,7 @@ func TestPollAgreesWithStatus(t *testing.T) {
 		f := frozenBus()
 		f.flags = flags
 		if i >= 5 { // an interleaved image: the fault and lock flags count
-			f.revision, f.staged[15], f.staged[19] = 6, 500, uint16(2+i-5)
+			f.revision, f.staged[15], f.staged[19] = 6, SampleRateMHz, uint16(2+i-5)
 		}
 		c, err := New(f)
 		if err != nil {

@@ -14,7 +14,7 @@ import (
 func identityBus() *fakeBus {
 	f := frozenBus()
 	f.revision = 10
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.identity, f.recordID, f.epoch = true, 0x12345, 7
 	return f
@@ -33,12 +33,12 @@ func TestRecallReadsOfChecksTheRecordNotItsStatus(t *testing.T) {
 	}
 	f.selReads = map[uint16]int{}
 	var a, b bytes.Buffer
-	err = c.RecallReadsOf(context.Background(), m, RecordRead{Offset: 4000, Count: 100, Dst: &a}, RecordRead{Offset: 9000, Count: 33, Dst: &b})
+	err = c.RecallReadsOf(context.Background(), m, RecordRead{Offset: 4000, Count: 100, Dst: &a}, RecordRead{Offset: 6000, Count: 33, Dst: &b})
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkWords(t, a.Bytes(), f.base+4000, 100)
-	checkWords(t, b.Bytes(), f.base+9000, 33)
+	checkWords(t, b.Bytes(), f.base+6000, 33)
 	if f.selReads[13] != 0 || f.selReads[2] != 0 {
 		t.Fatalf("the status was read again: revision %d, length %d times", f.selReads[13], f.selReads[2])
 	}

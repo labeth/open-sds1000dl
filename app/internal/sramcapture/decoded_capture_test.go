@@ -80,7 +80,7 @@ func TestFrozenSampleTimeline(t *testing.T) {
 func (b *decodedCaptureBus) Read(p uint8, s uint16) (uint16, error) {
 	switch s {
 	case 15:
-		return 500, nil
+		return SampleRateMHz, nil
 	case 19:
 		return 2, nil
 	case 29:

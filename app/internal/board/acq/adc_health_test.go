@@ -19,7 +19,7 @@ func snapsOf(n int, seed int64, noise float64, sig func(t float64) float64, held
 	out := make([][10]uint8, n)
 	for i := range out {
 		t := r.Float64()
-		for b := range 10 {
+		for b := range 2 * converters {
 			if v, ok := held[b]; ok {
 				out[i][b] = v
 				continue
@@ -51,19 +51,19 @@ func TestStuckCores(t *testing.T) {
 	}{
 		{"healthy adcSquare", snapsOf(adcSnaps, 1, .6, adcSquare, nil), 0},
 		{"healthy sine", snapsOf(adcSnaps, 2, .6, sine, nil), 0},
-		// converters E2 and E4: both cores each (bits 2,3 and 6,7)
-		{"stuck pairs", snapsOf(adcSnaps, 3, .6, adcSquare, map[int]uint8{2: 165, 3: 177, 6: 181, 7: 120}), 0b11001100},
-		// one core of a channel whose other cores move
-		{"stuck core", snapsOf(adcSnaps, 4, .6, sine, map[int]uint8{9: 97}), 1 << 9},
-		// four of a channel's five cores held: the one moving is evidence
-		{"one core moving", snapsOf(adcSnaps, 5, .6, adcSquare, map[int]uint8{0: 85, 2: 90, 4: 91, 6: 97}), 0b1010101},
+		// converter E2: both its cores (bits 2,3)
+		{"stuck pairs", snapsOf(adcSnaps, 3, .6, adcSquare, map[int]uint8{2: 165, 3: 177}), 0b1100},
+		// one core of a channel whose other core moves
+		{"stuck core", snapsOf(adcSnaps, 4, .6, sine, map[int]uint8{3: 97}), 1 << 3},
+		// one core of each channel held: the other one moving is evidence
+		{"one core moving", snapsOf(adcSnaps, 5, .6, adcSquare, map[int]uint8{0: 85, 3: 97}), 0b1001},
 		{"quiet input", snapsOf(adcSnaps, 6, .7, func(float64) float64 { return 128 }, nil), 0},
-		{"quiet input, one held", snapsOf(adcSnaps, 7, .7, func(float64) float64 { return 128 }, map[int]uint8{4: 128}), 0},
+		{"quiet input, one held", snapsOf(adcSnaps, 7, .7, func(float64) float64 { return 128 }, map[int]uint8{2: 128}), 0},
 		{"noise-free flat", snapsOf(adcSnaps, 8, 0, func(float64) float64 { return 131 }, nil), 0},
 		{"clipped high", snapsOf(adcSnaps, 9, .6, func(float64) float64 { return 400 }, nil), 0},
 		{"clipped low, one held", snapsOf(adcSnaps, 10, .6, func(float64) float64 { return -50 }, map[int]uint8{1: 90}), 0},
 		// a sine clipped at both rails still moves every live core
-		{"clipped sine", snapsOf(adcSnaps, 11, .6, func(t float64) float64 { return 128 + 400*math.Sin(2*math.Pi*1e4*t) }, map[int]uint8{5: 255}), 1 << 5},
+		{"clipped sine", snapsOf(adcSnaps, 11, .6, func(t float64) float64 { return 128 + 400*math.Sin(2*math.Pi*1e4*t) }, map[int]uint8{3: 255}), 1 << 3},
 		// a slow input: every instant reads the same level
 		{"slow", snapsOf(adcSnaps, 12, 0, func(t float64) float64 { return 100 + t }, nil), 0},
 		{"too few snapshots", snapsOf(adcSnaps/4, 13, .6, adcSquare, map[int]uint8{2: 165}), 0},
@@ -72,13 +72,13 @@ func TestStuckCores(t *testing.T) {
 			t.Errorf("%s: stuck %010b, want %010b", c.name, got, c.want)
 		}
 	}
-	if got := coreNames(0b11001100 | 1<<9); got != "E2, E4, E5 CH2" {
+	if got := coreNames(0b1100 | 1<<0); got != "E1 CH1, E2" {
 		t.Errorf("names %q", got)
 	}
 }
 
-// A full-rate record shows a held core as every fifth sample at one code;
-// one brings the snapshot check forward, at most one look a second.
+// A full-rate record shows a held core as every converters-th sample at one
+// code; one brings the snapshot check forward, at most one look a second.
 // TRLC-LINKS: REQ-SDS-231
 func TestRecordStuckBringsCheckForward(t *testing.T) {
 	rec := func(held int, quiet bool) ([]uint8, []uint8) {
@@ -91,7 +91,7 @@ func TestRecordStuckBringsCheckForward(t *testing.T) {
 			}
 			c1[i] = uint8(v + r.NormFloat64())
 			c2[i] = uint8(255 - v + r.NormFloat64())
-			if held >= 0 && i%5 == held {
+			if held >= 0 && i%converters == held {
 				c1[i] = 93
 			}
 		}
@@ -100,10 +100,10 @@ func TestRecordStuckBringsCheckForward(t *testing.T) {
 	if s := recordStuck(rec(-1, false)); s != 0 {
 		t.Errorf("healthy record: %010b", s)
 	}
-	if s := recordStuck(rec(3, false)); s != 1<<6 {
-		t.Errorf("held core 3 of CH1: %010b", s)
+	if s := recordStuck(rec(1, false)); s != 1<<2 {
+		t.Errorf("held core 1 of CH1: %010b", s)
 	}
-	if s := recordStuck(rec(3, true)); s != 0 {
+	if s := recordStuck(rec(1, true)); s != 0 {
 		t.Errorf("quiet record: %010b", s)
 	}
 	if s := recordStuck(make([]uint8, 100), make([]uint8, 100)); s != 0 {
@@ -117,12 +117,12 @@ func TestRecordStuckBringsCheckForward(t *testing.T) {
 	if !b.adc.next.After(now) {
 		t.Error("a healthy record brought the check forward")
 	}
-	b.NoteRecordCores(rec(2, false))
+	b.NoteRecordCores(rec(0, false))
 	if !b.adc.next.After(now) {
 		t.Error("looked again within a second")
 	}
 	now = now.Add(adcFrameEvery)
-	b.NoteRecordCores(rec(2, false))
+	b.NoteRecordCores(rec(0, false))
 	if b.adc.next.After(now) {
 		t.Error("a held core did not bring the check forward")
 	}

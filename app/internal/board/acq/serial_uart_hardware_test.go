@@ -11,15 +11,17 @@ import (
 
 // The general image's UART receiver reads 8N1 where whole-tick bit times
 // and a transmitter's 2 % keep the stop bit's sample inside it: every
-// standard rate to 5 MBd, not 8 MBd's 15.6 ticks or anything faster.
+// standard rate to 3 MBd and a bit of a whole ten or twenty ticks, not a bit
+// of 6, 12.5 or 15.6 ticks, nor one shorter than four.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
 func TestGeneralUARTReach(t *testing.T) {
-	for _, baud := range []float64{300, 9600, 115200, 921600, 1e6, 2e6, 4e6, 5e6} {
+	tick := sramcapture.ReceiverHz
+	for _, baud := range []float64{300, 9600, 115200, 921600, 1e6, 2e6, 3e6, tick / 20, tick / 10} {
 		if !generalUARTReach(baud, 10) {
 			t.Fatalf("%.0f Bd out of the general receiver's reach", baud)
 		}
 	}
-	for _, baud := range []float64{8e6, 10e6, 12e6, 25e6, 31.25e6, 50e6, 62.5e6} {
+	for _, baud := range []float64{tick / 15.6, tick / 12.5, tick / 6, tick / 3, tick / 2, tick} {
 		if generalUARTReach(baud, 10) {
 			t.Fatalf("%.0f Bd within the general receiver's reach", baud)
 		}

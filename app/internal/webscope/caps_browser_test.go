@@ -72,8 +72,8 @@ func capsPage(t *testing.T, sc webserver.Scope) map[string]any {
 }
 
 // The page over this scope serving its capabilities is the page over it
-// serving none: the same channels, lists, tables, trigger types and drawn
-// frame, frames still in wire v1, and nothing asked besides the caps
+// serving none: the same channels, lists, tables and drawn frame, the
+// trigger types the board cannot run disabled, frames still in wire v1, and nothing asked besides the caps
 // document.
 // TRLC-LINKS: REQ-SDS-164
 func TestCapsBrowserSamePage(t *testing.T) {
@@ -124,7 +124,14 @@ func TestCapsBrowserSamePage(t *testing.T) {
 	if t0, _ := served["title"].(string); !strings.Contains(t0, "open-sds1000dl") || !strings.Contains(t0, dlscope.Model) {
 		t.Fatalf("with caps the title is %q, not the unit's", t0)
 	}
-	for _, k := range []string{"capsServed", "requests", "brand", "title", "brandName"} {
+	// the trigger types the board cannot run (the DL+ has no qualifier
+	// image: no pulse, slope or video) are disabled with its caps
+	rc := hal.ReachableTrigCaps(cmlBoard(t, analog.New(remoteSPI{}, func(time.Duration) {}, nil)))
+	want := []any{false, !rc.Has(hal.NodePulse), !rc.Has(hal.NodeSlope), !rc.Has(hal.NodeVideo)}
+	if got, _ := served["ttypeDisabled"].([]any); !reflect.DeepEqual(got, want) {
+		t.Fatalf("with caps the trigger types disabled are %v, want %v", got, want)
+	}
+	for _, k := range []string{"capsServed", "requests", "brand", "title", "brandName", "ttypeDisabled"} {
 		delete(plain, k)
 		delete(served, k)
 	}

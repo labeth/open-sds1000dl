@@ -17,12 +17,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -38,9 +39,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -66,12 +67,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -87,9 +89,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -115,12 +117,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -136,9 +139,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -156,12 +159,13 @@
             "PretrigFrac": 0.5
           },
           "Mode": 2,
-          "SampleS": 1.024e-06,
-          "Depth": 19532,
-          "AcqDecim": 512,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 4883
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -177,9 +181,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 9,
-          "pre_words": 9766,
-          "post_words": 9766,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -205,12 +209,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -226,9 +231,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -254,12 +259,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -275,9 +281,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -295,12 +301,13 @@
             "PretrigFrac": 0.5
           },
           "Mode": 3,
-          "SampleS": 1.024e-06,
-          "Depth": 19532,
-          "AcqDecim": 512,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 4883
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -316,9 +323,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 9,
-          "pre_words": 9766,
-          "post_words": 9766,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -344,12 +351,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -365,9 +373,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -383,12 +391,13 @@
             "TimePerDivS": 1e-06,
             "PretrigFrac": 0.5
           },
-          "SampleS": 2e-09,
-          "Depth": 1048576,
+          "Content": "raw-full-rate,peak-pairs",
+          "SampleS": 5e-09,
+          "Depth": 16384,
           "AcqDecim": 1,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 5000
+          "WinSamples": 2000
         },
         "Trigger": {
           "Stages": [
@@ -404,8 +413,8 @@
           ]
         },
         "Want": {
-          "pre_words": 262144,
-          "post_words": 262144,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -431,12 +440,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -452,9 +462,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -470,12 +480,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -492,9 +503,9 @@
           "Sweep": 1
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -520,12 +531,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -541,9 +553,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -559,12 +571,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -581,9 +594,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 255,
           "trigger_hysteresis": 4
@@ -609,12 +622,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -630,9 +644,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -658,12 +672,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -679,9 +694,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -697,12 +712,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -719,9 +735,9 @@
           "Sweep": 1
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -747,12 +763,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -768,9 +785,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -788,12 +805,13 @@
             "PretrigFrac": 0.5
           },
           "Mode": 3,
-          "SampleS": 2.048e-06,
-          "Depth": 19532,
-          "AcqDecim": 1024,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 1.28e-06,
+          "Depth": 8192,
+          "AcqDecim": 256,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 4883
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -809,9 +827,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 10,
-          "pre_words": 9766,
-          "post_words": 9766,
+          "decimation_log2": 8,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -838,12 +856,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -859,9 +878,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -877,12 +896,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -899,9 +919,9 @@
           "FreeRun": true
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "trigger_level": 128,
           "trigger_hysteresis": 4
         }
@@ -916,12 +936,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -949,9 +970,9 @@
             "max_ticks": 1249,
             "prescale": 1
           },
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -977,12 +998,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -998,9 +1020,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1026,12 +1048,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1047,9 +1070,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1065,12 +1088,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1087,9 +1111,9 @@
           "Sweep": 1
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1115,12 +1139,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1136,9 +1161,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1154,12 +1179,13 @@
             "TimePerDivS": 0.005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 1.28e-07,
-          "Depth": 524288,
-          "AcqDecim": 64,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 1.024e-05,
+          "Depth": 8192,
+          "AcqDecim": 2048,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 390625
+          "WinSamples": 4883
         },
         "Trigger": {
           "Stages": [
@@ -1175,9 +1201,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 6,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 11,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1203,12 +1229,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1224,9 +1251,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1255,12 +1282,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1276,9 +1304,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1295,12 +1323,13 @@
             "PretrigFrac": 0.5,
             "PretrigRoom": 2713
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1342,9 +1371,9 @@
             "bits": 8,
             "resync": true
           },
-          "decimation_log2": 4,
-          "pre_words": 264857,
-          "post_words": 259431,
+          "decimation_log2": 7,
+          "pre_words": 6809,
+          "post_words": 1383,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1370,12 +1399,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1391,9 +1421,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1409,12 +1439,13 @@
             "TimePerDivS": 0.001,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 1.28e-06,
+          "Depth": 8192,
+          "AcqDecim": 256,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 312500
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1430,9 +1461,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 8,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1459,12 +1490,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1480,9 +1512,9 @@
           ]
         },
         "Want": {
-          "decimation_log2": 4,
-          "pre_words": 262144,
-          "post_words": 262144,
+          "decimation_log2": 7,
+          "pre_words": 4096,
+          "post_words": 4096,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4
@@ -1498,12 +1530,13 @@
             "TimePerDivS": 0.0005,
             "PretrigFrac": 0.5
           },
-          "SampleS": 3.2e-08,
-          "Depth": 524288,
-          "AcqDecim": 16,
+          "Content": "raw-decimated,peak-pairs",
+          "SampleS": 6.4e-07,
+          "Depth": 8192,
+          "AcqDecim": 128,
           "ETSFactor": 1,
           "Segments": 1,
-          "WinSamples": 156250
+          "WinSamples": 7813
         },
         "Trigger": {
           "Stages": [
@@ -1546,9 +1579,9 @@
             "wait": 126,
             "bucket_clock": 1
           },
-          "decimation_log2": 4,
-          "pre_words": 262188,
-          "post_words": 262100,
+          "decimation_log2": 7,
+          "pre_words": 4098,
+          "post_words": 4094,
           "normal": true,
           "trigger_level": 128,
           "trigger_hysteresis": 4

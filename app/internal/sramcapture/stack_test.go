@@ -52,7 +52,7 @@ func (f *stackPortBus) Read(plane uint8, s uint16) (uint16, error) {
 	case 14:
 		return QualifiedMapID, nil
 	case 15:
-		return 500, nil
+		return SampleRateMHz, nil
 	case 19:
 		return 2, nil
 	case selStackGrant:

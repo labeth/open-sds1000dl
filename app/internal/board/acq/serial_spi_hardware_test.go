@@ -3,16 +3,18 @@
 package acq
 
 import (
+	"math"
 	"testing"
 
 	core "github.com/labeth/open-dso-core/engine"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 // TRLC-LINKS: REQ-SDS-013
 func TestPlanHardwareSPI(t *testing.T) {
 	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: 200000, ChA: 1, ChB: 0, MSB: true, CPOL: true, CPHA: true, Inverted: true, Bytes: []int{0x48, 0xa5}}
 	c := PlanHardwareSPI(&p, false)
-	if !c.Enabled || c.GapTicks != 938 || c.Pattern != 0x48a5 || c.Length != 2 || c.ClockChannel != 1 || !c.CPOL || !c.CPHA || !c.MSB || !c.Inverted {
+	if !c.Enabled || c.GapTicks != uint32(math.Round(1.5*sramcapture.ReceiverHz/200000)) || c.Pattern != 0x48a5 || c.Length != 2 || c.ClockChannel != 1 || !c.CPOL || !c.CPHA || !c.MSB || !c.Inverted {
 		t.Fatalf("plan: %+v", c)
 	}
 	p.SPIClockHz = 0
@@ -56,8 +58,9 @@ func TestPlanHardwareSampleSPI(t *testing.T) {
 
 // A data delay moves the receiver on the samples' read point past the
 // channels' phase, within its register; the level receiver, reading at the
-// edge to a tick of 8 ns, keeps every delay the row takes at its clocks
-// (to about 20 MHz: half a period of 24 ns or more).
+// edge to a receiver tick, keeps every delay the row takes at its clocks (to
+// a clock of six ticks: half a period of three ticks) and refuses one within
+// a tick of half a period.
 // TRLC-LINKS: REQ-SDS-229, REQ-SDS-230
 func TestPlanHardwareSPIDelay(t *testing.T) {
 	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: 104000000, ChA: 0, ChB: 1, MSB: true, SPIDelayNs: 7}
@@ -72,8 +75,13 @@ func TestPlanHardwareSPIDelay(t *testing.T) {
 	if !PlanHardwareSPI(&p, false).Enabled {
 		t.Fatal("7 ns at 1 MHz refused by the level receiver")
 	}
-	p.SPIClockHz, p.SPIDelayNs = 20000000, 9
+	tick := 1e9 / sramcapture.ReceiverHz
+	p.SPIClockHz, p.SPIDelayNs = int(math.Floor(sramcapture.ReceiverHz/6)), 9
 	if !PlanHardwareSPI(&p, false).Enabled {
-		t.Fatal("9 ns at 20 MHz refused by the level receiver")
+		t.Fatalf("9 ns at %d Hz refused by the level receiver", p.SPIClockHz)
+	}
+	p.SPIDelayNs = 2*tick + 1 // half a period is three ticks
+	if PlanHardwareSPI(&p, false).Enabled {
+		t.Fatalf("%.0f ns at %d Hz, within a tick of half a period, planned on the level receiver", p.SPIDelayNs, p.SPIClockHz)
 	}
 }

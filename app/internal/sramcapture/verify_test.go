@@ -12,7 +12,7 @@ func TestStartupCounterChecksFullRecord(t *testing.T) {
 	for _, wrong := range []bool{false, true} {
 		f := frozenBus()
 		f.revision = 10
-		f.staged[15] = 500
+		f.staged[15] = SampleRateMHz
 		f.staged[19] = 2
 		f.base = 0
 		f.corruptBurstHead = true

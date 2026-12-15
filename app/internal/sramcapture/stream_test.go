@@ -41,6 +41,7 @@ func (s *streamDMAFake) PopWordsChecked(port uint16, dst []uint16) error {
 func streamBus() *streamFake {
 	f := frozenBus()
 	f.revision = 11
+	f.bufferCapacity = 4096 // a CML+ stream image's buffer; the DL+ has no stream image
 	return &streamFake{fakeBus: f, flags: 256 | 3 | 8 | 16, first: [2]uint64{2048, 0}, counts: [2]uint16{2, 1024}}
 }
 

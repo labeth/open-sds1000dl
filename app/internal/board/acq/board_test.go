@@ -355,8 +355,10 @@ func TestProvidedImagesListTheirTriggers(t *testing.T) {
 }
 
 // A reader of about ScreenSamples a screen gets a record of a screen and a
-// half decimated to them, at least as deep as asked, and configurable; no
-// ScreenSamples, or a screen within them, keeps the whole memory's record.
+// half decimated to them, at least as deep as asked, and configurable, when
+// that record is captured sooner than the whole memory's; no ScreenSamples,
+// a screen within them, or a memory no deeper than that record's floor
+// keeps the whole memory's record.
 // TRLC-LINKS: REQ-SDS-010
 func TestPlanScreenSamples(t *testing.T) {
 	b, _, _ := newTestBoard()
@@ -364,13 +366,21 @@ func TestPlanScreenSamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, depth := range []int{8192, 32768} {
-		p, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 20e-3, Depth: depth, ScreenSamples: depth})
+	wholeS := float64(whole.Depth) * whole.SampleS
+	for _, depth := range []int{whole.WinSamples / 4, whole.WinSamples, 2 * whole.WinSamples} {
+		p, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 20e-3, Depth: min(depth, whole.Depth), ScreenSamples: depth})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p.WinSamples > depth || p.WinSamples <= depth/2 || p.AcqDecim <= whole.AcqDecim || p.Depth < depth ||
-			p.Depth > max(3*p.WinSamples/2, 8192, depth) || p.Depth >= whole.Depth {
+		live, ok := LiveSRAMPlan(PlanSRAM(20e-3), depth)
+		live.Samples = min(live.Samples, max(3*live.Screen/2, 8192, min(depth, whole.Depth)))
+		shorter := ok && float64(live.Samples)*live.SampleS < wholeS
+		switch {
+		case !shorter && (p.AcqDecim != whole.AcqDecim || p.Depth != whole.Depth):
+			t.Fatalf("%d a screen at 20ms/div, no sooner record: %d of %d at %d, want the whole memory's %d of %d at %d",
+				depth, p.WinSamples, p.Depth, p.AcqDecim, whole.WinSamples, whole.Depth, whole.AcqDecim)
+		case shorter && (p.WinSamples > depth || p.WinSamples <= depth/2 || p.AcqDecim <= whole.AcqDecim || p.Depth < depth ||
+			p.Depth > max(3*p.WinSamples/2, 8192, depth) || float64(p.Depth)*p.SampleS >= wholeS):
 			t.Fatalf("%d a screen at 20ms/div: %d a screen of %d, decimation %d (the whole memory's %d of %d at %d)",
 				depth, p.WinSamples, p.Depth, p.AcqDecim, whole.WinSamples, whole.Depth, whole.AcqDecim)
 		}
@@ -378,8 +388,13 @@ func TestPlanScreenSamples(t *testing.T) {
 			t.Fatalf("%d a screen: %v", depth, err)
 		}
 	}
+	// the floor of the screen-sized record is the whole on-chip memory: a
+	// coarser rate would record longer
+	if p, _ := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 20e-3, ScreenSamples: whole.WinSamples / 4}); sramcapture.Words <= 8192 && p.AcqDecim != whole.AcqDecim {
+		t.Fatalf("a screen of %d at 20ms/div recorded at %d, longer than the whole memory", whole.WinSamples/4, p.AcqDecim)
+	}
 	fast, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 1e-6, ScreenSamples: 8192})
 	if err != nil || fast.AcqDecim != 1 {
-		t.Fatalf("1us/div, a screen of 5000 samples within 8192: %+v %v", fast, err)
+		t.Fatalf("1us/div, a screen within 8192 samples: %+v %v", fast, err)
 	}
 }

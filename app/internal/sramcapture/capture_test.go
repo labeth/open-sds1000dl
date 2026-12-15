@@ -93,17 +93,11 @@ func (f *fakeBus) Read(plane uint8, s uint16) (uint16, error) {
 		return 8, nil
 	case 25:
 		v := uint16(f.buffer[f.burstIndex/2] >> (16 * (f.burstIndex % 2)))
-		capacity := f.bufferCapacity
-		if capacity == 0 {
-			capacity = 4096
-		}
+		capacity := f.capacity()
 		f.burstIndex = (f.burstIndex + 1) % (capacity * 2)
 		return v, nil
 	case 26:
-		if f.bufferCapacity != 0 {
-			return f.bufferCapacity, nil
-		}
-		return 4096, nil
+		return f.capacity(), nil
 	case 27:
 		return f.burstIndex, nil
 	case 19:
@@ -121,6 +115,16 @@ func (f *fakeBus) Read(plane uint8, s uint16) (uint16, error) {
 		return uint16(value >> 16), nil
 	}
 	return uint16(value), nil
+}
+
+// capacity is the host buffer the image reports: the DL+ image's 1024 words
+// unless a test sets another.
+// TRLC-LINKS: REQ-SDS-033
+func (f *fakeBus) capacity() uint16 {
+	if f.bufferCapacity != 0 {
+		return f.bufferCapacity
+	}
+	return 1024
 }
 
 // TRLC-LINKS: REQ-SDS-033
@@ -163,7 +167,7 @@ func (f *fakeBus) RawWrite(s, v uint16) error {
 			}
 			first = (first - 1) & addressMask
 		}
-		if n > 4096 || (f.revision < 8 && n > 512) {
+		if n > uint32(f.capacity()) || (f.revision < 8 && n > 512) {
 			return errors.New("buffer overflow")
 		}
 		for i := range n {
@@ -228,7 +232,7 @@ func TestFullCapacityWrappedAndRepeatedRecall(t *testing.T) {
 			continues++
 		}
 	}
-	if continues != 2047 {
+	if want := 2*Words/512 - 1; continues != int(want) {
 		t.Fatalf("adjacent windows did not continue: %d", continues)
 	}
 	var dst bytes.Buffer
@@ -343,8 +347,8 @@ func TestWaitAllowsForce(t *testing.T) {
 	if e := c.Arm(context.Background(), Config{PreWords: Words / 2, PostWords: Words / 2, Normal: true}); e != nil {
 		t.Fatal(e)
 	}
-	if f.staged[3] != 4 || f.staged[5] != 4 {
-		t.Fatal("full-depth high count bits truncated")
+	if pre, post := uint32(f.staged[2])|uint32(f.staged[3])<<16, uint32(f.staged[4])|uint32(f.staged[5])<<16; pre != Words/2 || post != Words/2 {
+		t.Fatalf("full-depth counts %d+%d, want %d each", pre, post, Words/2)
 	}
 	f.observed = make(chan struct{}, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
@@ -364,14 +368,14 @@ func TestWaitAllowsForce(t *testing.T) {
 func TestInterleaveRateAndFault(t *testing.T) {
 	b := frozenBus()
 	b.revision = 6
-	b.staged[15] = 500
+	b.staged[15] = SampleRateMHz
 	b.staged[19] = 2
 	c, e := New(b)
 	if e != nil {
 		t.Fatal(e)
 	}
 	m, e := c.Status()
-	if e != nil || !m.Interleaved || m.SampleRateHz != 500000000 || !m.Locked {
+	if e != nil || !m.Interleaved || m.SampleRateHz != SampleRateHz || !m.Locked {
 		t.Fatalf("metadata %+v %v", m, e)
 	}
 	if e = c.Arm(context.Background(), Config{Pair: 1, PostWords: 2}); e == nil {
@@ -392,7 +396,7 @@ func TestInterleaveRateAndFault(t *testing.T) {
 func TestInterleaveWarmRecallPreservesFullCapacity(t *testing.T) {
 	f := frozenBus()
 	f.revision = 7
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.corruptBurstHead = true
 	c := client(t, f)
@@ -421,7 +425,7 @@ func TestInterleaveWarmRecallPreservesFullCapacity(t *testing.T) {
 func TestBurstRecallFullRecordAndTail(t *testing.T) {
 	f := frozenBus()
 	f.revision = 8
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.corruptBurstHead = true
 	c := client(t, f)
@@ -439,7 +443,7 @@ func TestBurstRecallFullRecordAndTail(t *testing.T) {
 func TestPrecisionMetadataAndConfig(t *testing.T) {
 	f := frozenBus()
 	f.revision = 9
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.staged[18] = 10
 	c, err := New(f)
@@ -450,7 +454,7 @@ func TestPrecisionMetadataAndConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.SampleRateHz != 488281.25 || m.Decimation != 1024 || m.SamplesPerWord != 1 || m.SampleBits != 16 || m.FractionBits != 8 {
+	if m.SampleRateHz != SampleRateHz/1024 || m.Decimation != 1024 || m.SamplesPerWord != 1 || m.SampleBits != 16 || m.FractionBits != 8 {
 		t.Fatalf("wrong precision metadata: %+v", m)
 	}
 	for _, log := range []uint8{1, 3, 29, 255} {
@@ -486,7 +490,7 @@ func TestForwardRecallCoverage(t *testing.T) {
 func TestForwardRecallFullRecordAndTail(t *testing.T) {
 	f := frozenBus()
 	f.revision = 10
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.corruptBurstHead = true
 	c := client(t, f)
@@ -509,7 +513,7 @@ func TestForwardRecallFullRecordAndTail(t *testing.T) {
 func TestForwardRecallReadFailureDeliversNothing(t *testing.T) {
 	f := frozenBus()
 	f.revision = 10
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.failRead = 3 // fail priming after two complete bulk transfers
 	c := client(t, f)
@@ -531,7 +535,7 @@ func TestLargeStreamFabricRecallKeepsQualifiedChunkLimit(t *testing.T) {
 	f := frozenBus()
 	f.revision = 11
 	f.bufferCapacity = 8192
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	f.corruptBurstHead = true
 	c := client(t, f)
@@ -587,7 +591,7 @@ func (p *panelProbe) Write(b []byte) (int, error) {
 func TestPanelScanRunsDuringRecall(t *testing.T) {
 	f := frozenBus()
 	f.revision = 8
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	f.staged[19] = 2
 	c := client(t, f)
 	p := &panelProbe{c: c, done: make(chan struct{})}

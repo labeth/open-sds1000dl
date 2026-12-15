@@ -26,7 +26,8 @@ type plannerFacet Board
 // record is always the whole memory, so any depth up to it is served; a
 // deeper one, or a feature of r.Need the record's content or depth cannot
 // serve, is refused. A request of ScreenSamples gets a record of a screen
-// and a half decimated to about that many a screen (LiveSRAMPlan).
+// and a half decimated to about that many a screen (LiveSRAMPlan) when
+// that record is captured sooner than the whole memory's.
 // TRLC-LINKS: REQ-SDS-010
 func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 	b := (*Board)(pl)
@@ -57,8 +58,13 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		// a reader of about ScreenSamples a screen: a record of a screen
 		// and a half, decimated to them, is captured and read in a fraction
 		// of the whole memory's time (a bus search's look at 20ms/div)
-		p = live
-		p.Samples = min(p.Samples, max(3*p.Screen/2, 8192, r.Depth))
+		live.Samples = min(live.Samples, max(3*live.Screen/2, 8192, r.Depth))
+		// A memory no deeper than that record's floor would record its
+		// whole depth at the coarser rate, longer than the whole record:
+		// it keeps the whole record.
+		if float64(live.Samples)*live.SampleS < float64(p.Samples)*p.SampleS {
+			p = live
+		}
 	}
 	plan := hal.Plan{
 		Request: r, Mode: r.Mode, SampleS: p.SampleS, Depth: p.Samples, AcqDecim: 1 << p.Log,

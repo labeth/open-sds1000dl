@@ -31,7 +31,7 @@ func (r *ringFake) Read(p uint8, s uint16) (uint16, error) {
 // TRLC-LINKS: REQ-SDS-035, REQ-SDS-240
 func TestStreamRingStartFreezeStop(t *testing.T) {
 	f := &ringFake{streamFake: streamBus(), regs: map[uint16]uint16{61: streamRingCapability, 62: 0x5678, 63: 0x0012}}
-	f.staged[15] = 500
+	f.staged[15] = SampleRateMHz
 	c, err := New(f)
 	if err != nil {
 		t.Fatal(err)

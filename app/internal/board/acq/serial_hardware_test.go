@@ -3,9 +3,11 @@
 package acq
 
 import (
+	"math"
 	"testing"
 
 	core "github.com/labeth/open-dso-core/engine"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 // TRLC-LINKS: REQ-SDS-013
@@ -32,7 +34,7 @@ func TestHardwareI2CPlanning(t *testing.T) {
 func TestHardwareUARTPlanning(t *testing.T) {
 	p := core.SerialParams{Proto: core.SerUART, Baud: 115200, ChA: 1, Inverted: true, HaveThr: true, Threshold: 103, Bytes: []int{0x48, 0x69}}
 	c := PlanHardwareUART(&p, false)
-	if !c.Enabled || c.BitTicks != 1085 || c.Pattern != 0x4869 || c.Length != 2 || c.Channel != 1 || !c.Inverted {
+	if !c.Enabled || c.BitTicks != uint32(math.Round(sramcapture.ReceiverHz/115200)) || c.Pattern != 0x4869 || c.Length != 2 || c.Channel != 1 || !c.Inverted {
 		t.Fatalf("wrong hardware plan: %+v", c)
 	}
 	for _, change := range []func(*core.SerialParams){

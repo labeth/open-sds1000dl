@@ -18,7 +18,8 @@ import (
 const spiPhase16 = decode.ChannelPhase16
 
 // PlanHardwareSPI plans the image's SPI receiver: on the samples (sample) to
-// a 125 MHz clock, on the 125 MHz line levels to about 20 MHz.
+// a 125 MHz clock, on the line levels (sramcapture.ReceiverHz) to a clock of
+// six receiver ticks.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
 func PlanHardwareSPI(p *core.SerialParams, sample bool) sramcapture.SPITriggerConfig {
 	if p.Proto != core.SerSPI || !p.HaveThr || p.SPIClockHz <= 0 || p.ChA < 0 || p.ChA > 1 || p.ChB != 1-p.ChA || len(p.Bytes) > 4 || math.IsNaN(p.Threshold) || math.IsInf(p.Threshold, 0) || p.Threshold < 0 || p.Threshold > 255 {
@@ -29,7 +30,7 @@ func PlanHardwareSPI(p *core.SerialParams, sample bool) sramcapture.SPITriggerCo
 	if math.IsNaN(p.SPIDelayNs) || math.IsInf(p.SPIDelayNs, 0) {
 		return sramcapture.SPITriggerConfig{}
 	}
-	if !sample && math.Abs(p.SPIDelayNs)+8 >= 0.5e9/rate {
+	if !sample && math.Abs(p.SPIDelayNs)+1e9/sramcapture.ReceiverHz >= 0.5e9/rate {
 		// the level receiver reads the data at the edge to a tick: a delay
 		// the eye does not hold around that needs the receiver on the samples
 		return sramcapture.SPITriggerConfig{}

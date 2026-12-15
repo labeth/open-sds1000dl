@@ -17,6 +17,7 @@ import (
 // takes, spanning a word; the pace sramcapture writes is the period.
 // TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func TestSoftStreamPaceOrdinals(t *testing.T) {
+	t.Skip("the digital and peak streams run on the bits and stream FPGA images, which the DL+ lacks")
 	for _, period := range []int{decode.StreamBitsMinPeriod, 13, 90, 166, 2170, decode.StreamBitsMaxPeriod} {
 		plan := softPlan{log: softBitsLog(period), period: period, bits: true}
 		s := &softStream{}

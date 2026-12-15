@@ -5,6 +5,7 @@ package acq
 import (
 	"context"
 	"io"
+	"math"
 	"testing"
 
 	"github.com/labeth/open-dso-core/hal"
@@ -61,7 +62,8 @@ func TestBoardSizedWindows(t *testing.T) {
 	b.SetFrontEnd(frontEnd{})
 	b.ProbeImage(func(string, ...any) {})
 	plan, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 1e-6, PretrigFrac: .5})
-	if err != nil || plan.WinSamples != 5000 {
+	screen := int(math.Round(10 * 1e-6 / sramcapture.SampleS)) // ten divisions at the full rate
+	if err != nil || plan.WinSamples != screen {
 		t.Fatalf("plan %+v %v", plan, err)
 	}
 	if err := b.Acquirer().Configure(plan); err != nil {
@@ -94,10 +96,10 @@ func TestBoardSizedWindows(t *testing.T) {
 		t.Fatalf("frame facts %+v", f)
 	}
 	f, err = read(hal.Window{Role: hal.Main, Channels: []int{1}})
-	if err != nil || f.Len() != 5000 || f.TriggerAt != 2500 || len(f.Traces) != 1 || f.Traces[0].Ch != 1 {
+	if err != nil || f.Len() != screen || f.TriggerAt != float64(screen/2) || len(f.Traces) != 1 || f.Traces[0].Ch != 1 {
 		t.Fatalf("the screen of C2: len %d trigger at %g, %d traces (%v)", f.Len(), f.TriggerAt, len(f.Traces), err)
 	}
-	if f.Traces[0].Codes8[0] != byte(trig-2500+100) {
+	if f.Traces[0].Codes8[0] != byte(trig-screen/2+100) {
 		t.Fatalf("the screen starts at code %d", f.Traces[0].Codes8[0])
 	}
 	f, err = read(hal.Window{Role: hal.Zoom, StartSample: 0, Span: 8, Points: 2, Want: sample.PeakPairs})

@@ -10,8 +10,8 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// PlanHardwareUART plans the image's UART receiver: on the 125 MHz line
-// levels, 8N1 within generalUARTReach; or on the samples (sample), 5 to 9
+// PlanHardwareUART plans the image's UART receiver: on the line levels
+// (sramcapture.ReceiverHz), 8N1 within generalUARTReach; or on the samples (sample), 5 to 9
 // data bits with no, even or odd parity, a bit of 16 ns (62.5 MBd) to about
 // a millisecond, every edge in a frame re-timing the bits after it.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
@@ -65,13 +65,12 @@ func PlanHardwareUART(p *core.SerialParams, sample bool) sramcapture.UARTTrigger
 
 // generalUARTReach reports whether the general image's UART receiver reads
 // a frame of frameBits at baud from a transmitter within 2 % of it: the
-// receiver counts whole 125 MHz ticks a bit from a start edge seen to a
-// tick and never re-times, so its sampling point drifts by the bit's
-// rounding and the transmitter's error over the frame. The drift to the
-// stop bit's centre, and a tick each for the start edge and the line's
-// slicing, must stay inside half a bit: 8N1 to 5 MBd. (On the bench's exact
-// rates it read 10 and 25 MBd, which 2 % breaks; 50 MBd, 4 ticks for 2.5,
-// not at all.)
+// receiver counts whole receiver ticks (sramcapture.ReceiverHz) a bit from
+// a start edge seen to a tick and never re-times, so its sampling point
+// drifts by the bit's rounding and the transmitter's error over the frame.
+// The drift to the stop bit's centre, and a tick each for the start edge and
+// the line's slicing, must stay inside half a bit: 8N1 to 3 MBd, and faster
+// rates whose bit is close to a whole number of ticks.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
 func generalUARTReach(baud, frameBits float64) bool {
 	if !(baud > 0) {

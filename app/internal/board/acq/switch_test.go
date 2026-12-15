@@ -64,7 +64,7 @@ func TestLevelDACFromTheModelsLevel(t *testing.T) {
 }
 
 // A decoded stream's record is read as the engine's stopped loop read an
-// adopted record: a full-rate record at 2 ns, a decimated one at its own
+// adopted record: a full-rate record at the full rate, a decimated one at its own
 // rate and decimation, its screen at the timebase now, on an edge.
 // TRLC-LINKS: REQ-SDS-008, REQ-SDS-013
 func TestAdoptedRecordIsReadAtItsOwnRate(t *testing.T) {
@@ -76,14 +76,15 @@ func TestAdoptedRecordIsReadAtItsOwnRate(t *testing.T) {
 	if err := b.Acquirer().Configure(p); err != nil {
 		t.Fatal(err)
 	}
-	full := sramcapture.Metadata{Length: 1 << 18, TriggerIndex: 1 << 17, SamplesPerWord: 2, Triggered: true, Frozen: true, Ready: true}
+	full := sramcapture.Metadata{Length: sramcapture.Words, TriggerIndex: sramcapture.Words / 2, SamplesPerWord: 2, Triggered: true, Frozen: true, Ready: true}
 	b.AdoptRecord(full, sramcapture.Config{})
-	if a := b.armedPlan; a.SampleS != 2e-9 || a.AcqDecim != 1 || a.Depth != 1<<19 || a.WinSamples != 1<<19 || b.armedNode != hal.NodeEdge || !b.recStatus.Triggered {
+	fullWant := RetainedSRAMPlan(SRAMPlan{Samples: int(sramcapture.SamplesPerChannel), SampleS: sramcapture.SampleS}, 1e-3)
+	if a := b.armedPlan; a.SampleS != sramcapture.SampleS || a.AcqDecim != 1 || a.Depth != int(sramcapture.SamplesPerChannel) || a.WinSamples != fullWant.Screen || b.armedNode != hal.NodeEdge || !b.recStatus.Triggered {
 		t.Fatalf("a full-rate record: %+v node %v status %+v", a, b.armedNode, b.recStatus)
 	}
-	dec := sramcapture.Metadata{Length: 1 << 16, TriggerIndex: 1 << 15, SamplesPerWord: 1, SampleRateHz: 500e6 / 256, Frozen: true, Ready: true}
+	dec := sramcapture.Metadata{Length: sramcapture.Words / 2, TriggerIndex: sramcapture.Words / 4, SamplesPerWord: 1, SampleRateHz: sramcapture.SampleRateHz / 256, Frozen: true, Ready: true}
 	b.AdoptRecord(dec, sramcapture.Config{DecimationLog2: 8})
-	want := RetainedSRAMPlan(SRAMPlan{Log: 8, Samples: 1 << 16, SampleS: 256 / 500e6}, 1e-3)
+	want := RetainedSRAMPlan(SRAMPlan{Log: 8, Samples: int(sramcapture.Words / 2), SampleS: 256 / sramcapture.SampleRateHz}, 1e-3)
 	if a := b.armedPlan; a.SampleS != want.SampleS || a.AcqDecim != 256 || a.Depth != want.Samples || a.WinSamples != want.Screen || b.Acquirer().State() != hal.Ready {
 		t.Fatalf("a decimated record: %+v, want %+v", a, want)
 	}

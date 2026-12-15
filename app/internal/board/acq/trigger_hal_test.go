@@ -108,7 +108,7 @@ func TestFreeRunZonesAndOrder(t *testing.T) {
 		t.Fatalf("free-running zones: %v %+v", err, b.Staged())
 	}
 	b, _, _ = newTestBoard("qualifier")
-	plan := hal.Plan{Request: hal.Request{PretrigFrac: .5}, SampleS: 32e-9, Depth: 1 << 16, AcqDecim: 16}
+	plan := hal.Plan{Request: hal.Request{PretrigFrac: .5}, SampleS: 16 * sramcapture.SampleS, Depth: int(sramcapture.Words), AcqDecim: 16}
 	if err := b.Trigger().Program(hal.TriggerSpec{Stages: []hal.TrigStage{edge}}); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestFreeRunZonesAndOrder(t *testing.T) {
 	}
 	c := b.Staged()
 	_, delayS, _ := b.PlanZones(zone)
-	if !c.Normal || !c.Zones.Enabled() || c.PreWords != 1<<15+uint32(delayS/32e-9) || c.PreWords+c.PostWords != 1<<16 {
+	if !c.Normal || !c.Zones.Enabled() || c.PreWords != sramcapture.Words/2+uint32(delayS/plan.SampleS) || c.PreWords+c.PostWords != sramcapture.Words {
 		t.Fatalf("zones: %+v", c)
 	}
 	d := b.Draft()

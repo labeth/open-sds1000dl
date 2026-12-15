@@ -46,3 +46,33 @@ func TestSymbolStreamOnErrorRunsByHand(t *testing.T) {
 		t.Fatalf("mode %q", m)
 	}
 }
+
+// A software-decoded stream needs a CML+ stream image (bits, stream or
+// qualify): a board without it, as the DL+, refuses the stream and says
+// which image it needs.
+// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
+func TestSoftStreamRefusedWithoutItsImage(t *testing.T) {
+	capture, err := sramcapture.New(&decodedTestBus{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := boardStreams(t, capture, nil)
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.beginSoftStream(context.Background(), SerialParams{Proto: core.SerLIN, Baud: 19200, HaveThr: true, Threshold: 128}, StreamManual, 0)
+		done <- err
+	}()
+	var got error
+	for wait := true; wait; {
+		select {
+		case got = <-done:
+			wait = false
+		default:
+			e.serviceDecodedRequests()
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if got == nil || !strings.Contains(got.Error(), "not on the SDS1000DL+") || !strings.Contains(got.Error(), "FPGA image") {
+		t.Fatalf("a stream without its image: %v", got)
+	}
+}

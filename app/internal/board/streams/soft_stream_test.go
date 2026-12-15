@@ -271,13 +271,15 @@ func TestSoftStreamModes(t *testing.T) {
 	if got := SoftStreamMode(core.SerOneWire, 160000, true); got != "captures" {
 		t.Errorf("1-Wire overdrive: %q", got)
 	}
-	// The captures' record rates: eight samples in the shortest feature.
-	for _, c := range []struct {
-		feature float64
-		log     uint8
-	}{{163e-9, 0}, {500e-9, 4}, {1.67e-6, 6}, {0.42e-6, 4}} {
-		if got := softCaptureLog(c.feature); got != c.log || (got != 0 && float64(uint64(1)<<got)*2e-9*8 > c.feature) {
-			t.Errorf("feature %g: log %d, want %d", c.feature, got, c.log)
+	// The captures' record rates: the coarsest decimation (2^4..2^12) that
+	// keeps eight samples in the shortest feature, full rate when none does.
+	eight := func(log uint8) float64 { return float64(uint64(1)<<log) * sramcapture.SampleS * 8 }
+	for _, feature := range []float64{163e-9, 0.42e-6, 500e-9, 1.67e-6, eight(4), eight(4) * 0.99, eight(7) * 1.5, 1e-3} {
+		got := softCaptureLog(feature)
+		fits := got == 0 && eight(4) > feature || got >= 4 && eight(got) <= feature
+		coarsest := got == 12 || eight(max(got, 3)+1) > feature
+		if !fits || !coarsest {
+			t.Errorf("feature %g: log %d", feature, got)
 		}
 	}
 	if math.Abs(float64(softEpochBase&0x3fffffff)) != 0 {

@@ -14,10 +14,12 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// These inputs and fabric configurations were recorded from the passing
-// acquisition replay on the SRAM owner. Replaying the distinct arms keeps
-// its board programming contract without retaining a second owner loop.
-// The shared core's cycle tests cover scheduling, run control and frames.
+// These scenarios' triggers come from the acquisition replay of the owner
+// loop the shared core replaced; each plan is this board's planner's for
+// its request (the 8192-word on-chip record) and each configuration what
+// the board armed for it. Replaying the distinct arms keeps the board's
+// programming contract without retaining a second owner loop. The shared
+// core's cycle tests cover scheduling, run control and frames.
 // TRLC-LINKS: REQ-SDS-001, REQ-SDS-008, REQ-SDS-009, REQ-SDS-040
 func TestHALRecordReplay(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "halrecord", "arms.json"))
