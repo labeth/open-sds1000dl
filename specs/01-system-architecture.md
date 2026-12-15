@@ -78,13 +78,19 @@ something the firmware does.
 ### 2.3 Identity gate
 
 A CML+ stick on a DL+ must not take it over, and a DL+ stick must not take over a CML+. The agent
-reads the FPGA version (CS1 `0x12`) on its inherited descriptor before takeover, as on the CML+, and
-takes over only when the value is one its app supports:
+reads the FPGA version (CS1 `0x12`) on its inherited descriptor after it has stopped the vendor
+app and **before it kills it**, and takes over only when the whole 16-bit word is the value its app
+supports. The CML+ agent already does this (it requires `0x0052`), so a CML+ stick refuses a DL+
+and leaves the vendor app alive (in STOP).
 
-| Board | Vendor bitstream version, CS1 `0x12` low byte |
+No override skips the identity check. The CML+ agent's takeover `force` option (for a vendor app
+that no longer answers) skips the idle check and, with it, the version comparison; a DL+ agent
+keeps the two separate, and a CML+ stick is never forced on a unit whose type is unknown.
+
+| Board | Vendor bitstream version, CS1 `0x12` |
 |---|---|
-| CML+ | `0x52` |
-| DL+ | `0x31` (unconfirmed; read it in bring-up check B1) |
+| CML+ | `0x0052` |
+| DL+ | low byte `0x31`, high byte unknown (unconfirmed; read the whole word in bring-up check B1) |
 
 ## 3. Bus discipline, supervision
 

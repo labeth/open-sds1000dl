@@ -13,9 +13,9 @@ spec set marks "as CML+", and owns the differences.
 | GPMC bus, `/dev/mem` planes, fd inheritance | open-sds1000cml | none |
 | FPGA loader (CS3 `0x07`) | open-sds1000cml | none |
 | FPGA images | open-sds1000cml `fpga/` RTL | a DL+ top level: two converter pairs, no SRAM, the DL+ clocking (spec 12) |
-| Acquisition: arm, halt, drain, frame handoff | open-sds1000cml | 2 FIFOs, DL+ record lengths and step table (spec 03) |
+| Acquisition: arm, halt, drain, frame handoff | open-sds1000cml | 2 FIFOs, DL+ record lengths and step table, encode clock selection and the one-channel mode (spec 03, spec 02 §2.4) |
 | Interleave calibration | open-sds1000cml | 2/4 lanes |
-| Front end (SPI, DACs) | open-sds1000cml | none (spec 06) |
+| Front end (SPI, DACs) | open-sds1000cml | relay bit 7 in the one-channel mode (spec 06 §5) |
 | Front panel, LEDs | open-sds1000cml | the confirmed matrix map (spec 08) |
 | LCD, backlight, buzzer | open-sds1000cml | none |
 | Calibration file | open-sds1000cml | lane table read (spec 10 §2), model configuration (spec 10 §3) |

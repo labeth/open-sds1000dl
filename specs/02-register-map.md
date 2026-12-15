@@ -60,24 +60,44 @@ different selector.
 
 ### 2.4 New on the DL+: converter clock
 
+These registers drive the encode PLL's run-time ports (spec 12 §3): input-clock switchover, reset,
+lock, and dynamic phase stepping.
+
 | Sel | Bit | W/R | Meaning |
 |---|---|---|---|
-| `0x0e` | 0 | W | PLL2 / DSP reset: write 1 then 0 |
-| `0x0e` | 2 | W | converter clock toggle (as CML+) |
-| `0x0e` | 3 | W | clock-switch edge: write 0 then 1 to switch the converter clock source |
-| `0x0e` | 8 | R | active clock source |
-| `0x0e` | 11 | R | PLL2 locked |
-| `0x01` | 2:0 | W | dynamic phase shift: PLL counter select (the vendor app uses 3) |
-| `0x01` | 3 | W | direction: 1 = up |
-| `0x01` | 5 | W | step: write 1 then 0 for one phase step |
+| `0x0e` | 0 | W | encode PLL reset: write 1, then 0 |
+| `0x0e` | 2 | W | converter clock toggle, as CML+; the DL+ app only ever writes it to normal |
+| `0x0e` | 3 | W | input-clock switch: write 0, then 1; each rising edge switches to the other input |
+| `0x0e` | 8 | R | active input clock: 1 = the fast clock (125 MHz), 0 = the reference (100 MHz) (frequencies: spec 12 §3) |
+| `0x0e` | 11 | R | encode PLL locked |
+| `0x01` | 2:0 | W | phase-step counter select, ALTPLL numbering: `3` = output C1, the second encode clock |
+| `0x01` | 3 | W | direction: 1 = later, 0 = earlier |
+| `0x01` | 5 | W | step: write 1, then 0, for one step |
 | `0x01` | 4 | R | step done |
-| `0x45` | 0 | W | sample dual-port RAM reset: write 0 then 1 |
+| `0x45` | 0 | W | sample dual-port RAM reset: write 0, then 1 |
 
-**Phase stepping.** Select the counter and direction in `0x01`, pulse bit 5, wait for bit 4. The
-vendor app steps **20 times** to move the converter clock **180°** for the equivalent-time phase
-(spec 03 §5).
+A write to `0x01` is read-modify-write: bits 7:4 kept, bits 15:8 cleared, bits 3:0 set as above.
 
-**Clock start-up** (vendor order): pulse `0x0e` bit 0, wait until bit 11 reads 1, then raise bit 3.
+**Selecting the clock** (vendor order). While bit 8 is not the wanted input:
+1. pulse `0x0e` bit 3 (0, 1);
+2. pulse `0x0e` bit 0 (1, 0);
+3. wait until `0x0e` bit 11 reads 1;
+4. pulse `0x45` bit 0 (0, 1).
+
+A reset returns the PLL's outputs to their configured phases (0° and 180°).
+
+**Phase stepping.** For each step:
+1. write `0x01` with the counter select and direction;
+2. pulse bit 5;
+3. wait until bit 4 reads 1.
+
+One step is 1/8 of the PLL's VCO period. The VCO runs at 10 × the encode clock (spec 12 §3), so
+**80 steps are one encode period**.
+
+| When (vendor app) | Shift of C1 |
+|---|---|
+| Real-time, one channel on, ≤ 50 ns/div (the 500 MS/s mode, spec 03 §1) | after the clock selection and reset: **20 steps earlier** (90°: the 180° encode moves to 90°) |
+| Equivalent-time, ≤ 50 ns/div | `phase_times` steps (default **40**, 180°) later, then back, on alternate sub-acquisitions |
 
 ### 2.5 Sample ports
 
@@ -87,9 +107,9 @@ vendor app steps **20 times** to move the converter clock **180°** for the equi
 | `0x31` | FIFO 2 of 5 | FIFO 2 of 2; also the single port read in equivalent-time mode |
 | `0x32`–`0x34` | FIFOs 3–5 | not sample ports |
 
-Read the DL+ ports alternately (`0x30`, `0x31`, `0x30`, …). Each word packs C1 in the high byte and
-C2 in the low byte with both channels on, as on the CML+. With one channel on, both bytes carry that
-channel's successive samples (unconfirmed: bring-up check B4).
+With both channels on, each word packs C1 in the high byte and C2 in the low byte, as on the CML+.
+The read order of the two ports, how a record's samples interleave across them, and the packing in
+the one-channel 500 MS/s mode are confirmed in bring-up check B4.
 
 ### 2.6 Version
 

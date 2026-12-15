@@ -32,11 +32,12 @@ differs.
 | Backlight | GPIO7 | same |
 | FPGA | EP4CE10F17C8 | same device; same balls for GPMC, panel, clocks, trigger; three extra balls (spec 12) |
 | Converters | 5 dual converters (10 cores) at 100 MS/s | **2 dual converters (4 cores)**, on two of the CML+ converter positions |
-| Sample rate | 500 MS/s per channel | **500 MS/s with one channel on, 250 MS/s per channel with two** |
+| Converter clock | 100 MHz, fixed | **125 MHz at ≤ 1 µs/div, 100 MHz otherwise**, switched at run time (spec 03 §3) |
+| Sample rate | 500 MS/s per channel | **250 MS/s per channel; 500 MS/s with one channel on at ≤ 50 ns/div** (spec 03 §1) |
 | FPGA sample FIFOs drained by the ARM | 5 (`0x30`–`0x34`) | **2** (`0x30`, `0x31`) |
-| Record, one / two channels | 40960 / 20480 points | **32768 / 16384 points** |
+| Record | 40960 / 20480 points (one / two channels) | **16384 points per channel; 32768 in the one-channel 500 MS/s mode** |
 | External SRAM | yes | **not connected in the vendor FPGA design** (spec 12 §5) |
-| Equivalent-time phase step | ADC clock toggle | **second PLL, 180° dynamic phase shift** |
+| Phase control of the encode clocks | fixed phases | **run-time phase stepping of the second encode clock** (spec 02 §2.4) |
 | Front-end SPI (relays, gain DAC) | spec 06 | same bit layouts |
 | Offset and trigger-level DACs (CS3) | spec 02 | same selectors |
 | Front-panel matrix and LEDs | spec 08 | same selectors and decode |
@@ -64,4 +65,4 @@ As CML spec 00 §6, plus:
 | Term | Meaning |
 |---|---|
 | Vendor version | `6.02.01.NN`: the DL+ application version. `.08` and `.09` have no USB hook; `.10R2`, `.11`, `.13` have it. |
-| PLL2 | the FPGA's second PLL, which clocks the converters through a run-time phase shifter on the DL+. |
+| Encode PLL | the FPGA PLL that makes the two converter encode clocks. Its input clock is switched at run time and its second output's phase is stepped at run time. The vendor app's register functions call it `pll2`. |

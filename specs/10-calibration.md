@@ -27,13 +27,25 @@ bytes**, the same checksum and scramble as `calibration.dat`. Descrambled:
 | `0x08` | string | brand; selects the product family (the vendor's own, OEM brands) |
 | `0xa8` | 10 × 15 bytes | model names, indexed by the bandwidth index below |
 
-Bandwidth comes from the board:
+The vendor app works with a **bandwidth index**:
+
+| Index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bandwidth | 25 MHz | 40 MHz | 60 MHz | 100 MHz | 150 MHz | 200 MHz | 250 MHz | 300 MHz | 50 MHz | 70 MHz |
+
+It picks the index from the board:
 
 1. Read the board CPLD version, CS3 `0x0f`.
-2. If it is above `0x62`, the bandwidth is the licensed one (a file in `firmdata0`); the DL+
-   candidates are 25, 50, 100 and 200 MHz.
-3. Otherwise read the strap code, CS3 `0x00`: `0` 100 MHz, `1` 60 MHz, `2` 40 MHz, `3` 25 MHz,
-   `4` 150 MHz, `5` 200 MHz, `7` 70 MHz.
+2. If it is above `0x62`, the bandwidth is the licensed one (a file in `firmdata0`). The candidates
+   are indices 0, 8, 3, 5 (25, 50, 100, 200 MHz), tried in that order.
+   If none matches, the index is 0 when the unit's serial number is valid and 5 when it is not.
+3. Otherwise read the strap code, CS3 `0x00`, and map it:
+
+| Strap | 0 | 1 | 2 | 3 | 4 | 5 | 7 | other |
+|---|---|---|---|---|---|---|---|---|
+| Index | 3 (100 MHz) | 2 (60 MHz) | 1 (40 MHz) | 0 (25 MHz) | 4 (150 MHz) | 5 (200 MHz) | 9 (70 MHz) | 3 |
+
+No strap code gives 50 MHz: an SDS1052DL+ gets its bandwidth from the licence path.
 
 The firmware shows the model name the vendor app would show, and uses the bandwidth only for the
 bandwidth-limit filter choice and the identity it reports over SCPI (`*IDN?` gives the model string

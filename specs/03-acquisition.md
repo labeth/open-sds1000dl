@@ -10,40 +10,53 @@ the DL+ board changes underneath them. The converter wiring, clocks and balls ar
 
 | | CML+ | DL+ |
 |---|---|---|
-| Converter cores | 10, five per channel | **4**, two per channel; with one channel on, all four serve it (unconfirmed: bring-up check B4) |
-| Per-channel rate, two channels on | 500 MS/s | **250 MS/s** |
-| Rate, one channel on | 500 MS/s | **500 MS/s** |
+| Converter cores | 10, five per channel | **4**, two per channel |
+| Encode clock | 100 MHz | **125 MHz** in the fast bands, **100 MHz** otherwise (§3) |
+| Per-channel rate | 500 MS/s | **250 MS/s** (two cores, 180° apart, at 125 MHz) |
 | FPGA FIFOs read by the ARM | 5 | **2** |
 | Per-core offset tables in `calibration.dat` | 10 lanes per offset position | 8 values × 2 channels (spec 10 §2) |
+
+**The one-channel 500 MS/s mode.** With one channel on, in real-time sampling at ≤ 50 ns/div, the
+vendor app feeds that channel to all four cores:
+
+- the relay word routes the channel's input to both converter inputs (spec 06 §5);
+- the second encode clock moves from 180° to 90° (spec 02 §2.4).
+
+The four cores then sample a quarter period apart: 2 ns at 125 MHz, 500 MS/s. Outside that mode
+each channel has its own two cores. The core order and the sample packing in this mode are
+confirmed in bring-up check B4.
 
 Per-core offset and gain mismatch is corrected the CML+ way (the interleave calibration of
 open-sds1000cml), with 2 or 4 lanes instead of 5 or 10.
 
 ## 2. Record length
 
-| | CML+ | DL+ |
+| Mode | CML+ | DL+ |
 |---|---|---|
-| Record, one channel on | 40960 points | **32768 points** |
-| Record, two channels on | 20480 points | **16384 points** |
+| One-channel 500 MS/s mode (§1) | — | **32768 points** |
+| Every other mode, per channel | 20480 points | **16384 points** |
 
-Frame buffers, the display record and every per-record table size from the board's record length;
-nothing in the core assumes 20480.
+The vendor DL+ application has no deep-memory setting (§4). Frame buffers, the display record and
+every per-record table take their size from the board's record length; nothing in the core assumes
+20480.
 
-## 3. Sample rate per timebase step
+## 3. Sample clock per timebase step
 
-The vendor DL+ application's real-time sample rate for each step of the ladder (MS/s), two
-channels on:
+The class and divisor written to `0x19`/`0x1a`/`0x1b` are **CML spec 02 §4.4's table, with one
+change: 10 µs/div uses divisor `2`** (CML+: `1`). The write order is CML spec 04 §1's.
 
-| tdiv | 1 ns – 1 µs | 2, 5 µs | 10 µs | 20 µs | 50 µs | 100 µs | then |
-|---|---|---|---|---|---|---|---|
-| CML+ | 500 (≤ 200 ns), 250 (500 ns, 1 µs) | 100 | 100 | 25 | 12.5 | 5 | ÷ 2, 2.5, 2 per step as CML+ |
-| DL+ | **250** | 100 | **50** | 25 | 12.5 | 5 | same as CML+ |
+| tdiv | Class (`0x19`) | Encode clock | Rate per channel |
+|---|---|---|---|
+| ≤ 200 ns | `0x20` | 125 MHz | 250 MS/s (500 MS/s in the one-channel mode) |
+| 500 ns, 1 µs | `0x01` | 125 MHz | 250 MS/s |
+| 2, 5 µs | `0x80`, divisor 1 | 100 MHz | 100 MS/s |
+| 10 µs | `0x80`, divisor 2 | 100 MHz | 50 MS/s |
+| ≥ 20 µs | `0x80`, CML+ divisor | 100 MHz | 100 MS/s ÷ divisor |
 
-With one channel on, the DL+ runs **500 MS/s up to 100 ns/div** and 250 MS/s at 200 ns – 1 µs/div.
-
-The divisor written to `0x19`/`0x1a`/`0x1b` counts periods of the converter clock. On the CML+ that
-is 10 ns (100 MHz); on the DL+ the period follows from the PLL configuration in spec 12 §3 and the
-DL+ step table is built from it (unconfirmed: bring-up check B5).
+Class `0x80` counts 10 ns, as on the CML+. The encode clock is selected before the divisor is
+written, with the clock-selection sequence of spec 02 §2.4: the fast clock in real-time sampling
+at ≤ 1 µs/div, the reference clock at ≥ 2 µs/div. The two frequencies are derived from the vendor
+rate tables and the PLL configuration, and are confirmed in bring-up check B5.
 
 ## 4. No deep memory
 
@@ -58,13 +71,16 @@ the SRAM interface unconnected (spec 12 §5). So:
 
 ## 5. Equivalent-time sampling
 
-On the CML+ the second equivalent-time phase comes from toggling the converter clock. On the DL+ the
-converter clock comes from a second PLL with a dynamic phase shifter; the vendor app shifts it by
-**180°** (20 phase steps, spec 02 §2.4) and reads the single port `0x31`. The equivalent-time band
-of CML spec 04 §7 keeps its structure; the phase source is the phase shifter.
+The equivalent-time band of CML spec 04 §7 places each sample from a software measurement of its
+sub-sample phase. It needs no clock-phase control and runs on the DL+ unchanged, with two inputs
+from this board:
 
-The DL+ equivalent-time rates (MS/s equivalent) are the CML+ ones: 50000 at 1–5 ns/div, 25000 at
-10 ns, 10000 at 25 ns, 5000 at 50 ns.
+- `Ts` is the DL+ sample interval: 4 ns, or 2 ns in the one-channel mode;
+- the column count is computed from the DL+ record (`0x8000` in place of `0xA000`).
+
+The vendor DL+ app does equivalent time differently: at ≤ 50 ns/div it runs the encode on the
+100 MHz reference clock and shifts the second encode clock by 180° on alternate sub-acquisitions
+(spec 02 §2.4). The firmware does not need this.
 
 ## 6. Digital bandwidth filter
 
