@@ -1307,7 +1307,9 @@ func (c *Capture) recallFrozen(ctx context.Context, m Metadata, offset, count ui
 		}
 		bufferWords = uint32(size)
 		physicalBufferWords = bufferWords
-		if bufferWords != 4096 && (m.Revision != 11 || bufferWords != 8192) {
+		// The DL+ image's host buffer is 1024 words: its record fills the
+		// on-chip memory the CML+ images used for a deeper buffer.
+		if bufferWords != 1024 && bufferWords != 4096 && (m.Revision != 11 || bufferWords != 8192) {
 			return written, fmt.Errorf("sramcapture: unknown read buffer %d", bufferWords)
 		}
 		// Keep frozen recall transfers within the existing 8192-halfword DMA limit.

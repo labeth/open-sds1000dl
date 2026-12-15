@@ -9,9 +9,10 @@ import (
 	"io"
 )
 
-// EnvelopeOutputWords is the reducer's output limit: a request beyond it
-// produces nothing (2048 Q8.8 buckets, 4096 words, give 0).
-const EnvelopeOutputWords = 2048
+// EnvelopeOutputWords is the reducer's output limit, half the image's
+// 1024-word host buffer (the reducer writes 64-bit entries into it): a
+// request beyond it produces nothing.
+const EnvelopeOutputWords = 512
 
 // EnvelopeBuckets is the envelope recall's output length for display: raw
 // records give two samples (minimum, maximum) per bucket per channel, one word
