@@ -83,9 +83,8 @@ app and **before it kills it**, and takes over only when the whole 16-bit word i
 supports. The CML+ agent already does this (it requires `0x0052`), so a CML+ stick refuses a DL+
 and leaves the vendor app alive (in STOP).
 
-No override skips the identity check. The CML+ agent's takeover `force` option (for a vendor app
-that no longer answers) skips the idle check and, with it, the version comparison; a DL+ agent
-keeps the two separate, and a CML+ stick is never forced on a unit whose type is unknown.
+No override skips the identity check: the takeover `force` option (for a vendor app that no longer
+answers) skips a failed STOP and an unconfirmed idle landing, never a version that does not match.
 
 | Board | Vendor bitstream version, CS1 `0x12` |
 |---|---|
