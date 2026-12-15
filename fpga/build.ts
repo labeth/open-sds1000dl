@@ -7,7 +7,8 @@
 // One image, general: common/ (the acquisition top, the on-chip record and
 // its transport, the two-converter front end, panel scan, clocks and GPMC)
 // plus trigger/ (decoded events, sequence trigger, envelope recall) and the
-// UART, I2C and SPI triggers with precision decimation. The DL+ board has no
+// UART, I2C and SPI triggers; decimation picks samples (a 16k record cannot
+// low-pass a slow screen without averaging its signal away). The DL+ board has no
 // external SRAM (spec 12), so the CML+'s SRAM images (stream, bits,
 // stacking) do not exist here.
 //
@@ -35,10 +36,10 @@ const common=['record.v','onchip_transport.v','dl_frontend.v','panel_scan.v','gp
 const trigger=['sample_timeline.v','event_sequence.v','envelope_reduce.v','decoded_event_queue.v','decoded_event_bridge.v',
  'decoded_event_reader.v','decoded_event_transport.v','decoded_event_port.v'];
 const images:Record<string,Image>={
- general:{dir:'images/general',files:['uart_trigger.v','i2c_trigger.v','spi_trigger.v','precision.v','precision_tail.v'],
-  defines:['TRIG_UART','TRIG_I2C','TRIG_SPI'],seed:3,trigger:true,precision:true},
+ general:{dir:'images/general',files:['uart_trigger.v','i2c_trigger.v','spi_trigger.v'],
+  defines:['TRIG_UART','TRIG_I2C','TRIG_SPI'],seed:3,trigger:true,precision:false,pick:true},
 };
-// M9K budget (46 blocks): the record 32, precision 3, sequence trigger 3,
+// M9K budget (46 blocks): the record 32, sequence trigger 3,
 // event queue 4 (2^8 events), host buffer 4 (2^10 words); the host-side
 // event reader holds its one event in registers.
 const dlDefines=['DL_BOARD','DL_BUF_AW 10','DL_EVENT_AW 8','DL_EVENT_HOST_AW 0'];

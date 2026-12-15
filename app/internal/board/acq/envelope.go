@@ -10,10 +10,13 @@ import (
 // the full rate).
 const FinestDecimatedS = 16 * sramcapture.SampleS
 
+// rawWindowWords is the window a live readout recalls raw below.
+const rawWindowWords = 4096
+
 // EnvelopeWindow buckets a live recall window for the display: words per
 // bucket, and the window it covers - the requested one widened about its
 // centre to whole buckets, within the record's total words; zero when the
-// window is short enough (under two words per bucket) to recall as it is.
+// window is short enough (under rawWindowWords) to recall as it is.
 // Whole buckets of the rounded-down size covered less than the screen
 // (2us/div: 8192 of 10000 samples), and the display stretched them over it.
 // A window over one SRAM's worth narrows by its first front words first (the
@@ -28,9 +31,10 @@ func EnvelopeWindow(offset, words, buckets, total, front uint32) (bucket, start,
 		drop := min(words-limit, front)
 		offset, words, front = offset+drop+(words-limit-drop)/2, limit, front-drop
 	}
-	// Below two words per bucket the window is at most a few thousand words:
-	// recalling it raw is as quick, and keeps every sample.
-	if buckets == 0 || words < 2*buckets {
+	// Below rawWindowWords a window is recalled raw: as quick as an
+	// envelope, and it keeps every sample. The bound is in words, not in
+	// buckets: a smaller host buffer gives fewer buckets, not slower bursts.
+	if buckets == 0 || words < max(2*buckets, rawWindowWords) {
 		return 0, offset, words
 	}
 	// The FPGA reduces two-word packets, so buckets hold an even word count.
