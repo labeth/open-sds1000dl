@@ -14,8 +14,8 @@ import (
 	"github.com/labeth/open-dso-core/sample"
 	core "github.com/labeth/open-dso-core/scpi"
 	"github.com/labeth/open-dso-core/scpi/meas"
+	"github.com/labeth/open-sds1000-board/analog"
 	scope "github.com/labeth/open-sds1000dl/app"
-	"github.com/labeth/open-sds1000dl/app/internal/analog"
 )
 
 // cmd is a dialect command whose handler needs nothing but the call.

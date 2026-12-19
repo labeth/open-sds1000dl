@@ -22,7 +22,7 @@ import (
 	"github.com/labeth/open-dso-core/testenv"
 	"github.com/labeth/open-dso-core/webclient"
 	"github.com/labeth/open-dso-core/webserver"
-	"github.com/labeth/open-sds1000dl/app/internal/analog"
+	"github.com/labeth/open-sds1000-board/analog"
 	"github.com/labeth/open-sds1000dl/app/internal/board/acq"
 )
 

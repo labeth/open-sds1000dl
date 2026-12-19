@@ -9,14 +9,14 @@ import (
 
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/hal/conformance"
+	"github.com/labeth/open-sds1000-board/analog"
+	"github.com/labeth/open-sds1000-board/lcd"
+	"github.com/labeth/open-sds1000-board/settings"
 	scope "github.com/labeth/open-sds1000dl/app"
-	"github.com/labeth/open-sds1000dl/app/internal/analog"
 	"github.com/labeth/open-sds1000dl/app/internal/board"
 	"github.com/labeth/open-sds1000dl/app/internal/board/acq"
 	"github.com/labeth/open-sds1000dl/app/internal/bus"
-	"github.com/labeth/open-sds1000dl/app/internal/lcd"
 	cmlpanel "github.com/labeth/open-sds1000dl/app/internal/panel"
-	"github.com/labeth/open-sds1000dl/app/internal/settings"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 

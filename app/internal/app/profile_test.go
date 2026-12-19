@@ -10,8 +10,8 @@ import (
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/profile"
 
+	"github.com/labeth/open-sds1000-board/lcd"
 	scope "github.com/labeth/open-sds1000dl/app"
-	"github.com/labeth/open-sds1000dl/app/internal/lcd"
 	engine "github.com/labeth/open-sds1000dl/app/internal/scopeapi"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )

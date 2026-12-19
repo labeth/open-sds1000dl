@@ -9,7 +9,7 @@ import (
 	"github.com/labeth/open-dso-core/sample"
 	core "github.com/labeth/open-dso-core/scpi"
 	"github.com/labeth/open-dso-core/scpi/meas"
-	"github.com/labeth/open-sds1000dl/app/internal/analog"
+	"github.com/labeth/open-sds1000-board/analog"
 	"github.com/labeth/open-sds1000dl/app/internal/board/acq"
 )
 

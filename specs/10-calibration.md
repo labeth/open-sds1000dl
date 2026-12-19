@@ -11,7 +11,7 @@ The firmware reads it, never writes it.
 ### 1.1 What the firmware applies
 
 Every section is parsed, and taken only with its guard present, as the factory app does
-(`app/internal/cal`). What each one drives:
+(`cal` in [open-sds1000-board](https://github.com/labeth/open-sds1000-board), which the SDS1000CML+ shares). What each one drives:
 
 | Section | Use |
 |---|---|
@@ -24,7 +24,7 @@ Every section is parsed, and taken only with its guard present, as the factory a
 | Pipeline delay, horizontal position and delay | not applied: the factory app measures them for its own FPGA (the file records its ID) and re-measures them when that changes; the open FPGA has its own pipeline |
 | Bandwidth-option code | not applied: its derivation from serial and model is not known; the bandwidth comes from §3 |
 
-The open-input zero trim (`app/internal/analog/zero_default.json`) is not from the file: it
+The open-input zero trim (`analog/zero_default.json` in open-sds1000-board) is not from the file: it
 corrects the difference between the factory offset law and this firmware's, measured on the
 reference CML+. Its shape is the same on both channels, so it is mostly the law's, but a
 DL+ has not been measured.
