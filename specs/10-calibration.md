@@ -8,6 +8,27 @@ loader. `tools/sds_calfile.py decode` of open-sds1000cml reads a DL+ file unchan
 
 The firmware reads it, never writes it.
 
+### 1.1 What the firmware applies
+
+Every section is parsed, and taken only with its guard present, as the factory app does
+(`app/internal/cal`). What each one drives:
+
+| Section | Use |
+|---|---|
+| Block A | gain DAC, offset-DAC zero and the DC diagnostic, per channel and range |
+| Digital gain trims | multiply each channel's volts on its range (the factory FPGA multiplies the codes; the open FPGA has no gain register, so the trim is in the trace's scale, the web page's and SCPI's volts and the trigger marker). On the reference CML+ they cut the amplitude spread across 50–200 mV/div from 6–11 % to about 1 % |
+| Block B | the trigger-level DAC: each channel's slope is 25 × the file's mean gain codes a volt, its 0 V code the file's mean zero less 439.4 (the shift between the factory app's zero and this comparator's, measured on the reference unit; the slope agreed within 0.2 %). A file more than 100 codes or 8 % from the measured fit `31437 − 911·V` is not taken |
+| Serial number | `*IDN?` and the identity |
+| ADC lane offsets | not applied: the firmware measures the cores' offsets live from its own records, and the factory FPGA's ten lanes do not map onto the open FPGA's cores (B7) |
+| EXT trigger | not applied: the firmware offers no external trigger source |
+| Pipeline delay, horizontal position and delay | not applied: the factory app measures them for its own FPGA (the file records its ID) and re-measures them when that changes; the open FPGA has its own pipeline |
+| Bandwidth-option code | not applied: its derivation from serial and model is not known; the bandwidth comes from §3 |
+
+The open-input zero trim (`app/internal/analog/zero_default.json`) is not from the file: it
+corrects the difference between the factory offset law and this firmware's, measured on the
+reference CML+. Its shape is the same on both channels, so it is mostly the law's, but a
+DL+ has not been measured.
+
 ## 2. Differences in content
 
 | Section | DL+ |

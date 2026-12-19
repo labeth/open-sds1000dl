@@ -21,7 +21,7 @@ jobs:
       # core from ../../open-dso-core (their go.mod replaces), and a fixed
       # commit keeps a tag's rebuild identical to its SHA256SUMS. Set it to the
       # core's main before tagging.
-      DSO_CORE_REF: 92fa1f8044a709c606726f75d0db1263c201ff12
+      DSO_CORE_REF: caad2ca7db5e2a1d04ab41e1f0a7f2d26046c7be
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,5 +124,21 @@ jobs:
             Host controller: grab the matching `otactl-<os>-<arch>` (first run: macOS `chmod +x … && xattr -d com.apple.quarantine …`; Linux `chmod +x …`; Windows SmartScreen → *More info → Run anyway*). The README's *Getting it started on a unit* section and `ota/README.md` cover starting, updating, rolling back and removing the firmware.
 
             `open-sds1000dl-${{ github.ref_name }}-diagnostics.zip` is a stick that runs alongside the factory firmware and records what the project needs to support a unit, with board checks against the SDS1102CML+ reference; its `README.txt` says how to use it and what to send.
+
+            ## Testing this release candidate
+            It has not run on a DL+ yet. It runs on an SDS1102CML+ bench unit, whose board the DL+ shares:
+            the bench sessions pass there, and the one-channel 500 MS/s mode's core order, the calibration
+            file's gain trims (amplitude within about 1 % across 50–200 mV/div) and its trigger calibration
+            were checked on that unit. Not yet known on a DL+:
+            - whether the DL+ starts the stick and the image loads (the LCD shows the web address);
+            - vertical accuracy and the open-input zero: the zero trim built in was measured on the CML+
+              (`specs/10-calibration.md` §1.1);
+            - the trigger level against the signal at a few V/div settings;
+            - the one-channel mode (one channel off, 50 ns/div or faster) against two channels on.
+
+            Please open an issue at https://github.com/labeth/open-sds1000dl/issues with the scope's
+            model and vendor firmware version, what you saw, a screenshot (`http://<scope-ip>:8080/api/screen.png`)
+            and the log (`otactl -tcp <scope-ip>:5900 logs`). The diagnostics stick below records what
+            the project needs from a unit without the open firmware running.
 
             > ⚠️ Experimental firmware for the SDS1000DL+ series only. It takes over **whatever** SDS1000DL+ starts it, whenever the stick is in; take the stick out for the factory firmware. No warranty.
