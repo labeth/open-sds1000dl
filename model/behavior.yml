@@ -252,54 +252,54 @@ behavior:
       worker drains independently into a bounded queue and reports exhaustion explicitly.
       The general FPGA image is unchanged. Precision filter sample mapping remains unavailable.
     entry:
-    - STEP-DECODED-ARM
+    - STEP-DL-DECODED-ARM
     exits:
-    - STEP-DECODED-END
+    - STEP-DL-DECODED-END
     steps:
-    - id: STEP-DECODED-ARM
+    - id: STEP-DL-DECODED-ARM
       ref: FU-APP-SRAMCAPTURE
       action: Halt normal rearming, configure the protocol, enable a new event epoch and arm SRAM. Return only the
         newly acknowledged record identity. Receiver startup waits for valid synchronized sliced ADC levels.
       next:
-      - STEP-DECODED-EVENTS
-      - STEP-DECODED-HISTORY
-    - id: STEP-DECODED-EVENTS
+      - STEP-DL-DECODED-EVENTS
+      - STEP-DL-DECODED-HISTORY
+    - id: STEP-DL-DECODED-EVENTS
       ref: FU-APP-ENGINE
       action: The isolated bus worker reserves a stable complete-event count, drains bounded DMA batches and
         validates the epoch into its circular queue. The engine consumes complete versioned records over bounded
         IPC and delivers them over HTTP independently of raw capture state; ordered loss records make source loss explicit.
         Continue until session end, or enter INCOMPLETE on a transcript error.
       next:
-      - STEP-DECODED-INCOMPLETE
-      - STEP-DECODED-END
-    - id: STEP-DECODED-HISTORY
+      - STEP-DL-DECODED-INCOMPLETE
+      - STEP-DL-DECODED-END
+    - id: STEP-DL-DECODED-HISTORY
       ref: FU-RTL-ACQ-SRAM-RECORD
       action: Maintain raw prehistory. Ignore protocol matches before history readiness; accept a fresh qualified
         match and complete the configured post-trigger record.
       next:
-      - STEP-DECODED-FROZEN
-    - id: STEP-DECODED-FROZEN
+      - STEP-DL-DECODED-FROZEN
+    - id: STEP-DL-DECODED-FROZEN
       ref: STATE-DECODED-RETAINED
       action: Hold raw samples and identity stable while event decoding continues. Latch the last stored ADC ordinal
         and expose a linear sample range only for contiguous raw records whose timeline and retained identity match.
         Await recall or explicit session end.
       next:
-      - STEP-DECODED-RECALL
-      - STEP-DECODED-END
-    - id: STEP-DECODED-RECALL
+      - STEP-DL-DECODED-RECALL
+      - STEP-DL-DECODED-END
+    - id: STEP-DL-DECODED-RECALL
       ref: FU-APP-ENGINE
       action: Stage the requested raw window through bounded acquisition-owner requests. Check record identity for
         each chunk and service events between chunks. Return bytes only after the complete transfer succeeds.
       next:
-      - STEP-DECODED-FROZEN
-    - id: STEP-DECODED-INCOMPLETE
+      - STEP-DL-DECODED-FROZEN
+    - id: STEP-DL-DECODED-INCOMPLETE
       ref: STATE-DECODED-INCOMPLETE
       action: Preserve the original transcript error and stop event consumption. Probe FPGA health without rearming;
         allow independent raw recall when its identity and acquisition status remain valid, or end the session.
       next:
-      - STEP-DECODED-RECALL
-      - STEP-DECODED-END
-    - id: STEP-DECODED-END
+      - STEP-DL-DECODED-RECALL
+      - STEP-DL-DECODED-END
+    - id: STEP-DL-DECODED-END
       ref: FU-APP-ENGINE
       action: Halt acquisition and disable event transport. End the session explicitly; normal waveform acquisition
         resumes only when the operator requests Run.
@@ -315,21 +315,21 @@ behavior:
       converters, and returns to the general image when no request needs another. Switching creates an explicit acquisition gap and is never an implicit step of active decoded
       streaming or retained raw recall. Reference-then-stack preservation below remains planned, not implemented.
     entry:
-    - STEP-IMAGE-SELECT
+    - STEP-DL-IMAGE-SELECT
     exits:
-    - STEP-IMAGE-READY
-    - STEP-IMAGE-FAULT
+    - STEP-DL-IMAGE-READY
+    - STEP-DL-IMAGE-FAULT
     steps:
-    - id: STEP-IMAGE-SELECT
+    - id: STEP-DL-IMAGE-SELECT
       ref: FU-APP-ENGINE
       action: Resolve the requested workflow against qualified image capabilities. Reference-then-stack selects
         protocol capture followed by numerical acquisition; it does not require a protocol decoder in the stacking
         image. Require concurrent capabilities only for an explicitly requested simultaneous mode. Reject combinations
         without coverage before disturbing acquisition.
       next:
-      - STEP-IMAGE-QUIESCE
-      - STEP-IMAGE-FAULT
-    - id: STEP-IMAGE-QUIESCE
+      - STEP-DL-IMAGE-QUIESCE
+      - STEP-DL-IMAGE-FAULT
+    - id: STEP-DL-IMAGE-QUIESCE
       ref: FU-APP-SRAMCAPTURE
       action: Through the sole acquisition bus owner stop arming and end event delivery with an explicit epoch
         boundary. Preserve a requested retained record and metadata in host storage before loading another image;
@@ -337,23 +337,23 @@ behavior:
         preserve the seed samples, both channel calibrations, sample interval, gate, trigger position and original
         record identity. Abort on preservation failure.
       next:
-      - STEP-IMAGE-LOAD
-      - STEP-IMAGE-FAULT
-    - id: STEP-IMAGE-LOAD
+      - STEP-DL-IMAGE-LOAD
+      - STEP-DL-IMAGE-FAULT
+    - id: STEP-DL-IMAGE-LOAD
       ref: FU-APP-FPGALOAD
       action: Load the selected qualified bitstream, verify identity, capability ABI, clocks and acquisition readiness.
         On failure keep acquisition stopped and permit recovery using the last qualified image. Never silently rearm.
       next:
-      - STEP-IMAGE-READY
-      - STEP-IMAGE-FAULT
-    - id: STEP-IMAGE-READY
+      - STEP-DL-IMAGE-READY
+      - STEP-DL-IMAGE-FAULT
+    - id: STEP-DL-IMAGE-READY
       ref: FU-APP-ENGINE
       action: Restore only compatible configuration, establish a fresh acquisition epoch and acknowledge readiness.
         For reference-then-stack, seed the numerical matcher from the preserved waveform and metadata, keeping
         reference provenance separate from the fresh acquisition epoch. Begin new waveform matching, alignment and
         accumulation only after readiness checks; the decoder that qualified the seed need not remain active.
         Honor the requested run state only after all checks pass. Keep archived old records attributed to their old epochs.
-    - id: STEP-IMAGE-FAULT
+    - id: STEP-DL-IMAGE-FAULT
       ref: STATE-FAULT
       action: Report the selection, preservation or loading failure explicitly. Keep preserved records downloadable
         and controls responsive; expose recovery without claiming that the requested workflow ran successfully.
@@ -371,11 +371,11 @@ behavior:
       guard field. Super-resolution, references, the mask, math and cursors are rows of the sheet (ACQ, MATH/REF and
       CURS tabs); there are no softkey pages. It is a high-level source reconstruction, not an executable state machine.
     entry:
-    - STEP-PANEL-INPUT
+    - STEP-DL-PANEL-INPUT
     exits:
-    - STEP-PANEL-DONE
+    - STEP-DL-PANEL-DONE
     steps:
-    - id: STEP-PANEL-INPUT
+    - id: STEP-DL-PANEL-INPUT
       ref: FU-APP-PANEL
       kind: user_action
       action: Decode physical press edges/knob steps when the FPGA image supplies the matrix, or accept an API-injected
@@ -383,25 +383,25 @@ behavior:
         TIME/DIV and V/DIV use single detents. Every input restarts the screen saver's idle time and wakes the screen
         (ADR-SCREEN-SAVER).
       next:
-      - STEP-PANEL-GATE
-    - id: STEP-PANEL-GATE
+      - STEP-DL-PANEL-GATE
+    - id: STEP-DL-PANEL-GATE
       ref: FU-APP-PANEL
       kind: decision
       action: 'Choose exactly one branch: a key or knob on the scope that found the screen asleep, or came within 0.5 s
         of the one that woke it, goes to IGNORED; AUTO (or a remote Autoset action) always goes to BTNAUTO; any other
         input while autoset is busy goes to IGNORED; otherwise READY.'
       next:
-      - STEP-PANEL-BTNAUTO
-      - STEP-PANEL-IGNORED
-      - STEP-PANEL-READY
-    - id: STEP-PANEL-IGNORED
+      - STEP-DL-PANEL-BTNAUTO
+      - STEP-DL-PANEL-IGNORED
+      - STEP-DL-PANEL-READY
+    - id: STEP-DL-PANEL-IGNORED
       ref: FU-APP-PANEL
       kind: control_action
       action: 'Autoset owns the controls, or the key or knob only woke the screen: ignore this event without changing
         settings; a remote change refused during autoset is answered with the reason.'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-READY
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-READY
       ref: FU-APP-PANEL
       kind: decision
       action: Synchronize rotary shadows with current engine/frontend state; choose only the branch matching the input
@@ -409,65 +409,65 @@ behavior:
         ADJUST, HORIZ POSITION, TIME/DIV and their pushes depend on what the LCD shows. Each branch is an alternative,
         not a sequence.
       next:
-      - STEP-PANEL-BTNRUNSTOP
-      - STEP-PANEL-BTNSINGLE
-      - STEP-PANEL-BTNFORCE
-      - STEP-PANEL-BTNSET50
-      - STEP-PANEL-BTNPRINT
-      - STEP-PANEL-BTNDEFAULTSETUP
-      - STEP-PANEL-BTNCH1VDIVPUSH
-      - STEP-PANEL-BTNCH2VDIVPUSH
-      - STEP-PANEL-BTNTRIGLVLPUSH
-      - STEP-PANEL-BTNCH1POSPUSH
-      - STEP-PANEL-BTNCH2POSPUSH
-      - STEP-PANEL-CH1VDIV
-      - STEP-PANEL-CH2VDIV
-      - STEP-PANEL-CH1POS
-      - STEP-PANEL-CH2POS
-      - STEP-PANEL-TRIGLEVEL
-      - STEP-PANEL-BTNMENUONOFF
-      - STEP-PANEL-BTNTRIGMENU
-      - STEP-PANEL-BTNACQUIRE
-      - STEP-PANEL-BTNCURSORS
-      - STEP-PANEL-BTNDISPLAY
-      - STEP-PANEL-BTNMEASURE
-      - STEP-PANEL-BTNSAVERECALL
-      - STEP-PANEL-BTNHORIZMENU
-      - STEP-PANEL-BTNUTILITY
-      - STEP-PANEL-BTNMATH
-      - STEP-PANEL-BTNREF
-      - STEP-PANEL-BTNHELP
-      - STEP-PANEL-BTNCH1
-      - STEP-PANEL-BTNCH2
-      - STEP-PANEL-BTNF1
-      - STEP-PANEL-BTNF2
-      - STEP-PANEL-BTNF3
-      - STEP-PANEL-BTNF4
-      - STEP-PANEL-BTNF5
-      - STEP-PANEL-ADJUST
-      - STEP-PANEL-BTNADJUSTPSH
-      - STEP-PANEL-HORIZPOS
-      - STEP-PANEL-BTNHORIZPOSPUSH
-      - STEP-PANEL-TDIV
-      - STEP-PANEL-BTNTDIVPUSH
-      - STEP-PANEL-REMOTE
-    - id: STEP-PANEL-BTNRUNSTOP
+      - STEP-DL-PANEL-BTNRUNSTOP
+      - STEP-DL-PANEL-BTNSINGLE
+      - STEP-DL-PANEL-BTNFORCE
+      - STEP-DL-PANEL-BTNSET50
+      - STEP-DL-PANEL-BTNPRINT
+      - STEP-DL-PANEL-BTNDEFAULTSETUP
+      - STEP-DL-PANEL-BTNCH1VDIVPUSH
+      - STEP-DL-PANEL-BTNCH2VDIVPUSH
+      - STEP-DL-PANEL-BTNTRIGLVLPUSH
+      - STEP-DL-PANEL-BTNCH1POSPUSH
+      - STEP-DL-PANEL-BTNCH2POSPUSH
+      - STEP-DL-PANEL-CH1VDIV
+      - STEP-DL-PANEL-CH2VDIV
+      - STEP-DL-PANEL-CH1POS
+      - STEP-DL-PANEL-CH2POS
+      - STEP-DL-PANEL-TRIGLEVEL
+      - STEP-DL-PANEL-BTNMENUONOFF
+      - STEP-DL-PANEL-BTNTRIGMENU
+      - STEP-DL-PANEL-BTNACQUIRE
+      - STEP-DL-PANEL-BTNCURSORS
+      - STEP-DL-PANEL-BTNDISPLAY
+      - STEP-DL-PANEL-BTNMEASURE
+      - STEP-DL-PANEL-BTNSAVERECALL
+      - STEP-DL-PANEL-BTNHORIZMENU
+      - STEP-DL-PANEL-BTNUTILITY
+      - STEP-DL-PANEL-BTNMATH
+      - STEP-DL-PANEL-BTNREF
+      - STEP-DL-PANEL-BTNHELP
+      - STEP-DL-PANEL-BTNCH1
+      - STEP-DL-PANEL-BTNCH2
+      - STEP-DL-PANEL-BTNF1
+      - STEP-DL-PANEL-BTNF2
+      - STEP-DL-PANEL-BTNF3
+      - STEP-DL-PANEL-BTNF4
+      - STEP-DL-PANEL-BTNF5
+      - STEP-DL-PANEL-ADJUST
+      - STEP-DL-PANEL-BTNADJUSTPSH
+      - STEP-DL-PANEL-HORIZPOS
+      - STEP-DL-PANEL-BTNHORIZPOSPUSH
+      - STEP-DL-PANEL-TDIV
+      - STEP-DL-PANEL-BTNTDIVPUSH
+      - STEP-DL-PANEL-REMOTE
+    - id: STEP-DL-PANEL-BTNRUNSTOP
       ref: EVT-PANEL-BTNRUNSTOP
       kind: control_action
       action: Toggle running from the engine's state; with a decoded stream, stop or restart the stream.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNSINGLE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNSINGLE
       ref: EVT-PANEL-BTNSINGLE
       kind: control_action
       action: Normal trigger, one triggered capture, then stop.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNAUTO
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNAUTO
       ref: EVT-PANEL-BTNAUTO
       kind: control_action
       action: Start a background autoset sweep to fit scales, offsets and trigger to the live signal; while busy, cancel
@@ -475,32 +475,32 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-PANEL
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNFORCE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNFORCE
       ref: EVT-PANEL-BTNFORCE
       kind: control_action
       action: One untriggered capture.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNSET50
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNSET50
       ref: EVT-PANEL-BTNSET50
       kind: control_action
       action: Set the trigger level to the midpoint of the source channel's frame.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNPRINT
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNPRINT
       ref: EVT-PANEL-BTNPRINT
       kind: control_action
       action: Save the screen as SDSnnnn.png on the U-disk and name the file in a notice.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-LCD
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNDEFAULTSETUP
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNDEFAULTSETUP
       ref: EVT-PANEL-BTNDEFAULTSETUP
       kind: control_action
       action: Factory settings, the bus settings, the pulse, slope and video limits, full bandwidth and upright traces
@@ -513,28 +513,28 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH1VDIVPUSH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH1VDIVPUSH
       ref: EVT-PANEL-BTNCH1VDIVPUSH
       kind: control_action
       action: 'Variable: show a notice that the front end has only its 12 calibrated steps, no fine V/div.'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH2VDIVPUSH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH2VDIVPUSH
       ref: EVT-PANEL-BTNCH2VDIVPUSH
       kind: control_action
       action: 'Variable: show a notice that the front end has only its 12 calibrated steps, no fine V/div.'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNTRIGLVLPUSH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNTRIGLVLPUSH
       ref: EVT-PANEL-BTNTRIGLVLPUSH
       kind: control_action
       action: 'Zero: set the trigger level to 0 V.'
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH1POSPUSH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH1POSPUSH
       ref: EVT-PANEL-BTNCH1POSPUSH
       kind: control_action
       action: 'Zero: set channel 1''s offset to 0 V; requires the analog frontend. If the frontend is absent, leave
@@ -542,8 +542,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH2POSPUSH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH2POSPUSH
       ref: EVT-PANEL-BTNCH2POSPUSH
       kind: control_action
       action: 'Zero: set channel 2''s offset to 0 V; requires the analog frontend. If the frontend is absent, leave
@@ -551,8 +551,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-CH1VDIV
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-CH1VDIV
       ref: EVT-PANEL-CH1VDIV
       kind: control_action
       action: Step channel 1 analog range detents, clockwise to a smaller V/div; requires the analog frontend. If the
@@ -560,8 +560,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-CH2VDIV
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-CH2VDIV
       ref: EVT-PANEL-CH2VDIV
       kind: control_action
       action: Step channel 2 analog range detents, clockwise to a smaller V/div; requires the analog frontend. If the
@@ -569,8 +569,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-CH1POS
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-CH1POS
       ref: EVT-PANEL-CH1POS
       kind: control_action
       action: Adjust channel 1 analog input offset; requires the analog frontend. If the frontend is absent, leave
@@ -578,8 +578,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-CH2POS
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-CH2POS
       ref: EVT-PANEL-CH2POS
       kind: control_action
       action: Adjust channel 2 analog input offset; requires the analog frontend. If the frontend is absent, leave
@@ -587,187 +587,187 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ANALOG
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-TRIGLEVEL
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-TRIGLEVEL
       ref: EVT-PANEL-TRIGLEVEL
       kind: control_action
       action: Adjust trigger threshold within hardware limits; clockwise raises physical level.
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNMENUONOFF
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNMENUONOFF
       ref: EVT-PANEL-BTNMENUONOFF
       kind: control_action
       action: No menu open, open the workspace's settings sheet where it was left (the first time on the workspace's own
         first tab); in a sheet, close it (a sub-mode such as an edit or the match editor is discarded).
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNTRIGMENU
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNTRIGMENU
       ref: EVT-PANEL-BTNTRIGMENU
       kind: control_action
       action: Open the settings sheet at its TRIG tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNACQUIRE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNACQUIRE
       ref: EVT-PANEL-BTNACQUIRE
       kind: control_action
       action: Open the settings sheet at its ACQ tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCURSORS
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCURSORS
       ref: EVT-PANEL-BTNCURSORS
       kind: control_action
       action: Open the settings sheet at its CURS tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNDISPLAY
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNDISPLAY
       ref: EVT-PANEL-BTNDISPLAY
       kind: control_action
       action: Open the settings sheet at its VIEW tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNMEASURE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNMEASURE
       ref: EVT-PANEL-BTNMEASURE
       kind: control_action
       action: Open the settings sheet at its MEAS tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNSAVERECALL
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNSAVERECALL
       ref: EVT-PANEL-BTNSAVERECALL
       kind: control_action
       action: Open the settings sheet at its FILE tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNHORIZMENU
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNHORIZMENU
       ref: EVT-PANEL-BTNHORIZMENU
       kind: control_action
       action: Open the settings sheet at its TIME tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNUTILITY
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNUTILITY
       ref: EVT-PANEL-BTNUTILITY
       kind: control_action
       action: Open the settings sheet at its BUS tab; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNMATH
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNMATH
       ref: EVT-PANEL-BTNMATH
       kind: control_action
       action: Open the settings sheet at its MATH/REF tab on the Math row; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNREF
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNREF
       ref: EVT-PANEL-BTNREF
       kind: control_action
       action: Open the settings sheet at its MATH/REF tab on the Store Ref A row; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNHELP
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNHELP
       ref: EVT-PANEL-BTNHELP
       kind: control_action
       action: Open the settings sheet at its SYS tab, on the guide to the active workspace.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH1
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH1
       ref: EVT-PANEL-BTNCH1
       kind: control_action
       action: Open the settings sheet at its CH1 tab, switching channel 1 on when it is off; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNCH2
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNCH2
       ref: EVT-PANEL-BTNCH2
       kind: control_action
       action: Open the settings sheet at its CH2 tab, switching channel 2 on when it is off; on that tab, close the sheet.
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-BTNF1
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-BTNF1
       ref: EVT-PANEL-BTNF1
       kind: decision
       action: F1 depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNF2
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNF2
       ref: EVT-PANEL-BTNF2
       kind: decision
       action: F2 depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNF3
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNF3
       ref: EVT-PANEL-BTNF3
       kind: decision
       action: F3 depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNF4
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNF4
       ref: EVT-PANEL-BTNF4
       kind: decision
       action: F4 depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNF5
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNF5
       ref: EVT-PANEL-BTNF5
       kind: decision
       action: F5 depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-ADJUST
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-ADJUST
       ref: EVT-PANEL-ADJUST
       kind: decision
       action: ADJUST rotation depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNADJUSTPSH
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNADJUSTPSH
       ref: EVT-PANEL-BTNADJUSTPSH
       kind: decision
       action: The ADJUST push depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-HORIZPOS
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-HORIZPOS
       ref: EVT-PANEL-HORIZPOS
       kind: decision
       action: HORIZ POSITION rotation depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNHORIZPOSPUSH
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNHORIZPOSPUSH
       ref: EVT-PANEL-BTNHORIZPOSPUSH
       kind: decision
       action: The HORIZ POSITION push depends on what the LCD shows; go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-TDIV
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-TDIV
       ref: EVT-PANEL-TDIV
       kind: decision
       action: TIME/DIV rotation steps the timebase ladder (clockwise faster, clamped) except zoomed (the zoom factor) or in
         a sheet (the tab); go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-BTNTDIVPUSH
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-BTNTDIVPUSH
       ref: EVT-PANEL-BTNTDIVPUSH
       kind: decision
       action: The TIME/DIV push (Zoom) toggles zoom at the last factor, 10x the first time, except in BUS packets (zoom
         onto the selected packet); go to CONTEXT.
       next:
-      - STEP-PANEL-CONTEXT
-    - id: STEP-PANEL-CONTEXT
+      - STEP-DL-PANEL-CONTEXT
+    - id: STEP-DL-PANEL-CONTEXT
       ref: FU-APP-PANEL
       kind: decision
       action: 'Choose by what the LCD shows: the match editor goes to EDITOR; the BUS byte picker goes to PICKER; a
         settings sheet goes to SHEET; otherwise WORKSPACE.'
       next:
-      - STEP-PANEL-EDITOR
-      - STEP-PANEL-PICKER
-      - STEP-PANEL-SHEET
-      - STEP-PANEL-WORKSPACE
-    - id: STEP-PANEL-EDITOR
+      - STEP-DL-PANEL-EDITOR
+      - STEP-DL-PANEL-PICKER
+      - STEP-DL-PANEL-SHEET
+      - STEP-DL-PANEL-WORKSPACE
+    - id: STEP-DL-PANEL-EDITOR
       ref: FU-APP-PANEL
       kind: control_action
       action: 'The match editor (a full-screen keyboard of Hex, Text and Special keys, at most 32 units): ADJUST moves the
         key, its push types it, HORIZ POSITION moves the cursor and its push clears; F1 key set, F2 type, F3 delete, F4
         OK (the match is set), F5 cancel; TIME/DIV leaves the editor.'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-PICKER
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-PICKER
       ref: FU-APP-PANEL
       kind: control_action
       action: 'The BUS byte picker (the bytes decoded on screen, the first complete message''s first byte highlighted):
@@ -775,8 +775,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-SHEET
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-SHEET
       ref: FU-APP-PANEL
       kind: control_action
       action: 'A full-screen settings sheet with every option written out, the workspace''s own tabs first: TIME/DIV
@@ -785,29 +785,29 @@ behavior:
         option or a knob step) and its push the factory value; F1-F5 pick the row''s choices written beside them (a
         number row: Down, Up and presets; an action row: its actions, which run only from their labelled F-key).'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WORKSPACE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WORKSPACE
       ref: FU-APP-PANEL
       kind: decision
       action: 'No menu open: F1-F5 switch to SCOPE, BUS, SPECTRUM, MEASURE or COMPARE on the pictogram rail with a short
         label beside the key (the active workspace''s key again: its next view); entering a workspace re-lays the LCD and
         applies its entry behaviour. For the tool knobs and pushes choose the active workspace''s branch.'
       next:
-      - STEP-PANEL-WS-SCOPE
-      - STEP-PANEL-WS-BUS
-      - STEP-PANEL-WS-BUS-EYE
-      - STEP-PANEL-WS-SPECTRUM
-      - STEP-PANEL-WS-MEASURE
-      - STEP-PANEL-WS-COMPARE
-    - id: STEP-PANEL-WS-SCOPE
+      - STEP-DL-PANEL-WS-SCOPE
+      - STEP-DL-PANEL-WS-BUS
+      - STEP-DL-PANEL-WS-BUS-EYE
+      - STEP-DL-PANEL-WS-SPECTRUM
+      - STEP-DL-PANEL-WS-MEASURE
+      - STEP-DL-PANEL-WS-COMPARE
+    - id: STEP-DL-PANEL-WS-SCOPE
       ref: FU-APP-PANEL
       kind: control_action
       action: 'SCOPE (the full trace; again: Y-T or X-Y): ADJUST changes the last number set in a sheet, tagged in the
         bottom row, else the active cursor, and its push opens the sheet at that row; HORIZ POSITION moves the trigger
         position (zoomed: the zoom window) and its push centres it.'
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WS-BUS
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WS-BUS
       ref: FU-APP-PANEL
       kind: control_action
       action: 'BUS packets (a fixed-column hex dump, a separate string box and the match; entered with decode off, the bus
@@ -818,8 +818,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: core::FU-DSO-DECODE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WS-BUS-EYE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WS-BUS-EYE
       ref: FU-APP-PANEL
       kind: control_action
       action: 'BUS eye diagram (again: packets): ADJUST moves the threshold cursor and its push clears the eye; HORIZ
@@ -827,8 +827,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: core::FU-DSO-ANALYSIS
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WS-SPECTRUM
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WS-SPECTRUM
       ref: FU-APP-PANEL
       kind: control_action
       action: 'SPECTRUM (the FFT large, a small time trace, a peak table, the marker and THD; entered on the FFT; again:
@@ -838,8 +838,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: core::FU-DSO-ANALYSIS
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WS-MEASURE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WS-MEASURE
       ref: FU-APP-PANEL
       kind: control_action
       action: 'MEASURE (statistics now, mean, min, max, sdev and N of the chosen readouts, and cursors; entered with
@@ -849,8 +849,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: core::FU-DSO-ANALYSIS
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-WS-COMPARE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-WS-COMPARE
       ref: FU-APP-PANEL
       kind: control_action
       action: 'COMPARE (MASTER, REF A, REF B, MASK and MATH rows and the live difference): its key again stacks a master
@@ -862,8 +862,8 @@ behavior:
       sourceRef: FU-APP-PANEL
       destinationRef: FU-APP-ENGINE
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-REMOTE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-REMOTE
       ref: FU-APP-PANEL
       kind: control_action
       action: 'A remote change (specs/08-front-panel.md section 7.4, specs/11-host-interface.md section 8): a sheet row set,
@@ -881,8 +881,8 @@ behavior:
       sourceRef: FU-WEB-REMOTE
       destinationRef: FU-APP-PANEL
       next:
-      - STEP-PANEL-DONE
-    - id: STEP-PANEL-DONE
+      - STEP-DL-PANEL-DONE
+    - id: STEP-DL-PANEL-DONE
       ref: FU-APP-PANEL
       kind: control_action
       action: Finish this input dispatch. Applicable commands change engine/frontend state; panel-local changes are
@@ -902,41 +902,41 @@ behavior:
       and network restoration may continue asynchronously after takeover returns. Owned image acquisition uses its
       own identity.
     entry:
-    - STEP-BOOT-S1
+    - STEP-DL-BOOT-S1
     exits:
-    - STEP-BOOT-S7
+    - STEP-DL-BOOT-S7
     steps:
-    - id: STEP-BOOT-S1
+    - id: STEP-DL-BOOT-S1
       ref: FU-OTA-BOOT
       action: Start agent with boot descriptors
       next:
-      - STEP-BOOT-S2
-    - id: STEP-BOOT-S2
+      - STEP-DL-BOOT-S2
+    - id: STEP-DL-BOOT-S2
       ref: FU-OTA-AGENT
       action: Retain descriptors and apply takeover policy with force/reclaim exceptions
       next:
-      - STEP-BOOT-S3
-    - id: STEP-BOOT-S3
+      - STEP-DL-BOOT-S3
+    - id: STEP-DL-BOOT-S3
       ref: FU-OTA-WATCHDOG
       action: Acquire watchdog after takeover or arm background retry
       next:
-      - STEP-BOOT-S4
-    - id: STEP-BOOT-S4
+      - STEP-DL-BOOT-S4
+    - id: STEP-DL-BOOT-S4
       ref: FU-APP-APP
       action: Select fabric mode and initialize application
       next:
-      - STEP-BOOT-S5
-    - id: STEP-BOOT-S5
+      - STEP-DL-BOOT-S5
+    - id: STEP-DL-BOOT-S5
       ref: FU-APP-ENGINE
       action: Acquire coherent frames
       next:
-      - STEP-BOOT-S6
-    - id: STEP-BOOT-S6
+      - STEP-DL-BOOT-S6
+    - id: STEP-DL-BOOT-S6
       ref: IF-HEALTH
       action: Report advancing capture health
       next:
-      - STEP-BOOT-S7
-    - id: STEP-BOOT-S7
+      - STEP-DL-BOOT-S7
+    - id: STEP-DL-BOOT-S7
       ref: FU-OTA-AGENT
       action: Monitor liveness and roll back failed app slots
   - id: FLOW-DEFAULT
@@ -944,36 +944,36 @@ behavior:
     description: LCD and web are concurrent consumers; listed steps express dependency, not serial rendering or
       extra bus owners.
     entry:
-    - STEP-DEFAULT-S1
+    - STEP-DL-DEFAULT-S1
     exits:
-    - STEP-DEFAULT-S6
+    - STEP-DL-DEFAULT-S6
     steps:
-    - id: STEP-DEFAULT-S1
+    - id: STEP-DL-DEFAULT-S1
       ref: FU-APP-ENGINE
       action: Check identity and apply pending settings
       next:
-      - STEP-DEFAULT-S2
-    - id: STEP-DEFAULT-S2
+      - STEP-DL-DEFAULT-S2
+    - id: STEP-DL-DEFAULT-S2
       ref: FU-APP-BUS
       action: Arm, wait, freeze and drain using the default ABI
       next:
-      - STEP-DEFAULT-S3
-    - id: STEP-DEFAULT-S3
+      - STEP-DL-DEFAULT-S3
+    - id: STEP-DL-DEFAULT-S3
       ref: FU-APP-ENGINE
       action: Rearm and qualify the frame
       next:
-      - STEP-DEFAULT-S4
-    - id: STEP-DEFAULT-S4
+      - STEP-DL-DEFAULT-S4
+    - id: STEP-DL-DEFAULT-S4
       ref: core::FU-DSO-ENGINE
       action: Fan out stable frame ownership
       next:
-      - STEP-DEFAULT-S5
-    - id: STEP-DEFAULT-S5
+      - STEP-DL-DEFAULT-S5
+    - id: STEP-DL-DEFAULT-S5
       ref: FU-APP-LCD
       action: Render instrument display
       next:
-      - STEP-DEFAULT-S6
-    - id: STEP-DEFAULT-S6
+      - STEP-DL-DEFAULT-S6
+    - id: STEP-DL-DEFAULT-S6
       ref: FU-APP-WEB
       action: Serve remote frame transport
   - id: FLOW-LEGACY-SRAM
@@ -981,67 +981,67 @@ behavior:
     description: Frozen-record path has acquisition gaps. The standard loader is not automatically promoted to this
       image.
     entry:
-    - STEP-LEGACY-SRAM-S1
+    - STEP-DL-LEGACY-SRAM-S1
     exits:
-    - STEP-LEGACY-SRAM-S5
+    - STEP-DL-LEGACY-SRAM-S5
     steps:
-    - id: STEP-LEGACY-SRAM-S1
+    - id: STEP-DL-LEGACY-SRAM-S1
       ref: FU-APP-SRAMCAPTURE
       action: Check identity and arm finite capture
       next:
-      - STEP-LEGACY-SRAM-S2
-    - id: STEP-LEGACY-SRAM-S2
+      - STEP-DL-LEGACY-SRAM-S2
+    - id: STEP-DL-LEGACY-SRAM-S2
       ref: FU-APP-SRAMCAPTURE
       action: Freeze and recall complete raw or precision record
       next:
-      - STEP-LEGACY-SRAM-S3
-    - id: STEP-LEGACY-SRAM-S3
+      - STEP-DL-LEGACY-SRAM-S3
+    - id: STEP-DL-LEGACY-SRAM-S3
       ref: core::FU-DSO-DSP
       action: Condition precision samples and expose guards
       next:
-      - STEP-LEGACY-SRAM-S4
-    - id: STEP-LEGACY-SRAM-S4
+      - STEP-DL-LEGACY-SRAM-S4
+    - id: STEP-DL-LEGACY-SRAM-S4
       ref: FU-APP-ENGINE
       action: Apply supported acquisition and trigger policies
       next:
-      - STEP-LEGACY-SRAM-S5
-    - id: STEP-LEGACY-SRAM-S5
+      - STEP-DL-LEGACY-SRAM-S5
+    - id: STEP-DL-LEGACY-SRAM-S5
       ref: core::FU-DSO-ENGINE
       action: Publish full record to consumers
   - id: FLOW-UPDATE
     title: Application update and rollback
     description: Remote execution/update endpoint is a trust boundary. Integrity checksum is not firmware authenticity.
     entry:
-    - STEP-UPDATE-S1
+    - STEP-DL-UPDATE-S1
     exits:
-    - STEP-UPDATE-S6
+    - STEP-DL-UPDATE-S6
     steps:
-    - id: STEP-UPDATE-S1
+    - id: STEP-DL-UPDATE-S1
       ref: FU-OTA-OTACTL
       action: Transfer staged update
       next:
-      - STEP-UPDATE-S2
-    - id: STEP-UPDATE-S2
+      - STEP-DL-UPDATE-S2
+    - id: STEP-DL-UPDATE-S2
       ref: FU-OTA-AGENT
       action: Validate upload integrity
       next:
-      - STEP-UPDATE-S3
-    - id: STEP-UPDATE-S3
+      - STEP-DL-UPDATE-S3
+    - id: STEP-DL-UPDATE-S3
       ref: core::FU-DSO-SUPERVISOR-SLOTS
       action: Activate inactive slot
       next:
-      - STEP-UPDATE-S4
-    - id: STEP-UPDATE-S4
+      - STEP-DL-UPDATE-S4
+    - id: STEP-DL-UPDATE-S4
       ref: FU-OTA-AGENT
       action: Launch candidate with inherited descriptors
       next:
-      - STEP-UPDATE-S5
-    - id: STEP-UPDATE-S5
+      - STEP-DL-UPDATE-S5
+    - id: STEP-DL-UPDATE-S5
       ref: IF-HEALTH
       action: Observe coherent capture and continued heartbeat
       next:
-      - STEP-UPDATE-S6
-    - id: STEP-UPDATE-S6
+      - STEP-DL-UPDATE-S6
+    - id: STEP-DL-UPDATE-S6
       ref: core::FU-DSO-SUPERVISOR-SLOTS
       action: Confirm stable slot or revert unhealthy candidate
   relationships:
