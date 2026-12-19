@@ -58,6 +58,13 @@ func (a *acquirerFacet) Configure(p hal.Plan) error {
 	}
 	b.plan = p
 	if pp != b.planned {
+		if pp.quad != b.planned.quad || pp.quad && pp.quadCh != b.planned.quadCh {
+			if pp.quad {
+				b.logf("acq: one-channel mode on C%d, %g s a sample", pp.quadCh+1, p.SampleS)
+			} else {
+				b.logf("acq: one-channel mode off")
+			}
+		}
 		b.planned = pp
 		b.restaged()
 	}

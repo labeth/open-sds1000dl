@@ -104,6 +104,7 @@ type FrontEnd struct {
 	idx     [2]int
 	trigSrc int     // relay byte2 source nibble: 0=C1, 1=C2, 2=EXT
 	bwl     [2]bool // 20 MHz bandwidth limit engaged (relay bit0 clear)
+	off     [2]bool // the channel is off (hal.Channel.On); both are always recorded
 	emitted bool    // seed-don't-emit: leave the inherited analog range alone
 	dirty   bool    // a relay or gain write waits for Flush
 	vdivDue [2]bool // a channel's detent changed since the last Flush

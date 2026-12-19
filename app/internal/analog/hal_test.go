@@ -83,6 +83,7 @@ func TestPreviewIsSet(t *testing.T) {
 					c := f.Get(i % 2)
 					c.Probe, c.VoltsDiv, c.OffsetV, c.Coupling = probe, d.VdivV*probe, off*probe, cpl
 					c.BWLimit = float64(i%3) * 1e7
+					c.On = i%4 != 1
 					before, ops := f.Get(i%2), len(tr.ops)
 					want, err := f.Preview(i%2, c)
 					if err != nil {
@@ -108,5 +109,31 @@ func TestPreviewIsSet(t *testing.T) {
 	}
 	if _, ok := hal.AsRefusal(serr); !ok {
 		t.Errorf("Set of a V/div off the ladder: %v", serr)
+	}
+}
+
+// A channel turned off reads back off, which is how the engine's request
+// names only the channels on (the one-channel mode plans on that); the
+// hardware records both, so it writes nothing.
+// TRLC-LINKS: REQ-SDS-015, REQ-SDS-293
+func TestChannelOnReadsBack(t *testing.T) {
+	tr := &fakeTr{}
+	f := New(tr, func(time.Duration) {}, nil)
+	if !f.Get(0).On || !f.Get(1).On {
+		t.Fatal("a channel starts off")
+	}
+	c := f.Get(1)
+	c.On = false
+	ops := len(tr.ops)
+	got, err := f.Set(1, c)
+	if err != nil || got.On || f.Get(1).On || !f.Get(0).On {
+		t.Fatalf("C2 off: Set gave %+v, %v; Get C1 %v C2 %v", got, err, f.Get(0).On, f.Get(1).On)
+	}
+	if len(tr.ops) != ops {
+		t.Fatalf("turning C2 off wrote %v", tr.ops[ops:])
+	}
+	c.On = true
+	if got, err := f.Set(1, c); err != nil || !got.On || !f.Get(1).On {
+		t.Fatalf("C2 back on: %+v, %v", got, err)
 	}
 }

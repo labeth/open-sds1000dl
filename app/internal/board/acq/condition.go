@@ -79,6 +79,9 @@ func (b *Board) ConditionScratch() *[]uint16 { return &b.cond.scratch }
 // its role is used.
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-016, REQ-SDS-040
 func (b *Board) condition(m sramcapture.Metadata, w hal.Window, ww window, f *sample.Frame) {
+	// the converters' own samples are drawn joined by lines, not held: at
+	// a fast timebase a sample spans several columns
+	f.Flags.Set(sample.Interp, w.Role == sample.Main && fullRate(m, ww.bucket))
 	if m.Quad {
 		b.conditionQuad(w.Role, ww.bucket, f)
 		return
@@ -91,6 +94,13 @@ func (b *Board) condition(m sramcapture.Metadata, w hal.Window, ww window, f *sa
 	case r >= sample.RoleView(0):
 		b.conditionView(m, ww.bucket, f)
 	}
+}
+
+// fullRate reports whether a window of record m read at bucket holds the
+// converters' own samples: undecimated, neither an envelope nor peak pairs.
+// TRLC-LINKS: REQ-SDS-010
+func fullRate(m sramcapture.Metadata, bucket uint32) bool {
+	return bucket == 0 && m.Decimation <= 1 && !m.PeakPairs && m.FractionBits == 0
 }
 
 // conditionMain conditions the screen's window: a decimated record's

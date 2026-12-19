@@ -20,8 +20,9 @@ var _ hal.FrontEnd = (*FrontEnd)(nil)
 // bwLimitHz is the bandwidth limit's corner.
 const bwLimitHz = 20e6
 
-// Get is channel ch's setting: its V/div step, the offset asked (the DAC
-// holds the nearest OffsetGrid step), coupling, bandwidth limit and probe.
+// Get is channel ch's setting: whether it is on, its V/div step, the offset
+// asked (the DAC holds the nearest OffsetGrid step), coupling, bandwidth
+// limit and probe.
 // TRLC-LINKS: REQ-SDS-015, REQ-SDS-095
 func (f *FrontEnd) Get(ch int) hal.Channel {
 	f.mu.Lock()
@@ -32,7 +33,7 @@ func (f *FrontEnd) Get(ch int) hal.Channel {
 		p = 1
 	}
 	c := hal.Channel{
-		On: true, VoltsDiv: Detents[f.idx[ch]].VdivV * p, OffsetV: f.offReqV[ch] * p,
+		On: !f.off[ch], VoltsDiv: Detents[f.idx[ch]].VdivV * p, OffsetV: f.offReqV[ch] * p,
 		Coupling: hal.Coupling(f.cpl[ch]), Probe: p, Impedance: 1e6,
 	}
 	if f.bwl[ch] {
@@ -41,7 +42,8 @@ func (f *FrontEnd) Get(ch int) hal.Channel {
 	return c
 }
 
-// Set applies c to channel ch, changing only what differs from Get: the
+// Set applies c to channel ch, changing only what differs from Get: on or
+// off (which names the request's channels; both are always recorded), the
 // probe first (it scales the other values), then the V/div (a ladder step,
 // or a refusal), the offset, the coupling and the bandwidth limit (on at
 // any corner asked, as the hardware has one). It returns what is applied.
@@ -51,6 +53,9 @@ func (f *FrontEnd) Set(ch int, c hal.Channel) (hal.Channel, error) {
 		return f.Get(0), hal.Refuse(fmt.Sprintf("channel %d", ch+1), "this scope has two channels")
 	}
 	cur := f.Get(ch)
+	if c.On != cur.On {
+		f.SetOn(ch, c.On)
+	}
 	if c.Probe != cur.Probe && c.Probe >= 1 {
 		f.SetProbe(ch, c.Probe)
 	}
@@ -74,6 +79,15 @@ func (f *FrontEnd) Set(ch int, c hal.Channel) (hal.Channel, error) {
 		}
 	}
 	return f.Get(ch), nil
+}
+
+// SetOn switches channel ch on or off: which channels the engine
+// requests; the hardware records both, so nothing is written.
+// TRLC-LINKS: REQ-SDS-015, REQ-SDS-293
+func (f *FrontEnd) SetOn(ch int, on bool) {
+	f.mu.Lock()
+	f.off[ch&1] = !on
+	f.mu.Unlock()
 }
 
 // Preview is what Set(ch, c) would apply, with nothing applied: the same
@@ -112,7 +126,7 @@ func (f *FrontEnd) Preview(ch int, c hal.Channel) (hal.Channel, error) {
 		cpl = int(c.Coupling)
 	}
 	out := hal.Channel{
-		On: true, VoltsDiv: Detents[idx].VdivV * p, OffsetV: offV * p,
+		On: c.On, VoltsDiv: Detents[idx].VdivV * p, OffsetV: offV * p,
 		Coupling: hal.Coupling(cpl), Probe: p, Impedance: 1e6,
 	}
 	if c.BWLimit > 0 {
