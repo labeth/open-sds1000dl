@@ -3841,8 +3841,8 @@ requirements:
     the screen shows DONE after the run.
 - id: REQ-SDS-293
   title: One-channel 500 MS/s mode
-  text: The instrument shall sample a lone real-time channel at 50 ns/div or faster on all four converter cores a
-    quarter encode period apart.
+  text: The instrument shall sample a lone real-time channel set to 50 ns/div or faster within 200 mV/div at the
+    input on all four converter cores a quarter encode period apart.
   status: implemented
   realizes:
   - CAP-SDS-ACQUISITION
