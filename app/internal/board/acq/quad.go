@@ -24,13 +24,6 @@ import (
 // QuadMaxTdiv is the slowest timebase of the one-channel mode, s/div.
 const QuadMaxTdiv = 50e-9
 
-// QuadMaxVdivV is the largest input-referred V/div of the one-channel mode:
-// the top of the sensitive range. In the attenuated range (500 mV/div and
-// up) the routing lowers the level about 25x on both paths (spec 06
-// section 3), so the mode stays off there until the relay pattern for that
-// range is known.
-const QuadMaxVdivV = 0.2
-
 // quadSetter is a front end with the one-channel mode's relay routing
 // (*analog.FrontEnd).
 type quadSetter interface {
@@ -47,37 +40,15 @@ func (b *Board) SetOneChannelMode(on bool) { b.quadOff.Store(!on) }
 func (b *Board) OneChannelMode() bool { return !b.quadOff.Load() }
 
 // quadFor reports whether request r runs in the one-channel mode: one
-// channel, real time, at QuadMaxTdiv or faster, in the sensitive range
-// (QuadMaxVdivV), the mode on.
+// channel, real time, at QuadMaxTdiv or faster, in either range (the
+// routing is measured in both on the CML+ board, spec 03 section 1), the
+// mode on.
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) quadFor(r hal.Request) bool {
 	if b.quadOff.Load() || len(r.Channels) != 1 || r.ETS || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return false
 	}
-	return b.quadRange(r.Channels[0])
-}
-
-// quadRange reports whether channel ch's setting, as the next Arm leaves
-// it, is in the sensitive range the routing is known to work in. A board
-// without a front end, or one that states no V/div (a test), has no range
-// to keep it out.
-// TRLC-LINKS: REQ-SDS-293
-func (b *Board) quadRange(ch int) bool {
-	if b.frontEnd == nil {
-		return true
-	}
-	if ch < 0 || ch > 1 {
-		return false
-	}
-	c := b.frontEnd.pending(ch)
-	if !(c.VoltsDiv > 0) {
-		return true
-	}
-	p := c.Probe
-	if !(p > 0) {
-		p = 1
-	}
-	return c.VoltsDiv/p <= QuadMaxVdivV*(1+1e-9)
+	return r.Channels[0] == 0 || r.Channels[0] == 1
 }
 
 // quadPlan reports whether plan p is the one-channel mode's: a full-rate

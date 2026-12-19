@@ -17,14 +17,14 @@ func quadFrame(n int) *sample.Frame {
 	return &sample.Frame{Traces: []sample.Trace{{Codes8: make([]uint8, n), Valid: n}, {Ch: 1, Codes8: make([]uint8, n), Valid: n}}}
 }
 
-// One channel on at 50 ns/div or faster, in the sensitive range, plans the one-channel mode: half
+// One channel on at 50 ns/div or faster plans the one-channel mode: half
 // the sample interval, twice the samples, four a word in the capture
 // configuration; two channels, a slower timebase, equivalent time or the
 // mode off plan the two-channel rate.
 // TRLC-LINKS: REQ-SDS-293
 func TestQuadPlan(t *testing.T) {
 	b, m, _ := newTestBoard()
-	b.SetFrontEnd(&vdivFE{vdiv: .1, probe: 1}) // the sensitive range
+	b.SetFrontEnd(&vdivFE{vdiv: .1, probe: 1})
 	two, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 50e-9})
 	if err != nil {
 		t.Fatal(err)
@@ -201,32 +201,21 @@ func (f *vdivFE) Get(int) hal.Channel {
 	return hal.Channel{On: true, VoltsDiv: f.vdiv, Probe: f.probe}
 }
 
-// The one-channel mode runs only in the sensitive range: up to 200 mV/div
-// at the BNC, the probe taken out. In the attenuated range the routing
-// lowers the level, so 500 mV/div and up plan the two-channel rate.
+// The one-channel mode runs in both ranges: the routing is measured in the
+// attenuated range too (spec 03 section 1), so every V/div plans it.
 // TRLC-LINKS: REQ-SDS-293
-func TestQuadOnlyInTheSensitiveRange(t *testing.T) {
+func TestQuadInBothRanges(t *testing.T) {
 	b, _, _ := newTestBoard()
 	fe := &vdivFE{}
 	b.SetFrontEnd(fe)
-	for _, c := range []struct {
-		vdiv, probe float64
-		quad        bool
-	}{
-		{.01, 1, true},
-		{.2, 1, true},
-		{.5, 1, false},
-		{2, 1, false},
-		{2, 10, true},
-		{5, 10, false},
-	} {
-		fe.vdiv, fe.probe = c.vdiv, c.probe
+	for _, vdiv := range []float64{.01, .2, .5, 2, 10} {
+		fe.vdiv, fe.probe = vdiv, 1
 		p, err := b.Planner().Plan(hal.Request{Channels: []int{0}, TimePerDivS: 50e-9})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if quadPlan(p) != c.quad {
-			t.Errorf("%g V/div, probe %gx: one-channel mode %v, want %v", c.vdiv, c.probe, quadPlan(p), c.quad)
+		if !quadPlan(p) {
+			t.Errorf("%g V/div: no one-channel mode", vdiv)
 		}
 	}
 }

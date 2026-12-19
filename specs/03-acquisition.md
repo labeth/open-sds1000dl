@@ -23,10 +23,10 @@ vendor app feeds that channel to all four cores:
 - the second encode clock moves from 180° to 90° (spec 02 §2.4).
 
 The four cores then sample a quarter period apart: 2 ns at 125 MHz, 500 MS/s. Outside that mode
-each channel has its own two cores. The open firmware runs the mode only in the sensitive range
-(≤ 200 mV/div at the BNC): in the attenuated range the same routing lowered the level about 25× on
-the SDS1000CML+ bench (its spec 06 §3), so from 500 mV/div up one channel samples at the two-channel
-rate until the relay pattern for that range is known. The core order and the sample packing in this mode are
+each channel has its own two cores. The mode runs in both ranges: the shared front end gives both
+channel bytes the shown channel's range, and on the SDS1000CML+ bench (its spec 06 §3) that routing
+carried the full level at 0.5, 1 and 2 V/div as in the sensitive range (an early reading 25× low
+came from a 0.33 V signal and a marginal trigger level). The core order and the sample packing in this mode are
 confirmed in bring-up check B4.
 
 Per-core offset and gain mismatch is corrected the CML+ way (the interleave calibration of

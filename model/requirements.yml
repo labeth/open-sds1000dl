@@ -3817,8 +3817,8 @@ requirements:
     the screen shows DONE after the run.
 - id: REQ-SDS-293
   title: One-channel 500 MS/s mode
-  text: The instrument shall sample a lone real-time channel set to 50 ns/div or faster within 200 mV/div at the
-    input on all four converter cores a quarter encode period apart.
+  text: The instrument shall sample a lone real-time channel set to 50 ns/div or faster on all four converter cores
+    a quarter encode period apart.
   status: implemented
   realizes:
   - CAP-SDS-ACQUISITION
@@ -3835,7 +3835,8 @@ requirements:
   - test
   verificationCriteria: the front end's simulation against four modelled converters gives each word four samples a
     quarter period apart in the mode and the two channels' samples outside it; one channel at 50 ns/div plans half
-    the sample interval and twice the record, a slower timebase, two channels or equivalent time do not; the arm
+    the sample interval and twice the record at every V/div, a slower timebase, two channels or equivalent time do
+    not; the arm
     sets register 15 bit 10 only on a change and a record of the mode reads four samples a word; the relay word sets
     spec 06 section 5's bits and the other path mirrors the shown channel's detent, gain and offset, restored at the
     mode's end; the offsets of four modelled cores are recovered to a tenth of a code.
