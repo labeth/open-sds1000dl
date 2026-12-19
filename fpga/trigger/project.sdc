@@ -20,3 +20,7 @@ set_false_path -from [get_registers {precision_enable}] -to [get_registers {*pre
 # Common precision reset asserts asynchronously. The config-domain shift
 # registers release locally over three clocks; only the reset source is cut.
 set_false_path -from [get_registers {precision_enable}] -to [get_registers {*precision*enable_s[*] *precision*pack_enable[*]}]
+# The SDS1000DL+'s E4 encode clock (dl_frontend.v dl_encsel): the global clock
+# control block passes either the 180 degree clock or the 90 degree one, never
+# both, and neither clock reaches any other register: no path runs between them.
+set_clock_groups -logically_exclusive -group [get_clocks {pll|pll|auto_generated|pll1|clk[1]}] -group [get_clocks {pll|pll|auto_generated|pll1|clk[3]}]

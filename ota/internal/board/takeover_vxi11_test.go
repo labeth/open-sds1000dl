@@ -45,7 +45,6 @@ import (
 
 // ---- fake gpmc reader (behind the gpmcReader seam) --------------------------
 
-// TRLC-LINKS: REQ-SDS-027
 type fakeGpmc struct {
 	version  uint16 // what 0x12 reads
 	idle     bool   // frozen fill counter when true
@@ -55,10 +54,8 @@ type fakeGpmc struct {
 	sawStopAtVerify []bool // per VerifyVersion call: had the instrument received STOP yet?
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) OK() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) VerifyVersion() (uint16, bool) {
 	g.mu.Lock()
 	if g.stopSeen != nil {
@@ -72,7 +69,6 @@ func (g *fakeGpmc) VerifyVersion() (uint16, bool) {
 // byte is the known one, the high byte stands for the unknown rest.
 const dlPlusVersion = 0x5a31
 
-// TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) FillFrozen(_ int, _ time.Duration) (bool, []uint16, error) {
 	if g.idle {
 		return true, []uint16{42, 42, 42, 42}, nil
@@ -80,10 +76,8 @@ func (g *fakeGpmc) FillFrozen(_ int, _ time.Duration) (bool, []uint16, error) {
 	return false, []uint16{1, 2}, nil
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) Read(_ uint8, _ uint16) (uint16, error) { return 0x008a, nil }
 
-// TRLC-LINKS: REQ-SDS-027
 func (g *fakeGpmc) verifiedAfterStop() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -99,7 +93,6 @@ const (
 	vxDestroyLink = 23
 )
 
-// TRLC-LINKS: REQ-SDS-027
 type fakeInstr struct {
 	pmLn, coreLn net.Listener
 	corePort     uint32
@@ -110,7 +103,6 @@ type fakeInstr struct {
 	got []string
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func vxReadRecord(c net.Conn) ([]byte, error) {
 	var rm [4]byte
 	if _, err := io.ReadFull(c, rm[:]); err != nil {
@@ -121,14 +113,12 @@ func vxReadRecord(c net.Conn) ([]byte, error) {
 	return buf, err
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func vxWriteRecord(c net.Conn, body []byte) {
 	var rm [4]byte
 	binary.BigEndian.PutUint32(rm[:], 0x80000000|uint32(len(body)))
 	_, _ = c.Write(append(rm[:], body...))
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func vxAcceptedReply(xid uint32, result []byte) []byte {
 	b := make([]byte, 24)
 	binary.BigEndian.PutUint32(b[0:], xid)
@@ -137,7 +127,6 @@ func vxAcceptedReply(xid uint32, result []byte) []byte {
 	return append(b, result...)
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func newFakeInstr(t *testing.T, readReply string, onCmd func(string)) *fakeInstr {
 	t.Helper()
 	pm, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -160,17 +149,14 @@ func newFakeInstr(t *testing.T, readReply string, onCmd func(string)) *fakeInstr
 	return f
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func (f *fakeInstr) pmAddr() string { return f.pmLn.Addr().String() }
 
-// TRLC-LINKS: REQ-SDS-027
 func (f *fakeInstr) cmds() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.got...)
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func (f *fakeInstr) servePortmap() {
 	for {
 		c, err := f.pmLn.Accept()
@@ -192,7 +178,6 @@ func (f *fakeInstr) servePortmap() {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func (f *fakeInstr) serveCore() {
 	for {
 		c, err := f.coreLn.Accept()
@@ -246,7 +231,6 @@ func (f *fakeInstr) serveCore() {
 
 // ---- seam swaps --------------------------------------------------------------
 
-// TRLC-LINKS: REQ-SDS-027
 func swapVxiDial(t *testing.T, fn func(string, time.Duration) (*vxi11.Client, error)) {
 	t.Helper()
 	old := vxi11Dial
@@ -257,7 +241,6 @@ func swapVxiDial(t *testing.T, fn func(string, time.Duration) (*vxi11.Client, er
 // dialFake routes factoryStop's fixed 127.0.0.1:111 portmapper dial to the
 // fake instrument, asserting the production host is loopback (the factory
 // SCPI service is only ever local).
-// TRLC-LINKS: REQ-SDS-027
 func dialFake(t *testing.T, f *fakeInstr) {
 	t.Helper()
 	swapVxiDial(t, func(host string, timeout time.Duration) (*vxi11.Client, error) {
@@ -268,7 +251,6 @@ func dialFake(t *testing.T, f *fakeInstr) {
 	})
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func swapIdleTimeout(t *testing.T, d time.Duration) {
 	t.Helper()
 	old := takeoverIdleTimeout
@@ -277,7 +259,6 @@ func swapIdleTimeout(t *testing.T, d time.Duration) {
 }
 
 // captureReassert replaces the async network re-assert with a recorder.
-// TRLC-LINKS: REQ-SDS-027
 func captureReassert(t *testing.T) chan []string {
 	t.Helper()
 	ch := make(chan []string, 1)
@@ -292,7 +273,6 @@ func captureReassert(t *testing.T) chan []string {
 // takeoverAgent builds an agent whose Gpmc node is a temp file this process
 // has open (so New discovers a genuinely inherited fd) and whose watchdog is
 // a plain writable temp file (Acquire arms instantly).
-// TRLC-LINKS: REQ-SDS-027
 func takeoverAgent(t *testing.T, g *fakeGpmc) (*agent.Agent, *Board, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -336,7 +316,6 @@ func takeoverAgent(t *testing.T, g *fakeGpmc) (*agent.Agent, *Board, string) {
 // node and (b) is NOT our descendant — `sh -c '... &'` orphans the sleep when
 // sh exits — exactly the shape factoryCandidates must pick up and killFactory
 // must kill. Returns once factoryCandidates actually reports it.
-// TRLC-LINKS: REQ-SDS-027
 func spawnGpmcHolder(t *testing.T, b *Board, path string) int {
 	t.Helper()
 	out, err := exec.CommandContext(t.Context(), "/bin/sh", "-c",
@@ -364,7 +343,6 @@ func spawnGpmcHolder(t *testing.T, b *Board, path string) int {
 	return 0
 }
 
-// TRLC-LINKS: REQ-SDS-027
 func stepIdx(steps []string, sub string) int {
 	for i, s := range steps {
 		if strings.Contains(s, sub) {

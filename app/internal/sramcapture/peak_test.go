@@ -15,7 +15,6 @@ type peakBus struct {
 	mark uint16
 }
 
-// TRLC-LINKS: REQ-SDS-010
 func (b peakBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 {
 		switch r := b.staged[18]; s {

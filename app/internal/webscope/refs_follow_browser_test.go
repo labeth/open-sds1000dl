@@ -14,7 +14,6 @@ import (
 // framedRig is the remote rig whose engine serves a square on C1 and a
 // slower one on C2 at any timebase, the panel's frame source too, so the
 // panel stores references and runs AUTO on them.
-// TRLC-LINKS: REQ-SDS-227
 func framedRig(t *testing.T) *remoteRig {
 	t.Helper()
 	const n = 2048

@@ -22,7 +22,7 @@ func recordContent(m sramcapture.Metadata) sample.ContentSet {
 	if m.PeakPairs {
 		return sample.ContentSetOf(sample.PeakPairs)
 	}
-	if m.SamplesPerWord == 2 && m.FractionBits == 0 {
+	if m.SamplesPerWord >= 2 && m.FractionBits == 0 {
 		return sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs)
 	}
 	return sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)

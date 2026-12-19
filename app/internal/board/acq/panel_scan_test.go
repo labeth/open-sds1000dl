@@ -9,7 +9,6 @@ import (
 // Frames captured on the instrument (ADR-PANEL-SERIAL-SCAN).
 var panelIdle = [4]uint16{0xfdfc, 0xffff, 0xfcff, 0xffff}
 
-// TRLC-LINKS: REQ-SDS-022
 func withBitLow(w [4]uint16, bit int) [4]uint16 {
 	w[bit/16] &^= 1 << uint(bit%16)
 	return w

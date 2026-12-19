@@ -24,7 +24,6 @@ import (
 
 // wordsScope is a scope whose digital stream a page decodes: two chunks of
 // LIN's quiet line and a byte, the second after lost words.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 type wordsScope struct {
 	*fakeScope
 	mu       sync.Mutex
@@ -36,7 +35,6 @@ type wordsScope struct {
 	released int
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (s *wordsScope) ReadClientWords(seq uint64, _ int, wait time.Duration, dst []engine.ClientChunk) (engine.ClientWords, func()) {
 	s.mu.Lock()
 	s.asked = append(s.asked, seq)
@@ -58,7 +56,6 @@ func (s *wordsScope) ReadClientWords(seq uint64, _ int, wait time.Duration, dst 
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (s *wordsScope) PostClientFrames(b []byte) error {
 	// the frames' layout walked as the engine reads them (engine's tests
 	// hold what it makes of them)
@@ -210,7 +207,6 @@ type benchWords struct {
 	enc []byte
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (s *benchWords) ReadClientWords(seq uint64, limit int, _ time.Duration, dst []engine.ClientChunk) (engine.ClientWords, func()) {
 	cw := engine.ClientWords{Info: engine.ClientStreamInfo{Session: 1, Proto: "swd", Lines: 2, Mask: 0xFFFFFFFF, Active: true}, Next: seq + 16}
 	n := min(limit>>16, len(s.enc)>>16)
@@ -221,7 +217,6 @@ func (s *benchWords) ReadClientWords(seq uint64, limit int, _ time.Duration, dst
 	return cw, func() {}
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (s *benchWords) PostClientFrames([]byte) error { return nil }
 
 // BenchmarkStreamWordsHTTP is the scope's cost of serving a page the
@@ -250,13 +245,10 @@ func BenchmarkStreamWordsHTTP(b *testing.B) {
 // discardRW is a response writer that drops the body: the handler's own cost.
 type discardRW struct{ h http.Header }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (d *discardRW) Header() http.Header { return d.h }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (d *discardRW) Write(b []byte) (int, error) { return len(b), nil }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (d *discardRW) WriteHeader(int) {}
 
 // BenchmarkStreamWordsHandler is the handler's own cost of a megabyte reply,

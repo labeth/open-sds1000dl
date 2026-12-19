@@ -19,7 +19,6 @@ type contextFPGAStackScope struct {
 	seen context.Context //nolint:containedctx // the fake keeps the context the handler passed, for the test to inspect
 }
 
-// TRLC-LINKS: REQ-SDS-141
 func (f *contextFPGAStackScope) FPGAStack(ctx context.Context, _ engine.FPGAStackRequest) (engine.FPGAStackResult, error) {
 	f.seen = ctx
 	return engine.FPGAStackResult{}, nil

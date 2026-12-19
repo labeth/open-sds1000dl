@@ -7,8 +7,8 @@ built on [open-dso-core](https://github.com/labeth/open-dso-core) as a member of
 two of its five converters, no external SRAM and a vendor application that has no USB start hook
 before version 6.02.01.10R2.
 
-**Stage: first firmware under development, private.** The board-support package is being ported
-from open-sds1000cml. **It has not run on a DL+ yet.** What this page says works has been shown on
+**Stage: release candidates (v0.x prereleases) for testing on a DL+.** The board-support package is
+ported from open-sds1000cml. **It has not run on a DL+ yet**: testers with a DL+ are wanted. What this page says works has been shown on
 the SDS1102CML+ bench, not on this board; the DL+ differences are written down in
 [`specs/`](specs/) from the vendor DL+ application and are confirmed one by one by the bring-up
 checks of [`specs/14-bring-up.md`](specs/14-bring-up.md). The build order is in

@@ -13,7 +13,6 @@ import (
 // snapsOf samples a signal at n random instants, as the fabric's snapshots
 // do: core (p, ch) reads sig(t + its sampling phase) plus noise, held cores
 // read their held code.
-// TRLC-LINKS: REQ-SDS-231
 func snapsOf(n int, seed int64, noise float64, sig func(t float64) float64, held map[int]uint8) [][10]uint8 {
 	r := rand.New(rand.NewSource(seed))
 	out := make([][10]uint8, n)
@@ -31,7 +30,6 @@ func snapsOf(n int, seed int64, noise float64, sig func(t float64) float64, held
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-231
 func adcSquare(t float64) float64 {
 	if math.Mod(t*1e4, 1) < .5 {
 		return 90

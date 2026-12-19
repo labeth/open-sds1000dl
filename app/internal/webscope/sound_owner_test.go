@@ -28,7 +28,6 @@ import (
 // ownerScope is a scope with an audio stream behind the real panel: the
 // panel's engine and the server's, its lease kept as an expiry (0 ends it)
 // and every lease counted.
-// TRLC-LINKS: REQ-SDS-277
 type ownerScope struct {
 	*panelScope
 	snd    *soundScope
@@ -37,7 +36,6 @@ type ownerScope struct {
 	leases int
 }
 
-// TRLC-LINKS: REQ-SDS-277
 func (o *ownerScope) LeaseSound(d time.Duration) {
 	o.lmu.Lock()
 	defer o.lmu.Unlock()
@@ -50,31 +48,26 @@ func (o *ownerScope) LeaseSound(d time.Duration) {
 }
 
 // leased reports the lease running and the leases taken so far.
-// TRLC-LINKS: REQ-SDS-277
 func (o *ownerScope) leased() (bool, int) {
 	o.lmu.Lock()
 	defer o.lmu.Unlock()
 	return time.Now().Before(o.until), o.leases
 }
 
-// TRLC-LINKS: REQ-SDS-277
 func (o *ownerScope) SoundInfo() engine.SoundInfo {
 	on, _ := o.leased()
 	return engine.SoundInfo{State: "streaming", Active: on, RateHz: o.snd.fs, Next: o.snd.nextOrd(), Mode: "live"}
 }
 
-// TRLC-LINKS: REQ-SDS-277
 func (o *ownerScope) SoundRead(from uint64, n int, q1, q2 []uint16) engine.SoundBlock {
 	return o.snd.SoundRead(from, n, q1, q2)
 }
 
-// TRLC-LINKS: REQ-SDS-277
 func (o *ownerScope) SoundWait(after uint64, timeout time.Duration) uint64 {
 	return o.snd.SoundWait(after, timeout)
 }
 
 // newOwnerScope is the scope, the running panel and the server.
-// TRLC-LINKS: REQ-SDS-277
 func newOwnerScope(t *testing.T) (*ownerScope, *panel.Controller, *Server, func()) {
 	t.Helper()
 	gen := func() *sample.Frame {
@@ -96,7 +89,6 @@ func newOwnerScope(t *testing.T) (*ownerScope, *panel.Controller, *Server, func(
 }
 
 // soundBinHead reads a /api/sound.bin reply's header.
-// TRLC-LINKS: REQ-SDS-277
 func soundBinHead(t *testing.T, h http.Handler, url string) wire.SoundBinHeader {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -114,7 +106,6 @@ func soundBinHead(t *testing.T, h http.Handler, url string) wire.SoundBinHeader 
 }
 
 // soundJSON runs /api/sound and returns its report.
-// TRLC-LINKS: REQ-SDS-277
 func soundJSON(t *testing.T, h http.Handler, method, url, body string) map[string]any {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -131,7 +122,6 @@ func soundJSON(t *testing.T, h http.Handler, method, url, body string) map[strin
 }
 
 // waitFor polls cond for up to two seconds.
-// TRLC-LINKS: REQ-SDS-277
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	for end := time.Now().Add(2 * time.Second); !cond(); {
@@ -202,7 +192,6 @@ func TestSoundOwnerBrowser(t *testing.T) {
 	o, _, s, done := newOwnerScope(t)
 	defer done()
 	mux := http.NewServeMux()
-	// TRLC-LINKS: REQ-SDS-277
 	mux.HandleFunc("/test/leases", func(w http.ResponseWriter, _ *http.Request) {
 		on, n := o.leased()
 		_, _ = io.WriteString(w, fmt.Sprintf(`{"on":%v,"n":%d}`, on, n))

@@ -13,7 +13,6 @@ import (
 // nSTATUS drops on an nCONFIG-low write and rises statusAfter reads later;
 // CONF_DONE asserts doneAfter reads after the port is parked following a
 // complete shift (never when doneNever).
-// TRLC-LINKS: REQ-SDS-005, REQ-SDS-092
 type fakePort struct {
 	writes      []uint16
 	reads       int
@@ -32,7 +31,6 @@ type fakePort struct {
 	confDone    bool
 }
 
-// TRLC-LINKS: REQ-SDS-005
 func (f *fakePort) WriteCfg(v uint16) error {
 	f.writes = append(f.writes, v)
 	if f.writeErrAt > 0 && len(f.writes) == f.writeErrAt {
@@ -64,7 +62,6 @@ func (f *fakePort) WriteCfg(v uint16) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-005
 func (f *fakePort) ReadCfg() (uint16, error) {
 	f.reads++
 	var v uint16
@@ -89,7 +86,6 @@ func (f *fakePort) ReadCfg() (uint16, error) {
 
 // dataBits reconstructs the bytes shifted in: DATA0 sampled at every DCLK
 // rising edge, MSB-first, between the nCONFIG release and the park.
-// TRLC-LINKS: REQ-SDS-005
 func (f *fakePort) dataBits() []byte {
 	var out []byte
 	var cur byte
@@ -118,7 +114,6 @@ func (f *fakePort) dataBits() []byte {
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-005
 func fastOpts() Options {
 	return Options{
 		AllowAnyLen: true,
@@ -159,7 +154,6 @@ func TestTransferProgressReportsWrittenBytes(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-092
 func container(hdr []byte, n int) []byte {
 	b := make([]byte, n)
 	for i := range b {

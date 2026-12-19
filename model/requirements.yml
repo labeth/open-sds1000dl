@@ -1248,12 +1248,14 @@ requirements:
 - id: REQ-SDS-074
   title: Interleave calibration phase
   text: The instrument shall apply interleave correction only with valid record-phase metadata.
-  status: approved
+  status: implemented
   realizes:
   - CAP-SDS-ANALOG-FRONT-END
   category: functional
   sourceRefs:
+  - CODE-APP-INTERNAL-BOARD-ACQ-CONDITION-GO
   - CODE-APP-INTERNAL-BOARD-ACQ-INTERLEAVE-CAL-GO
+  - CODE-APP-INTERNAL-SRAMCAPTURE-CAPTURE-GO
   appliesTo:
   - FU-APP-ENGINE
   verificationMethods:
@@ -1262,11 +1264,13 @@ requirements:
   verificationCriteria: Demonstrate acceptance only with valid record-phase metadata and rejection or bypass
     when that metadata is absent or invalid. Existing fingerprint-rotation tests do not establish this condition;
     physical aperture qualification is separate.
-  notes: 'Unmet metadata obligation. The legacy interleave calibration infers a joint five-phase rotation from sample
-    statistics and applies bounded fingerprint guards; no record-phase metadata enters that function. Passing
-    rotation and range tests characterize this heuristic, not satisfaction of this requirement. The
-    heuristic runs by default with a built-in offset calibration (ADR-INTERLEAVE-OFFSET-DEFAULT); the
-    requirement remains unmet.'
+  notes: 'On the SDS1000DL+ the record phase is the FPGA word layout (dl_frontend.v: the earlier sample of each
+    word from E3, the later from E4), and a record says it holds that layout through its metadata: interleaved,
+    the rate register read back as two cores a channel (the arm refuses another rate), raw words of two samples
+    a channel. Only such a record (phaseKnown) feeds the live offset measurement and is corrected, in core
+    order without a fingerprint; a decimated, one-channel or unconfirmed record is left as read. The CML+''s
+    fingerprint-rotation path stays in the code for a fixed table but the app installs only the live
+    calibration.'
 - id: REQ-SDS-081
   title: CPU-visible DMA
   text: The instrument shall make DMA output coherent before CPU consumers validate or publish samples.
@@ -3725,7 +3729,8 @@ requirements:
     took every step and runs on, the configuration port reads the configured fabric and the factory FPGA image is an
     EP4CE10's, stop the factory app, load the probe image without and with the weak pull-ups, and judge from the
     census of every FPGA ball which converter cores, channel front ends and clocks of the SDS1102CML+'s population
-    are present, absent or partial.
+    are present, absent or partial; the probe image drives only the encode legs of pairs E3 and E4, the SDS1000DL+'s
+    converters, and never the SRAM's balls.
   status: implemented
   realizes:
   - CAP-SDS-DIAGNOSTICS
@@ -3743,10 +3748,11 @@ requirements:
   - FU-RTL-PROBE
   verificationMethods:
   - test
-  verificationCriteria: on an SDS1102CML+ booted cold under the factory firmware, every converter core, both front
-    ends, the reference clock and the encode PLL are judged present; a modelled board without a converter pair, a
-    front end or with a driven unused ball is judged so; the probe image's simulation counts a ball's edges and high
-    time and keeps every leg off until turned on.
+  verificationCriteria: on an SDS1102CML+ booted cold under the factory firmware (its census converted to the DL+
+    probe's layout), the cores of pairs E3 and E4, both front ends, the reference clock and the encode PLL are judged
+    present and the pairs the probe does not clock not fitted; a modelled board without a converter pair, a front
+    end or with a driven unused ball is judged so; the probe image's simulation counts a ball's edges and high time
+    and keeps every leg off until turned on.
   notes: The probe image drives the ARM bus only during a read and each encode leg only when the host turns it on.
     The loads are volatile; the factory firmware comes back at the next power-on.
 - id: REQ-SDS-289
@@ -3796,8 +3802,8 @@ requirements:
     sampled in equivalent time by captures triggered asynchronously by the comparator.
 - id: REQ-SDS-291
   title: Diagnostics memory, panel and processor tests
-  text: The instrument shall, from the diagnostics stick's takeover stage, judge whether the SRAM stores every word
-    through its address counter, whether the front panel's key chain answers and its key interrupt reaches the
+  text: The instrument shall, from the diagnostics stick's takeover stage, report the SRAM not fitted (the SDS1000DL+
+    has none), judge whether the front panel's key chain answers and its key interrupt reaches the
     processor, which FPGA balls the processor's gpio113 and eHRPWM outputs reach, and which of the SDS1102CML+'s
     processor devices are missing or extra, and light the panel LEDs one by one.
   status: implemented
@@ -3833,3 +3839,33 @@ requirements:
   - test
   verificationCriteria: the DONE screen draws its word white on green over the whole framebuffer page; on an SDS1102CML+
     the screen shows DONE after the run.
+- id: REQ-SDS-293
+  title: One-channel 500 MS/s mode
+  text: The instrument shall sample a lone real-time channel at 50 ns/div or faster on all four converter cores a
+    quarter encode period apart.
+  status: implemented
+  realizes:
+  - CAP-SDS-ACQUISITION
+  category: functional
+  sourceRefs:
+  - CODE-APP-INTERNAL-BOARD-ACQ-QUAD-GO
+  - CODE-APP-INTERNAL-ANALOG-FRONTEND-GO
+  - CODE-APP-INTERNAL-SRAMCAPTURE-CAPTURE-GO
+  - CODE-FPGA-COMMON-DL-FRONTEND-V
+  - CODE-FPGA-COMMON-TOP-V
+  appliesTo:
+  - FU-APP-ENGINE
+  - FU-RTL-ACQ-SRAM-INTERLEAVE
+  verificationMethods:
+  - test
+  verificationCriteria: the front end's simulation against four modelled converters gives each word four samples a
+    quarter period apart in the mode and the two channels' samples outside it; one channel at 50 ns/div plans half
+    the sample interval and twice the record, a slower timebase, two channels or equivalent time do not; the arm
+    sets register 15 bit 10 only on a change and a record of the mode reads four samples a word; the relay word sets
+    spec 06 section 5's bits and the other path mirrors the shown channel's detent, gain and offset, restored at the
+    mode's end; the offsets of four modelled cores are recovered to a tenth of a code.
+  notes: The relay word routes the channel to the other channel's converters and the second encode clock moves from
+    180 to 90 degrees; the record holds twice the two-channel rate and length, and the four cores' offsets are
+    measured and corrected from its own records. The routing, the core order and the converters' output delay the
+    word pairing assumes are confirmed in bring-up check B4 (both channels on first, then one); Board.SetOneChannelMode
+    turns the mode off.

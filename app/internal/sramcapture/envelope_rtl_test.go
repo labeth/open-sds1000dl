@@ -17,7 +17,6 @@ import (
 // envelopeReference reduces words (after skip words) into the buffer entries
 // the RTL writes: raw buckets pair up as {bucket 2j+1, bucket 2j}; a Q8.8
 // bucket is {maxima, minima}. bucket and skip count words, both even.
-// TRLC-LINKS: REQ-SDS-010
 func envelopeReference(words []uint32, skip, bucket int, q8 bool) [][2]uint32 {
 	words = words[skip:]
 	var per []uint32

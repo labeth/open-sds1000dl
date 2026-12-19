@@ -20,19 +20,18 @@ import (
 // the acquisition images' levels; drive the panel's load and clock low and
 // F1 high; scan the panel chain once; pulse F1 low.
 const (
-	prCtl       = 0x19
-	ctlOthers   = 1 << 0
-	ctlPanel    = 1 << 1
-	ctlScan     = 1 << 2
-	ctlPulseF1  = 1 << 3
-	prSRAMStart = 0x1a
-	stScan      = 1 << 2
-	stSRAMRun   = 1 << 3
-	stSRAMDone  = 1 << 4
+	prCtl      = 0x19
+	ctlOthers  = 1 << 0
+	ctlPanel   = 1 << 1
+	ctlScan    = 1 << 2
+	ctlPulseF1 = 1 << 3
+	stScan     = 1 << 2
 )
 
-// SRAMResult is the probe image's SRAM test: every word written and read
-// back through the address counter.
+// SRAMResult is the CML+ probe image's SRAM test: every word written and
+// read back through the address counter. The SDS1000DL+ has no SRAM: its
+// result carries only the reason (takeover.go), and a recorded CML+ run's
+// is still judged.
 type SRAMResult struct {
 	Checked      uint32 `json:"words_checked"`
 	PatternError uint32 `json:"words_breaking_the_pattern"`
@@ -40,41 +39,6 @@ type SRAMResult struct {
 	BadBits      uint32 `json:"data_bits_ever_wrong"`
 	First        uint32 `json:"first_word"`
 	Error        string `json:"error,omitempty"`
-}
-
-// sramTest runs the probe image's SRAM test and reads its counts.
-// TRLC-LINKS: REQ-SDS-291
-func (p *probe) sramTest() SRAMResult {
-	var r SRAMResult
-	if err := p.b.Write(planeCS1, prSRAMStart, 1); err != nil {
-		r.Error = err.Error()
-		return r
-	}
-	p.sleep(50 * time.Millisecond)
-	done := false
-	for range 200 {
-		v, err := p.b.Read(planeCS1, prStatus)
-		if err == nil && v&stSRAMRun == 0 && v&stSRAMDone != 0 {
-			done = true
-			break
-		}
-		p.sleep(5 * time.Millisecond)
-	}
-	if !done {
-		r.Error = "the SRAM test did not end"
-		return r
-	}
-	read32 := func(lo uint16, hiBits int) uint32 {
-		a, _ := p.b.Read(planeCS1, lo)
-		b, _ := p.b.Read(planeCS1, lo+1)
-		return uint32(a) | uint32(b&(1<<hiBits-1))<<16
-	}
-	r.PatternError, r.CountError = read32(0x48, 8), read32(0x4a, 8)
-	r.BadBits, r.Checked = read32(0x4c, 16), read32(0x4e, 8)
-	lo, _ := p.b.Read(planeCS1, 0x1b)
-	hi, _ := p.b.Read(planeCS1, 0x1c)
-	r.First = uint32(lo) | uint32(hi)<<16
-	return r
 }
 
 // PanelResult is the key chain's scan and the key interrupt.

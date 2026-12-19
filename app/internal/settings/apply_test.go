@@ -21,13 +21,10 @@ import (
 
 // nullSPI satisfies analog.Transport so the real FrontEnd (with its per-tier
 // offset law, ladder and emit tracking) runs against no hardware.
-// TRLC-LINKS: REQ-SDS-072
 type nullSPI struct{ relays, gains int }
 
-// TRLC-LINKS: REQ-SDS-072
 func (n *nullSPI) WriteRelay(_ uint32) error { n.relays++; return nil }
 
-// TRLC-LINKS: REQ-SDS-072
 func (n *nullSPI) WriteGain(_, _ uint8) error { n.gains++; return nil }
 
 // fixtureAnalog projects the real front end's changes as the app's controls do.
@@ -323,7 +320,6 @@ func TestApplyNilOwners(t *testing.T) {
 	_ = core.Collect(nil, nil, nil, nil)
 }
 
-// TRLC-LINKS: REQ-SDS-072
 func sampleValid() settings.Settings {
 	return settings.Settings{
 		Version: settings.Version,

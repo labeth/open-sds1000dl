@@ -75,10 +75,8 @@ type arincHost struct {
 	aux uint32
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (h arincHost) arincAux() uint32 { return h.aux }
 
-// TRLC-LINKS: REQ-SDS-013
 func (h arincHost) planSerial(c *sramcapture.Config, serial SerialParams, fallbackNormal bool) {
 	h.board().PlanSerial(c, serial, fallbackNormal, h.aux)
 }

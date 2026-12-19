@@ -1,5 +1,7 @@
 # The probe image's census balls, index order: every ball the board can connect to the FPGA but the
-# ARM bus (GPMC), its clock (C2) and the encode legs, which the image drives. ball, name, group.
+# ARM bus (GPMC), its clock (C2) and the encode legs of pairs E3 and E4, which the image drives (the
+# SDS1000DL+ build: spec 12 §4). Names are the SDS1102CML+'s. ball, name, group. The encode legs of
+# the pairs the DL+ does not fit (E1, E2, E5) are census balls (group enc), never driven.
 # The last ball, M2, is the 100 MHz reference: the image's mclk_in, which also clocks the encode PLL.
 # The clock inputs (clkin) take no weak pull-up in the pull-up build.
 G11 E1.CH1.b0 adc
@@ -135,6 +137,12 @@ J15 unused.J15 unused
 K6 unused.K6 unused
 L6 unused.L6 unused
 P6 unused.P6 unused
+K8 E1.enc_p enc
+M8 E1.enc_n enc
+C14 E2.enc_p enc
+D14 E2.enc_n enc
+K10 E5.enc_p enc
+L9 E5.enc_n enc
 E1 clkin.E1 clkin
 E15 clkin.E15 clkin
 E16 clkin.E16 clkin

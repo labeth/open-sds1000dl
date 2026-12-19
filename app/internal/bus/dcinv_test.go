@@ -24,7 +24,6 @@ func TestDcinvEmbedded(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-081
 func fakeEnv(present map[string]bool, devices string) (dcinvEnv, *[]string) {
 	log := []string{}
 	e := dcinvEnv{

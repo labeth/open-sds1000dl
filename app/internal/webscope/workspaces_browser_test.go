@@ -28,7 +28,6 @@ import (
 // average mode behaves like the deep-memory path: each capture names its
 // progress ("block average k/N") and SINGLE completes on the full block; without
 // it SINGLE stops after one capture, as on the fast path.
-// TRLC-LINKS: REQ-SDS-219
 type wsScope struct {
 	*fuzzScope
 	sig     func(seq uint64) (c1, c2 []uint8)
@@ -39,12 +38,10 @@ type wsScope struct {
 	calls   []string
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func newWsScope(sig func(seq uint64) (c1, c2 []uint8), sampleS float64) *wsScope {
 	return &wsScope{fuzzScope: newFuzzScope(), sig: sig, sampleS: sampleS}
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) note(format string, a ...any) {
 	w.cmu.Lock()
 	w.calls = append(w.calls, fmt.Sprintf(format, a...))
@@ -52,7 +49,6 @@ func (w *wsScope) note(format string, a ...any) {
 }
 
 // Calls returns the recorded control calls in order.
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) Calls() []string {
 	w.cmu.Lock()
 	defer w.cmu.Unlock()
@@ -61,7 +57,6 @@ func (w *wsScope) Calls() []string {
 
 // WithFrame advances while running; SINGLE stops after one capture, or after a
 // full block in block-average mode.
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) WithFrame(fn func(*sample.Frame)) {
 	z := w.fuzzScope
 	z.mu.Lock()
@@ -96,7 +91,6 @@ func (w *wsScope) WithFrame(fn func(*sample.Frame)) {
 	fn(f)
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetAcqMode(m int) {
 	w.note("acqmode %d", m)
 	w.fuzzScope.SetAcqMode(m)
@@ -105,7 +99,6 @@ func (w *wsScope) SetAcqMode(m int) {
 	w.mu.Unlock()
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetAvgCount(n int) {
 	w.note("avgcount %d", n)
 	w.fuzzScope.SetAvgCount(n)
@@ -114,16 +107,12 @@ func (w *wsScope) SetAvgCount(n int) {
 	w.mu.Unlock()
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetSingle() { w.note("single"); w.fuzzScope.SetSingle() }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetNorm(on bool) { w.note("norm %t", on); w.fuzzScope.SetNorm(on) }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetRunning(on bool) { w.note("run %t", on); w.fuzzScope.SetRunning(on) }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetMask(m *engine.Mask) {
 	if m != nil {
 		w.note("mask win=%d", len(m.Lo))
@@ -133,13 +122,10 @@ func (w *wsScope) SetMask(m *engine.Mask) {
 	w.fuzzScope.SetMask(m)
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetMaskMode(m int) { w.note("maskmode %d", m); w.fuzzScope.SetMaskMode(m) }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) ClearMaskFails() { w.note("maskclear"); w.fuzzScope.ClearMaskFails() }
 
-// TRLC-LINKS: REQ-SDS-219
 func (w *wsScope) SetSerialMode(m int) { w.note("serialmode %d", m); w.fuzzScope.SetSerialMode(m) }
 
 // ---- signals ----------------------------------------------------------------------
@@ -148,7 +134,6 @@ func (w *wsScope) SetSerialMode(m int) { w.note("serialmode %d", m); w.fuzzScope
 // from sample `start` with `gap` idle samples between messages until the
 // record ends, so the last message is cut by the record edge. Edges take eight
 // samples. C2 is flat.
-// TRLC-LINKS: REQ-SDS-214
 func uartSig(msg []byte, spb, start, gap int) func(uint64) ([]uint8, []uint8) {
 	lv := make([]float64, fuzzN)
 	for i := range lv {
@@ -191,7 +176,6 @@ func uartSig(msg []byte, spb, start, gap int) func(uint64) ([]uint8, []uint8) {
 // squareSig is a 50 % square of `period` samples on C1 (rising at the frame's
 // trigger point, mid-record) and a small sine on C2. With free set, every
 // capture lands at another phase: a signal that does not repeat.
-// TRLC-LINKS: REQ-SDS-216, REQ-SDS-218
 func squareSig(period int, free bool) func(uint64) ([]uint8, []uint8) {
 	c2 := make([]uint8, fuzzN)
 	for i := range c2 {
@@ -218,7 +202,6 @@ func squareSig(period int, free bool) func(uint64) ([]uint8, []uint8) {
 
 // wsDriver runs a node driver against the URLs and requires ALL PASS (SKIP
 // without node/Playwright; a failure under CI_REQUIRE_BROWSER=1).
-// TRLC-LINKS: REQ-SDS-219
 func wsDriver(t *testing.T, script string, urls ...string) {
 	t.Helper()
 	out, err := exec.CommandContext(t.Context(), "node", append([]string{script}, urls...)...).CombinedOutput()
@@ -235,13 +218,11 @@ func wsDriver(t *testing.T, script string, urls ...string) {
 }
 
 // wsSetups is a goroutine-safe setup store for the Setups popover test.
-// TRLC-LINKS: REQ-SDS-219
 type wsSetups struct {
 	mu              sync.Mutex
 	saved, recalled []int
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (f *wsSetups) SaveSetup(n int) error {
 	f.mu.Lock()
 	f.saved = append(f.saved, n)
@@ -249,7 +230,6 @@ func (f *wsSetups) SaveSetup(n int) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (f *wsSetups) RecallSetup(n int) error {
 	f.mu.Lock()
 	f.recalled = append(f.recalled, n)
@@ -258,7 +238,6 @@ func (f *wsSetups) RecallSetup(n int) error {
 }
 
 // SetupSlots: slot 20 holds a setup from the start, a saved slot another.
-// TRLC-LINKS: REQ-SDS-219
 func (f *wsSetups) SetupSlots() []wire.SetupSlot {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -4,8 +4,6 @@
 // the encode legs held low until turned on, the panel scan of a modelled key
 // chain, the key interrupt pulse and the other balls held at the images' levels.
 `timescale 1ns/1ps
-`define BALLS 140
-`define PULL 1'b1
 
 // The encode PLL, behaviourally: five 100 MHz phases, locked after a while.
 // TRLC-LINKS: REQ-SDS-288
@@ -16,14 +14,15 @@ endmodule
 
 // TRLC-LINKS: REQ-SDS-288
 module tb;
+ localparam integer BALLS=140; // the CML+ list's count; the pull-up build
  reg clk=0;always #10 clk=~clk;       // 50 MHz
  reg mclk=0;always #5 mclk=~mclk;     // 100 MHz
  reg fast=0;always #47 fast=~fast;    // 10.6 MHz, 50% high
  // The balls the probe can drive (112..122) are left to it and the panel model.
- reg [`BALLS-2:0] bv=0;
- wire [`BALLS-8:0] ball;
+ reg [BALLS-2:0] bv=0;
+ wire [BALLS-8:0] ball;
  genvar g;
- generate for(g=0;g<`BALLS-7;g=g+1)begin:bd
+ generate for(g=0;g<BALLS-7;g=g+1)begin:bd
   if(g<112 || g>122)begin:tb_driven assign ball[g]=bv[g];end
  end endgenerate
  // The key chain: J2 high loads it, each rising edge of F2 shifts it, J1 its bit 0.
@@ -32,12 +31,12 @@ module tb;
  assign ball[117]=shreg[0];
  wire nCS1,nOE,nWE;wire [6:0] sel;wire [15:0] d;wire [4:0] ep,en;
  gpmc_bfm host(.nCS1(nCS1),.nOE(nOE),.nWE(nWE),.sel(sel),.d(d));
- probe_top dut(.clk(clk),.mclk_in(mclk),.nCS1(nCS1),.nOE(nOE),.nWE(nWE),.sel(sel[6:2]),.gpmc_a2(sel[1]),.gpmc_b1(sel[0]),
-  .gpmc_d(d),.ball(ball),.clkin(bv[`BALLS-2:`BALLS-7]),.enc_p(ep),.enc_n(en));
+ probe_top #(.N(BALLS),.PULLED(1'b1)) dut(.clk(clk),.mclk_in(mclk),.nCS1(nCS1),.nOE(nOE),.nWE(nWE),.sel(sel[6:2]),.gpmc_a2(sel[1]),.gpmc_b1(sel[0]),
+  .gpmc_d(d),.ball(ball),.clkin(bv[BALLS-2:BALLS-7]),.enc_p(ep),.enc_n(en));
  // Ball 0 a 10.6 MHz clock, ball 1 held high, ball 2 held low, ball 3 toggled once.
  always @* bv[0]=fast;
  reg [15:0] v,lo,hi;
- localparam [7:0] NB=`BALLS;
+ localparam [7:0] NB=BALLS;
  integer edges,highs,k;
  initial begin
   bv[1]=1;bv[2]=0;bv[3]=0;
@@ -49,7 +48,7 @@ module tb;
   if(ep!==5'b0 || en!==5'b0)$fatal(1,"a leg runs while off");
   // A 20 us gate; channel 0 on ball 0, channel 1 on the reference (the last ball).
   host.write(7'h16,16'd1000);host.write(7'h17,16'd0);
-  host.write(7'h40,16'd0);host.write(7'h41,`BALLS-1);
+  host.write(7'h40,16'd0);host.write(7'h41,BALLS-1);
   host.write(7'h15,16'd1);
   #3000;bv[3]=1;
   k=0;v=1;

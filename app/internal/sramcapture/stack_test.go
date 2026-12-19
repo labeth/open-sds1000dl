@@ -30,12 +30,10 @@ type stackPortBus struct {
 	scannedWithoutGrant bool
 }
 
-// TRLC-LINKS: REQ-SDS-141
 func newStackPortBus() *stackPortBus {
 	return &stackPortBus{regs: map[uint16]uint16{}, hitsPerScan: 3}
 }
 
-// TRLC-LINKS: REQ-SDS-141
 func (f *stackPortBus) Read(plane uint8, s uint16) (uint16, error) {
 	if plane != 1 {
 		return 0, fmt.Errorf("plane %d", plane)
@@ -98,7 +96,6 @@ func (f *stackPortBus) Read(plane uint8, s uint16) (uint16, error) {
 	return 0, nil
 }
 
-// TRLC-LINKS: REQ-SDS-141
 func (f *stackPortBus) RawWrite(s, v uint16) error {
 	switch s {
 	case selStackGrant:

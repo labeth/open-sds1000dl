@@ -38,6 +38,7 @@ type condState struct {
 	respBW    float64
 	observe   func(c1, c2 []uint8)
 	armedPick bool // the armed capture's decimation picks
+	quad      quadEstimator
 }
 
 // SetInterleaveCalibration attaches the converters' calibration (nil:
@@ -78,6 +79,10 @@ func (b *Board) ConditionScratch() *[]uint16 { return &b.cond.scratch }
 // its role is used.
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-016, REQ-SDS-040
 func (b *Board) condition(m sramcapture.Metadata, w hal.Window, ww window, f *sample.Frame) {
+	if m.Quad {
+		b.conditionQuad(w.Role, ww.bucket, f)
+		return
+	}
 	switch r := w.Role; {
 	case r == sample.Main:
 		b.conditionMain(m, ww.bucket, f)
@@ -106,7 +111,7 @@ func (b *Board) conditionMain(m sramcapture.Metadata, bucket uint32, f *sample.F
 		if c.observe != nil {
 			c.observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
 		}
-		if c.cal != nil && !m.PeakPairs {
+		if c.cal != nil && !m.PeakPairs && phaseKnown(m) {
 			// the raw codes, before the calibration corrects them in place
 			c.cal.Observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
 		}
@@ -150,7 +155,7 @@ func (b *Board) conditionMain(m sramcapture.Metadata, bucket uint32, f *sample.F
 		OrderEnvelope(f.Codes8(0)[:n], f.Precision(0))
 		OrderEnvelope(f.Codes8(1)[:n], f.Precision(1))
 		f.Flags.Set(sample.Ordered, true)
-	case m.FractionBits == 0 && c.cal != nil:
+	case phaseKnown(m) && c.cal != nil:
 		b.calibrateRecord(f, q1, q2)
 	}
 }
@@ -173,6 +178,17 @@ func (b *Board) calibrateEnvelope(f *sample.Frame, m sramcapture.Metadata, bucke
 		cal.DebiasEnvelope(1, f.Codes8(1)[:f.Len()], f.Precision(1), len(f.Precision(1)) == f.Len() && m.FractionBits == 8)
 		f.Cond.Filter += "; converter offsets removed from the extremes"
 	}
+}
+
+// phaseKnown is whether record m's metadata places each sample on its
+// converter core: an interleaved record (its rate register read back as two
+// cores a channel, which the arm checks against the build) of raw words, two
+// samples a channel, the earlier on E3 and the later on E4 (dl_frontend.v's
+// layout). The interleave calibration corrects only such a record; a
+// decimated, one-channel or unconfirmed record is left as read.
+// TRLC-LINKS: REQ-SDS-074
+func phaseKnown(m sramcapture.Metadata) bool {
+	return m.Interleaved && !m.Quad && m.SamplesPerWord == 2 && m.Decimation <= 1 && m.FractionBits == 0
 }
 
 // calibrateRecord applies the converters' interleave calibration, the
@@ -207,7 +223,7 @@ func (b *Board) calibrateRecord(f *sample.Frame, q1, q2 []uint16) {
 // TRLC-LINKS: REQ-SDS-021, REQ-SDS-040
 func (b *Board) conditionEdge(m sramcapture.Metadata, f *sample.Frame) {
 	c := b.cond
-	if c.cal == nil || m.SamplesPerWord != 2 || m.FractionBits != 0 {
+	if c.cal == nil || !phaseKnown(m) {
 		return
 	}
 	n := f.Len()
@@ -236,7 +252,7 @@ func (b *Board) conditionView(m sramcapture.Metadata, bucket uint32, f *sample.F
 		OrderEnvelopeHead(f.Codes8(1), nil)
 		OrderEnvelope(f.Codes8(0), nil)
 		OrderEnvelope(f.Codes8(1), nil)
-	} else if c.cal != nil && m.FractionBits == 0 && n >= 2000 {
+	} else if c.cal != nil && phaseKnown(m) && n >= 2000 {
 		q1, q2 := b.viewQ8(n)
 		c.cal.Apply(f.Codes8(0), f.Codes8(1), q1, q2, c.scale, 1/m.SampleRateHz)
 	}

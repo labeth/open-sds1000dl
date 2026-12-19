@@ -10,7 +10,6 @@ import (
 
 // WaitRetained waits independently of the stream writer, then checks identity.
 // It rejects a later acquisition rather than attributing its raw data to this one.
-// TRLC-LINKS: REQ-SDS-013
 func (s *DecodedCapture) WaitRetained(ctx context.Context) (Metadata, error) {
 	for {
 		if err := ctx.Err(); err != nil {

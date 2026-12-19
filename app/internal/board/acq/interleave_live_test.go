@@ -219,7 +219,7 @@ func TestLiveOffsetFilterText(t *testing.T) {
 	rng := rand.New(rand.NewSource(5))
 	b := &Board{}
 	b.cond.cal = LiveInterleaveCalibration()
-	md := sramcapture.Metadata{Length: 8192, SamplesPerWord: 2, Decimation: 1, SampleRateHz: 500e6}
+	md := sramcapture.Metadata{Length: 8192, SamplesPerWord: 2, Decimation: 1, SampleRateHz: 500e6, Interleaved: true}
 	frame := func() string {
 		f := RecordFrame(16000)
 		f.SampleS = 2e-9

@@ -97,7 +97,6 @@ module sample_edges(
   pd3<=$signed({1'b0,p2,5'd0})-10'sd16+dl;
  end
  // 4-6: q = floor(32*num/den), two quotient bits a clock (restoring).
- // TRLC-LINKS: REQ-SDS-229
  function [9:0] step(input [8:0] r,input [7:0] d); // {bit, remainder}: r < d, so 2r < 2d
   reg [9:0] t;begin t={r,1'b0}-{2'b0,d};step=({r,1'b0}>={2'b0,d}) ? {1'b1,t[8:0]} : {1'b0,r[7:0],1'b0};end
  endfunction

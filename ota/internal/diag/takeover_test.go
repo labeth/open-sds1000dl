@@ -36,7 +36,6 @@ type fakeBoard struct {
 // newFakeBoard is the SDS1102CML+ as the probe sees it: the balls its
 // reference names low held low, the clock inputs it names high held high
 // (they take no pull-up), the others open.
-// TRLC-LINKS: REQ-SDS-288
 func newFakeBoard(pull bool) *fakeBoard {
 	f := &fakeBoard{
 		balls: probeBalls(), pull: pull, absent: map[string]bool{}, noFront: map[int]bool{}, held: map[string]bool{},
@@ -54,7 +53,6 @@ func newFakeBoard(pull bool) *fakeBoard {
 }
 
 // lane is the core and bit of a converter lane ball.
-// TRLC-LINKS: REQ-SDS-288
 func lane(b Ball) (core string, bit int, ok bool) {
 	if b.Group != "adc" {
 		return "", 0, false
@@ -65,7 +63,6 @@ func lane(b Ball) (core string, bit int, ok bool) {
 
 // coreCode is a core's code at its channel's DAC: the rails at the DAC's
 // ends, mid-scale (0x7f/0x80, every bit flipping) between.
-// TRLC-LINKS: REQ-SDS-288
 func (f *fakeBoard) coreCode(core string, alt bool) uint8 {
 	ch := int(core[len(core)-1] - '1')
 	d := f.dac[ch]
@@ -85,7 +82,6 @@ func (f *fakeBoard) coreCode(core string, alt bool) uint8 {
 }
 
 // level is ball i's level at one instant of a gate.
-// TRLC-LINKS: REQ-SDS-288
 func (f *fakeBoard) level(i int, alt bool) (v, toggles bool) {
 	b := f.balls[i]
 	if hz, ok := f.clocks[b.Ball]; ok {
@@ -101,7 +97,8 @@ func (f *fakeBoard) level(i int, alt bool) (v, toggles bool) {
 				leg = l
 			}
 		}
-		if f.legs>>leg&1 != 0 {
+		// the pairs the DL+ probe does not clock hold their code
+		if leg >= 0 && f.legs>>leg&1 != 0 {
 			f.code[core] = f.coreCode(core, alt)
 		}
 		return f.code[core]>>bit&1 != 0, false
@@ -109,7 +106,6 @@ func (f *fakeBoard) level(i int, alt bool) (v, toggles bool) {
 	return f.pull && b.Group != "clkin", false // open: the pull-up, or low
 }
 
-// TRLC-LINKS: REQ-SDS-288
 func (f *fakeBoard) Read(plane uint8, sel uint16) (uint16, error) {
 	if plane == planeCS3 {
 		return cfgNSTATUS | cfgCONFDONE, nil
@@ -128,7 +124,7 @@ func (f *fakeBoard) Read(plane uint8, sel uint16) (uint16, error) {
 	case sel == prID:
 		return probeID, nil
 	case sel == prInfo:
-		v := uint16(n) << 8
+		v := uint16(n)<<8 | infoDL
 		if f.pull {
 			v |= 1
 		}
@@ -157,7 +153,6 @@ func (f *fakeBoard) Read(plane uint8, sel uint16) (uint16, error) {
 	return 0, nil
 }
 
-// TRLC-LINKS: REQ-SDS-288
 func (f *fakeBoard) Write(plane uint8, sel, val uint16) error {
 	if plane == planeCS3 {
 		switch sel {
@@ -209,11 +204,14 @@ func TestProbeBallsMatchTheImage(t *testing.T) {
 		t.Fatal("ota/internal/diag/probe_balls.txt differs from fpga/images/probe/balls.txt")
 	}
 	bs := probeBalls()
-	if len(bs) != 140 || bs[len(bs)-1].Ball != "M2" {
+	if len(bs) != 146 || bs[len(bs)-1].Ball != "M2" {
 		t.Fatalf("%d balls, last %v", len(bs), bs[len(bs)-1])
 	}
 	ref := probeReference()
 	for _, b := range bs {
+		if b.Group == "enc" {
+			continue // driven encode legs on the SDS1102CML+: no static reference
+		}
 		if _, ok := ref[b.Ball]; ok == (b.Group == "adc") {
 			t.Errorf("ball %s %s: in the reference %v", b.Ball, b.Name, ok)
 		}
@@ -232,7 +230,6 @@ func TestProbeBallsMatchTheImage(t *testing.T) {
 }
 
 // censusPair is the census of both builds on boards set up by setup.
-// TRLC-LINKS: REQ-SDS-288
 func censusPair(setup func(*fakeBoard)) (Census, Census) {
 	nap := func(time.Duration) {}
 	var out [2]Census
@@ -245,7 +242,6 @@ func censusPair(setup func(*fakeBoard)) (Census, Census) {
 }
 
 // verdictOf is the verdict of part.
-// TRLC-LINKS: REQ-SDS-288
 func verdictOf(t *testing.T, vs []Verdict, part string) Verdict {
 	t.Helper()
 	for _, v := range vs {
@@ -257,8 +253,10 @@ func verdictOf(t *testing.T, vs []Verdict, part string) Verdict {
 	return Verdict{}
 }
 
-// TestCensusOfTheFullBoard: every converter, both front ends and the
-// reference clock of the SDS1102CML+ are present.
+// TestCensusOfTheFullBoard: the DL+'s converters (E3, E4), both front ends
+// and the reference clock are present; the pairs the DL+ probe does not
+// clock (E1, E2, E5) are not fitted.
+
 // TRLC-LINKS: REQ-SDS-288
 func TestCensusOfTheFullBoard(t *testing.T) {
 	open, pull := censusPair(func(*fakeBoard) {})
@@ -267,8 +265,12 @@ func TestCensusOfTheFullBoard(t *testing.T) {
 	}
 	vs := verdicts(probeBalls(), open, pull)
 	for _, v := range vs {
+		want := vPresent
+		if unfittedCore(v.Part) {
+			want = vAbsent
+		}
 		if strings.HasPrefix(v.Part, "converter") || strings.HasPrefix(v.Part, "channel") || v.Part == "reference clock (M2)" || v.Part == "encode PLL" {
-			if v.Verdict != vPresent {
+			if v.Verdict != want {
 				t.Errorf("%s: %s %s", v.Part, v.Verdict, v.Detail)
 			}
 		}
@@ -281,7 +283,7 @@ func TestCensusOfTheFullBoard(t *testing.T) {
 			t.Errorf("%s: %s %s", part, v.Verdict, v.Detail)
 		}
 	}
-	if v := verdictOf(t, vs, "converter E1.CH1"); strings.Contains(v.Detail, "M2") {
+	if v := verdictOf(t, vs, "converter E3.CH1"); strings.Contains(v.Detail, "M2") {
 		t.Errorf("the reference clock counted as a lane of a leg: %s", v.Detail)
 	}
 	if txt := verdictText(vs, probeBalls(), open, pull); !strings.Contains(txt, "G11  E1.CH1.b0") {
@@ -301,7 +303,8 @@ func TestCensusFindsWhatIsMissing(t *testing.T) {
 	})
 	vs := verdicts(probeBalls(), open, pull)
 	for part, want := range map[string]string{
-		"converter E3.CH1": vAbsent, "converter E3.CH2": vAbsent, "converter E1.CH1": vPresent, "converter E5.CH2": vPresent,
+		"converter E3.CH1": vAbsent, "converter E3.CH2": vAbsent, "converter E4.CH1": vPresent, "converter E4.CH2": vPresent,
+		"converter E1.CH1":                   vAbsent,
 		"channel 1 front end and offset DAC": vPresent, "channel 2 front end and offset DAC": vAbsent,
 		"balls unused on the SDS1102CML+": vOther,
 	} {
@@ -333,10 +336,8 @@ func TestCensusNeedsTheProbeImage(t *testing.T) {
 // regFunc is a read-only regBus.
 type regFunc func(uint8, uint16) (uint16, error)
 
-// TRLC-LINKS: REQ-SDS-288
 func (r regFunc) Read(p uint8, s uint16) (uint16, error) { return r(p, s) }
 
-// TRLC-LINKS: REQ-SDS-288
 func (r regFunc) Write(uint8, uint16, uint16) error { return errors.New("read only") }
 
 // TestConfigureShiftsLSBFirst: nCONFIG low then high, each byte's bits LSB
@@ -410,7 +411,10 @@ func TestKinIsTheParentChain(t *testing.T) {
 
 // TestCensusOfTheSDS1102CMLPlus: the censuses the takeover stage took on an
 // SDS1102CML+ booted cold under the factory firmware, in two sessions (the
-// second after the full sweep), judge every part present.
+// second after the full sweep), judge every part present but the pairs the
+// DL+ probe does not clock. The recordings are the CML+ probe's, converted to
+// the DL+ probe's layout (its six census encode legs, read open; legs E3 and
+// E4 only; E1's, E2's and E5's lanes holding their legs-off state).
 // TRLC-LINKS: REQ-SDS-288
 func TestCensusOfTheSDS1102CMLPlus(t *testing.T) {
 	for _, run := range []string{"", "2-"} {
@@ -428,7 +432,7 @@ func TestCensusOfTheSDS1102CMLPlus(t *testing.T) {
 			t.Fatal("the builds' pull-up flags")
 		}
 		for _, v := range verdicts(probeBalls(), cs[0], cs[1]) {
-			if v.Verdict != vPresent {
+			if want := map[bool]string{true: vAbsent, false: vPresent}[unfittedCore(v.Part)]; v.Verdict != want {
 				t.Errorf("session %q: %s: %s %s", run, v.Part, v.Verdict, v.Detail)
 			}
 		}
@@ -441,4 +445,15 @@ func TestProbeCensusRefusesReadOnly(t *testing.T) {
 	if _, err := (&probeCensus{}).Run(t.Context(), false); err == nil {
 		t.Fatal("a read-only census loaded the probe images")
 	}
+}
+
+// unfittedCore reports a converter part of a pair the SDS1000DL+ does not
+// fit (E1, E2, E5).
+func unfittedCore(part string) bool {
+	for _, p := range []string{"converter E1.", "converter E2.", "converter E5."} {
+		if strings.HasPrefix(part, p) {
+			return true
+		}
+	}
+	return false
 }

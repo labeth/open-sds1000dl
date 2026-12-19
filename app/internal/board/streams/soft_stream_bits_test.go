@@ -14,7 +14,6 @@ import (
 // bitsWords slices levels (m per period) as stream_bits.v does: a period
 // reads the level before it flipped when any of its samples differs from
 // that level, sixteen periods a word, the line on both channels.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func bitsWords(levels []bool, m int) []byte {
 	var raw []byte
 	last := len(levels) > 0 && levels[0]
@@ -38,7 +37,6 @@ func bitsWords(levels []bool, m int) []byte {
 }
 
 // withBitsImage runs f as a build with the digital stream image.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func withBitsImage(t *testing.T, f func()) {
 	t.Helper()
 	was := bitsImage.Load()

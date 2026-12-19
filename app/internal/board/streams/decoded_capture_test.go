@@ -24,7 +24,6 @@ type decodedTestBus struct {
 	remaining int
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *decodedTestBus) Read(_ uint8, s uint16) (uint16, error) {
 	if b.fail {
 		return 0, errors.New("bus failed")
@@ -125,7 +124,6 @@ func TestDecodedTranscriptFailurePreservesHardwareLiveness(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *decodedTestBus) RawWrite(s, _ uint16) error { return fmt.Errorf("unexpected write %d", s) }
 
 // TRLC-LINKS: REQ-SDS-013
@@ -249,7 +247,6 @@ type haltBus struct {
 	ack uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *haltBus) Read(p uint8, s uint16) (uint16, error) {
 	if s == 1 {
 		return 4 | b.ack, nil
@@ -257,7 +254,6 @@ func (b *haltBus) Read(p uint8, s uint16) (uint16, error) {
 	return b.decodedTestBus.Read(p, s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *haltBus) RawWrite(s, _ uint16) error {
 	if s == 1 {
 		b.ack ^= 512
@@ -267,7 +263,6 @@ func (b *haltBus) RawWrite(s, _ uint16) error {
 
 // webSession is decoded streams holding a decoded capture, a web page's or
 // the scope's stream's, last touched by a client contact ago.
-// TRLC-LINKS: REQ-SDS-013
 func webSession(t *testing.T, web bool, contact time.Duration) (*DecodedStreams, *ownerRecorder) {
 	t.Helper()
 	capture, err := sramcapture.New(&haltBus{})
@@ -402,17 +397,13 @@ type ownerRecorder struct {
 	beats   atomic.Int64
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (o *ownerRecorder) SetRunning(on bool) { o.running.Store(on) }
 
-// TRLC-LINKS: REQ-SDS-265
 func (o *ownerRecorder) YieldStreams() { o.yields.Add(1) }
 
-// TRLC-LINKS: REQ-SDS-001
 func (o *ownerRecorder) Beat() { o.beats.Add(1) }
 
 // Beats is the beats counted so far.
-// TRLC-LINKS: REQ-SDS-001
 func (o *ownerRecorder) Beats() int64 { return o.beats.Load() }
 
 // boardStreams are the decoded streams over a board on memory mem (none

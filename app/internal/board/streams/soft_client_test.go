@@ -26,7 +26,6 @@ import (
 )
 
 // rleWords undoes appendWordsRLE.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func rleWords(t *testing.T, enc []byte) []uint32 {
 	t.Helper()
 	var out []uint32
@@ -196,7 +195,6 @@ type clientCase struct {
 
 // clientTestStream is a gap-free digital stream of proto as the engine makes
 // it, its pushes every pushN samples.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func clientTestStream(t *testing.T, proto int, p SerialParams, pushN int) *softStream {
 	t.Helper()
 	name, _ := softProtoName(proto)
@@ -223,7 +221,6 @@ func clientTestStream(t *testing.T, proto int, p SerialParams, pushN int) *softS
 
 // clientPieces are the pieces the stream arrives in (words) and whether the
 // scope checks its pushes after each.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func clientPieces(n int, seed int64) (cuts []int, checks []bool) {
 	rng := rand.New(rand.NewSource(seed))
 	for at := 0; at < n; {
@@ -236,7 +233,6 @@ func clientPieces(n int, seed int64) (cuts []int, checks []bool) {
 }
 
 // clientWordsReply is a /api/stream/words.bin reply as the web serves it.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func clientWordsReply(cw ClientWords, enc []byte) []byte {
 	hj, _ := json.Marshal(struct {
 		ClientStreamInfo
@@ -515,7 +511,6 @@ func TestClientDecodeHandover(t *testing.T) {
 
 // clientBenchWords is a worker packet (64 KB) of busy two-line words, or of
 // a quiet line.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func clientBenchWords(quiet bool) []byte {
 	raw := make([]byte, softReadBytes)
 	rng := rand.New(rand.NewSource(1))
@@ -628,7 +623,6 @@ func BenchmarkSoftFeedEdges(b *testing.B) {
 // clientFramesBody is frames as a page posts them (webdec.js
 // webdecFramesBody): every span, the first one's text when it opens the
 // frame, a "loss" span as a frame's only one.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func clientFramesBody(session uint32, through uint64, frames []decode.StreamFrame) []byte {
 	b := append([]byte(nil), "SDF1"...)
 	b = binary.LittleEndian.AppendUint32(b, session)

@@ -13,7 +13,6 @@ type packetBus struct {
 	packet, protocols, manchester, rawOnly uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b packetBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 {
 		switch s {
@@ -30,7 +29,6 @@ func (b packetBus) Read(p uint8, s uint16) (uint16, error) {
 	return b.fakeBus.Read(p, s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func packetImage(f *fakeBus) packetBus { return packetBus{f, 0x5001, 0x0540, 0x4d01, 0x4e44} }
 
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
@@ -177,7 +175,6 @@ type sequenceBus struct {
 	pending  SequenceElement
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *sequenceBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 && s == 118 {
 		return 0x5351, nil
@@ -188,7 +185,6 @@ func (b *sequenceBus) Read(p uint8, s uint16) (uint16, error) {
 	return b.packetBus.Read(p, s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *sequenceBus) RawWrite(s, v uint16) error {
 	switch s {
 	case 119:

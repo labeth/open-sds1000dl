@@ -28,7 +28,6 @@ import (
 
 // cmlBoard is the scope's HAL board as the app composes it for the web: its
 // profile and front end.
-// TRLC-LINKS: REQ-SDS-164
 func cmlBoard(t *testing.T, fe *analog.FrontEnd) hal.Board {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(pkgDir, "..", "..", "profile.yaml"))
@@ -47,7 +46,6 @@ func cmlBoard(t *testing.T, fe *analog.FrontEnd) hal.Board {
 
 // capsPage runs the core's caps_browser.mjs against a server over sc and
 // returns its report as a JSON object.
-// TRLC-LINKS: REQ-SDS-164
 func capsPage(t *testing.T, sc webserver.Scope) map[string]any {
 	t.Helper()
 	srv := httptest.NewServer(webserver.New(sc).Handler())

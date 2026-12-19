@@ -21,7 +21,6 @@ import (
 // ioctl fails with ENOTTY, which exercises the belt-and-suspenders contract
 // (pet is healthy as long as the write half succeeds).
 
-// TRLC-LINKS: REQ-SDS-026, REQ-SDS-086
 func fakeDev(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "watchdog")
@@ -242,7 +241,6 @@ func TestConcurrentAcquireLeavesOneDescriptor(t *testing.T) {
 }
 
 // openOn counts this process's descriptors open on path.
-// TRLC-LINKS: REQ-SDS-086
 func openOn(t *testing.T, path string) int {
 	t.Helper()
 	ents, err := os.ReadDir("/proc/self/fd")

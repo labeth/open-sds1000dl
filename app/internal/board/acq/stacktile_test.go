@@ -7,7 +7,6 @@ import (
 	"github.com/labeth/open-dso-core/superres"
 )
 
-// TRLC-LINKS: REQ-SDS-141
 func tileMomentsFixture(n int) (a, b []superres.FPGAStackMoments) {
 	r := rand.New(rand.NewSource(3))
 	a = make([]superres.FPGAStackMoments, n)

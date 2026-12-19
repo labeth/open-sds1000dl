@@ -190,7 +190,7 @@ func (b *Board) trigConfig(s *hal.TriggerSpec, in *trigInputs, tp *trigPart) err
 	}
 	if len(g.Zones) != 0 {
 		z, delayS, why := b.planZones(g.Zones, in)
-		if !b.trig.caps.Qualifier && !s.FreeRun {
+		if !b.trig.caps.Qualifier && !s.FreeRun && !b.HasImage(ImageQualify) {
 			return notOnBoard("zone trigger", "it needs the qualifier FPGA image")
 		}
 		if why != "" && !s.FreeRun {
@@ -223,7 +223,10 @@ func (b *Board) nodeConfig(g *hal.TrigStage, in *trigInputs, ch int, c *sramcapt
 		return nil
 	case hal.NodePulse, hal.NodeSlope, hal.NodeVideo:
 		if !caps.Qualifier {
-			return notOnBoard(g.Node.String()+" trigger", "it needs the qualifier FPGA image")
+			if !b.HasImage(ImageQualify) {
+				return notOnBoard(g.Node.String()+" trigger", "it needs the qualifier FPGA image")
+			}
+			return hal.Refuse(g.Node.String()+" trigger", "this FPGA image has no pulse, slope or video trigger")
 		}
 		return b.qualConfig(g, in, ch, c)
 	case hal.NodeProtocol, hal.NodeSymbol, hal.NodeSequence, hal.NodeFrameStart:

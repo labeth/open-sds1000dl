@@ -1,0 +1,191 @@
+// ENGMODEL-OWNER-UNIT: FU-APP-ENGINE
+
+package acq
+
+import (
+	"math"
+	"math/rand/v2"
+	"testing"
+
+	"github.com/labeth/open-dso-core/hal"
+	"github.com/labeth/open-dso-core/sample"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
+)
+
+// quadFrame is a two-trace frame of n samples.
+func quadFrame(n int) *sample.Frame {
+	return &sample.Frame{Traces: []sample.Trace{{Codes8: make([]uint8, n), Valid: n}, {Ch: 1, Codes8: make([]uint8, n), Valid: n}}}
+}
+
+// One channel on at 50 ns/div or faster plans the one-channel mode: half
+// the sample interval, twice the samples, four a word in the capture
+// configuration; two channels, a slower timebase, equivalent time or the
+// mode off plan the two-channel rate.
+// TRLC-LINKS: REQ-SDS-293
+func TestQuadPlan(t *testing.T) {
+	b, m, _ := newTestBoard()
+	two, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 50e-9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := b.Planner().Plan(hal.Request{Channels: []int{1}, TimePerDivS: 50e-9, PretrigFrac: .5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one.SampleS != two.SampleS/2 || one.Depth != 2*two.Depth || one.WinSamples != 2*two.WinSamples || !quadPlan(one) || quadPlan(two) {
+		t.Fatalf("one channel at 50ns/div: %g s, %d samples (two channels: %g s, %d)", one.SampleS, one.Depth, two.SampleS, two.Depth)
+	}
+	if one.Depth != 4*int(sramcapture.Words) {
+		t.Fatalf("the one-channel record is %d samples, want the whole memory's %d", one.Depth, 4*sramcapture.Words)
+	}
+	for _, r := range []hal.Request{
+		{Channels: []int{0}, TimePerDivS: 100e-9},
+		{Channels: []int{0}, TimePerDivS: 20e-9, ETS: true},
+	} {
+		if p, err := b.Planner().Plan(r); err != nil || quadPlan(p) {
+			t.Fatalf("%+v planned the one-channel mode: %+v %v", r, p, err)
+		}
+	}
+	b.SetOneChannelMode(false)
+	if p, _ := b.Planner().Plan(hal.Request{Channels: []int{0}, TimePerDivS: 50e-9}); quadPlan(p) || b.OneChannelMode() {
+		t.Fatal("the mode off still plans it")
+	}
+	b.SetOneChannelMode(true)
+	if err := b.Acquirer().Configure(one); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Acquirer().Arm(); err != nil {
+		t.Fatal(err)
+	}
+	c := m.armed[len(m.armed)-1]
+	if !c.Quad || c.PreWords+c.PostWords != sramcapture.Words || c.PreWords != sramcapture.Words/2 {
+		t.Fatalf("the one-channel arm: quad %v, %d + %d words", c.Quad, c.PreWords, c.PostWords)
+	}
+	if b.armedQuadCh() != 1 {
+		t.Fatalf("armed on channel %d, want 1", b.armedQuadCh())
+	}
+}
+
+// A one-channel record's raw words fill the shown trace with four samples
+// each in order and the other with quadIdle; its envelope words give each
+// bucket's minimum and maximum over the four cores.
+// TRLC-LINKS: REQ-SDS-293, REQ-SDS-040
+func TestQuadFrameWriter(t *testing.T) {
+	m := sramcapture.Metadata{Quad: true, SamplesPerWord: 4}
+	f := quadFrame(8)
+	w := FrameWriter{F: f, M: m, Ch: 1}
+	if _, err := w.Write([]byte{1, 2, 3, 4, 5, 6, 7, 8}); err != nil || w.N != 8 {
+		t.Fatal(err, w.N)
+	}
+	for k := range 8 {
+		if f.Codes8(1)[k] != uint8(k+1) || f.Codes8(0)[k] != quadIdle {
+			t.Fatalf("sample %d: shown %d, idle %d", k, f.Codes8(1)[k], f.Codes8(0)[k])
+		}
+	}
+	if _, err := w.Write([]byte{1, 2, 3, 4}); err == nil {
+		t.Fatal("a payload beyond the frame was taken")
+	}
+	f = quadFrame(4)
+	w = FrameWriter{F: f, M: m, Ch: 0, Envelope: true}
+	if _, err := w.Write([]byte{10, 12, 200, 190, 30, 20, 90, 95}); err != nil || w.N != 4 {
+		t.Fatal(err, w.N)
+	}
+	if got := f.Codes8(0); got[0] != 10 || got[1] != 200 || got[2] != 20 || got[3] != 95 {
+		t.Fatalf("envelope %v, want 10 200 20 95", got)
+	}
+}
+
+// The estimator recovers the four cores' offsets from records of a slow
+// signal with noise, to within a tenth of a code, and the conditioning
+// removes them into the shown trace's precision words; another range
+// starts afresh (one record then holds all its terms).
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadOffsets(t *testing.T) {
+	want := [4]float64{1, -.5, .25, -.75}
+	rng := rand.New(rand.NewPCG(1, 2))
+	record := func(phase float64) []uint8 {
+		x := make([]uint8, 16384)
+		for k := range x {
+			v := 128 + 40*math.Sin(2*math.Pi*float64(k)/20000+phase) + want[k&3] + rng.NormFloat64()*.7
+			x[k] = uint8(math.Round(math.Max(1, math.Min(254, v))))
+		}
+		return x
+	}
+	var q quadEstimator
+	for i := range 40 {
+		q.observe(0, 1, record(float64(i)))
+	}
+	if !q.ready {
+		t.Fatal("no estimate after 40 records")
+	}
+	for p := range 4 {
+		if math.Abs(q.off[p]-want[p]) > .1 {
+			t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p], q.off)
+		}
+	}
+	b, _, _ := newTestBoard()
+	b.cond.quad = q
+	b.cond.scale = [2]float64{1, 1}
+	f := quadFrame(16384)
+	copy(f.Codes8(0), record(0))
+	b.conditionQuad(sample.Main, 0, f)
+	if len(f.Precision(0)) != f.Len() || len(f.Precision(1)) != f.Len() {
+		t.Fatal("no precision words")
+	}
+	var mean [4]float64
+	for k, v := range f.Precision(0) {
+		mean[k&3] += (float64(v)/256 - float64(f.Codes8(0)[k])) / float64(f.Len()/4)
+	}
+	for p := range 4 {
+		if math.Abs(mean[p]+q.off[p]) > 1e-2 {
+			t.Fatalf("core %d corrected by %.3f, want %.3f", p, mean[p], -q.off[p])
+		}
+	}
+	q.observe(0, 2, record(0))
+	if terms := q.n[0] + q.n[1] + q.n[2] + q.n[3]; q.scale != 2 || terms > 16384 {
+		t.Fatalf("another range kept the past: scale %g, %g terms", q.scale, terms)
+	}
+}
+
+// TestPhaseKnown: the interleave calibration corrects only a record whose
+// metadata places its samples on the cores, raw two-core words of a record
+// the rate readback confirmed; any other record is left as read.
+// TRLC-LINKS: REQ-SDS-074
+func TestPhaseKnown(t *testing.T) {
+	raw := sramcapture.Metadata{Interleaved: true, SamplesPerWord: 2, Decimation: 1}
+	if !phaseKnown(raw) {
+		t.Fatal("a raw interleaved record's phase is not known")
+	}
+	for name, m := range map[string]sramcapture.Metadata{
+		"unconfirmed": {SamplesPerWord: 2, Decimation: 1},
+		"one-channel": {Interleaved: true, Quad: true, SamplesPerWord: 4, Decimation: 1},
+		"decimated":   {Interleaved: true, SamplesPerWord: 1, Decimation: 16, FractionBits: 8},
+		"fraction":    {Interleaved: true, SamplesPerWord: 2, Decimation: 1, FractionBits: 8},
+	} {
+		if phaseKnown(m) {
+			t.Errorf("%s record: phase taken as known", name)
+		}
+	}
+	// an unconfirmed record neither feeds the live offsets nor is corrected
+	b := &Board{}
+	b.cond.cal = LiveInterleaveCalibration()
+	rng := rand.New(rand.NewPCG(7, 7))
+	for _, interleaved := range []bool{false, true} {
+		m := raw
+		m.Interleaved = interleaved
+		f := RecordFrame(16000)
+		f.SampleS = 2e-9
+		for _, x := range [][]uint8{f.Codes8(0), f.Codes8(1)} {
+			for i := range x {
+				x[i] = uint8(100 + rng.IntN(56) + 6*(i&1))
+			}
+		}
+		b.conditionMain(m, 0, f)
+		if calibrated := f.Cond.Filter != ""; calibrated != interleaved {
+			t.Errorf("interleaved=%v: filter %q", interleaved, f.Cond.Filter)
+		}
+		if !interleaved && b.cond.cal.live.weight != [2]float64{} {
+			t.Errorf("an unconfirmed record fed the live offsets: %v", b.cond.cal.live.weight)
+		}
+	}
+}

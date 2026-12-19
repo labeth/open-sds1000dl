@@ -66,7 +66,6 @@ type routeCase struct {
 // header lengths).
 var timeFields = regexp.MustCompile(`("(?:server_ms|serverMS|epoch)":)(\d+)`)
 
-// TRLC-LINKS: REQ-SDS-161, REQ-SDS-162, REQ-SDS-163, REQ-SDS-164
 func normalizeClock(b []byte) []byte {
 	return timeFields.ReplaceAllFunc(b, func(m []byte) []byte {
 		sub := timeFields.FindSubmatch(m)
@@ -77,7 +76,6 @@ func normalizeClock(b []byte) []byte {
 // recordRoute serves one request and writes it as the golden text: the
 // request, the status, every header and the body (text as it is, binary as
 // a hex dump, large bodies as their length and hash).
-// TRLC-LINKS: REQ-SDS-161
 func recordRoute(t *testing.T, h http.Handler, rq routeReq, out *bytes.Buffer) *httptest.ResponseRecorder {
 	t.Helper()
 	var body io.Reader
@@ -213,7 +211,6 @@ func TestRouteGoldens(t *testing.T) {
 }
 
 // goldenSine fills n codes of a sine of the given period and amplitude about mid.
-// TRLC-LINKS: REQ-SDS-163
 func goldenSine(n int, period, amp, mid float64) []uint8 {
 	out := make([]uint8, n)
 	for i := range out {
@@ -223,7 +220,6 @@ func goldenSine(n int, period, amp, mid float64) []uint8 {
 }
 
 // goldenSquare fills n codes of a square wave between lo and hi.
-// TRLC-LINKS: REQ-SDS-163
 func goldenSquare(n, period int, lo, hi uint8) []uint8 {
 	out := make([]uint8, n)
 	for i := range out {
@@ -236,7 +232,6 @@ func goldenSquare(n, period int, lo, hi uint8) []uint8 {
 }
 
 // goldenNative is a native-fast frame: interpolated, triggered mid-record.
-// TRLC-LINKS: REQ-SDS-163
 func goldenNative(seq uint64) *sample.Frame {
 	n := 4096
 	return &sample.Frame{
@@ -259,7 +254,6 @@ func goldenNative(seq uint64) *sample.Frame {
 
 // goldenDeep is a stopped decimated record: peak-detect pairs with precision
 // words, held stretches, a web view window and a UART match end.
-// TRLC-LINKS: REQ-SDS-163
 func goldenDeep(seq uint64) *sample.Frame {
 	n := 2048
 	f := &sample.Frame{
@@ -298,7 +292,6 @@ func goldenDeep(seq uint64) *sample.Frame {
 }
 
 // goldenEnvelope is a roll-band envelope frame.
-// TRLC-LINKS: REQ-SDS-163
 func goldenEnvelope(seq uint64) *sample.Frame {
 	cols := 800
 	f := &sample.Frame{Seq: seq, WinPoints: cols, TriggerAt: -1, SampleS: 1e-3, Flags: sample.Envelope, Snapshot: sample.Settings{TdivS: 0.1, DisplayedS: 0.1}, Traces: []sample.Trace{{Valid: cols}, {Ch: 1, Valid: cols}}}
@@ -318,48 +311,37 @@ type goldenEngine struct {
 	notes   []string
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) LeaseDecodeView(d time.Duration) { g.notes = append(g.notes, "raw "+d.String()) }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) LeaseSpectrumView(d time.Duration) {
 	g.notes = append(g.notes, "spectrum "+d.String())
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) LeaseSampleView(d time.Duration) {
 	g.notes = append(g.notes, "samples "+d.String())
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) LeaseSearchView(d time.Duration) {
 	g.notes = append(g.notes, "search "+d.String())
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) LeaseViewWindow(_ engine.ViewSurface, a, b float64, cols int, d time.Duration) {
 	g.notes = append(g.notes, fmt.Sprintf("view %g %g %d %v", a, b, cols, d))
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (g *goldenEngine) WaitNextFrame(last uint64, _ time.Duration) uint64 { return last + 1 }
 
-// TRLC-LINKS: REQ-SDS-164
 func (g *goldenEngine) SincePublish() time.Duration { return 10 * time.Second }
 
-// TRLC-LINKS: REQ-SDS-162
 func (g *goldenEngine) SetRollStream(on bool) { g.notes = append(g.notes, fmt.Sprint("roll ", on)) }
 
-// TRLC-LINKS: REQ-SDS-162
 func (g *goldenEngine) SetPrecisionRate(r float64) float64 { return r / 2 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) EndWebDecodedCapture(context.Context) (bool, error) {
 	g.notes = append(g.notes, "end web capture")
 	return true, nil
 }
 
-// TRLC-LINKS: REQ-SDS-022
 func (g *goldenEngine) SetPanelScan(p sramcapture.PanelConfig) error {
 	if p.Half == 0 {
 		return errors.New("half must be set")
@@ -367,28 +349,22 @@ func (g *goldenEngine) SetPanelScan(p sramcapture.PanelConfig) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-022
 func (g *goldenEngine) PanelScan() (sramcapture.PanelFrame, error) {
 	return sramcapture.PanelFrame{Words: [4]uint16{1, 2, 3, 4}, Knobs: [4]uint16{5, 6, 7, 8}, Frames: 9, Changes: 10, Pins: 11}, nil
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func (g *goldenEngine) LeaseSound(d time.Duration) { g.sound.LeaseSound(d) }
 
-// TRLC-LINKS: REQ-SDS-265
 func (g *goldenEngine) SoundInfo() engine.SoundInfo { return g.sound.SoundInfo() }
 
-// TRLC-LINKS: REQ-SDS-265
 func (g *goldenEngine) SoundRead(from uint64, limit int, q1, q2 []uint16) engine.SoundBlock {
 	return g.sound.SoundRead(from, limit, q1, q2)
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func (g *goldenEngine) SoundWait(after uint64, timeout time.Duration) uint64 {
 	return g.sound.SoundWait(after, timeout)
 }
 
-// TRLC-LINKS: REQ-SDS-275
 func (g *goldenEngine) SoundTake() *engine.SoundTake {
 	b := g.sound.SoundRead(1000, 6, nil, nil)
 	for i := range b.Q1 {
@@ -397,40 +373,32 @@ func (g *goldenEngine) SoundTake() *engine.SoundTake {
 	return &engine.SoundTake{SoundBlock: b, ID: 4, Why: "single", HasTrig: true, Trig: 1003, TrigCh: 1, TrigRising: true, TrigLevel: 150}
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (g *goldenEngine) ReadClientWords(seq uint64, limit int, wait time.Duration, dst []engine.ClientChunk) (engine.ClientWords, func()) {
 	return g.words.ReadClientWords(seq, limit, wait, dst)
 }
 
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (g *goldenEngine) PostClientFrames(b []byte) error { return g.words.PostClientFrames(b) }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) BeginDecodedCapture(ctx context.Context, c sramcapture.Config) (sramcapture.RecordIdentity, error) {
 	return g.decoded.BeginDecodedCapture(ctx, c)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) ReadDecodedBatch(ctx context.Context, id sramcapture.RecordIdentity) ([]sramcapture.DecodedEvent, error) {
 	return g.decoded.ReadDecodedBatch(ctx, id)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) DecodedCaptureStatus(ctx context.Context, id sramcapture.RecordIdentity) (sramcapture.Metadata, error) {
 	return g.decoded.DecodedCaptureStatus(ctx, id)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) RecallDecodedRecord(ctx context.Context, id sramcapture.RecordIdentity, off, n uint32) ([]byte, error) {
 	return g.decoded.RecallDecodedRecord(ctx, id, off, n)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (g *goldenEngine) EndDecodedCapture(ctx context.Context, id sramcapture.RecordIdentity) error {
 	return g.decoded.EndDecodedCapture(ctx, id)
 }
 
-// TRLC-LINKS: REQ-SDS-141
 func (g *goldenEngine) FPGAStack(_ context.Context, req engine.FPGAStackRequest) (engine.FPGAStackResult, error) {
 	if req.Records > 100 {
 		return engine.FPGAStackResult{}, errors.New("at most 100 records")
@@ -439,7 +407,6 @@ func (g *goldenEngine) FPGAStack(_ context.Context, req engine.FPGAStackRequest)
 }
 
 // newGoldenEngine is the full fake scope, running, with frame f.
-// TRLC-LINKS: REQ-SDS-162
 func newGoldenEngine(f *sample.Frame) *goldenEngine {
 	fs := &fakeScope{
 		frame: f,
@@ -473,28 +440,22 @@ type goldenPanel struct {
 	cleared int
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (p *goldenPanel) RemoteKey(name string, nomenu bool) panel.SetResult {
 	return panel.SetResult{OK: true, Row: "key", Text: name, Changed: []string{"trig.level"}, Notice: fmt.Sprint("nomenu ", nomenu), SheetsSeq: 3}
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (p *goldenPanel) RemoteKnob(name string, dir, steps int, _ bool) panel.SetResult {
 	return panel.SetResult{OK: true, Row: "knob", Text: fmt.Sprintf("%s %d x%d", name, dir, steps)}
 }
 
-// TRLC-LINKS: REQ-SDS-226
 func (p *goldenPanel) InjectAutoFor(ws string) bool { return ws == "bus" }
 
-// TRLC-LINKS: REQ-SDS-228
 func (p *goldenPanel) PageStream(on bool) panel.SetResult {
 	return panel.SetResult{OK: true, Row: "bus.stream", Value: on}
 }
 
-// TRLC-LINKS: REQ-SDS-278
 func (p *goldenPanel) PageLeave() panel.SetResult { return panel.SetResult{OK: true, Notice: "left"} }
 
-// TRLC-LINKS: REQ-SDS-138
 func (p *goldenPanel) RefsExport() [2]panel.RefExport {
 	return [2]panel.RefExport{
 		{
@@ -505,7 +466,6 @@ func (p *goldenPanel) RefsExport() [2]panel.RefExport {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-138
 func (p *goldenPanel) RefAction(slot int, op string) panel.SetResult {
 	if op != "store" {
 		return panel.SetResult{Error: "no " + op}
@@ -513,12 +473,10 @@ func (p *goldenPanel) RefAction(slot int, op string) panel.SetResult {
 	return panel.SetResult{OK: true, Notice: fmt.Sprintf("REF %c stored", 'A'+slot)}
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *goldenPanel) StreamStatus() (streamview.View, bool) {
 	return streamview.View{State: streamview.Streaming, Label: "UART 115200 b/s C1", Units: 500, Lines: 30, TriggerLine: -1, Mode: "gap-free"}, p.stream
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *goldenPanel) StreamWindow(rows int) (streamview.Page, bool) {
 	pg := streamview.Page{Header: "t hex", Total: 30, Top: 30 - rows, TriggerLine: -1}
 	for i := range rows {
@@ -527,7 +485,6 @@ func (p *goldenPanel) StreamWindow(rows int) (streamview.Page, bool) {
 	return pg, p.stream
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *goldenPanel) StreamLines(from, limit int) (streamview.LinesPage, bool) {
 	pg := streamview.LinesPage{State: "STREAM", Base: 2, Next: from + min(limit, 2)}
 	for i := range min(limit, 2) {
@@ -536,45 +493,34 @@ func (p *goldenPanel) StreamLines(from, limit int) (streamview.LinesPage, bool) 
 	return pg, p.stream
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *goldenPanel) StreamLinesBinary(from int, dst []byte) (int, bool) {
 	return copy(dst, fmt.Sprintf("lines from %d", from)), p.stream
 }
 
-// TRLC-LINKS: REQ-SDS-164
 func (p *goldenPanel) SuperresStatus() (active, review bool, bits float64, frames, rejected int, status string) {
 	return true, false, 2.5, 40, 3, "stacking"
 }
 
-// TRLC-LINKS: REQ-SDS-277
 func (p *goldenPanel) SoundHeld() string { return "the phone holds SOUND" }
 
-// TRLC-LINKS: REQ-SDS-139
 func (p *goldenPanel) RepeatCaption() (string, bool) { return "C1 repeats", true }
 
-// TRLC-LINKS: REQ-SDS-014
 func (p *goldenPanel) ClearMask() { p.cleared++ }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *goldenPanel) SoundSettings() panel.SoundSettings { return p.sound.SoundSettings() }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *goldenPanel) SetSoundSettings(s panel.SoundSettings) panel.SoundSettings {
 	return p.sound.SetSoundSettings(s)
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *goldenPanel) SoundAction(a string) error { return p.sound.SoundAction(a) }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *goldenPanel) SoundReport(api, marks bool) panel.SoundReport {
 	return p.sound.SoundReport(api, marks)
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *goldenPanel) SoundWant(api, marks bool) { p.sound.SoundWant(api, marks) }
 
-// TRLC-LINKS: REQ-SDS-277
 func (p *goldenPanel) SoundRemoteLease(_ string, lease func()) bool {
 	if p.lease {
 		lease()
@@ -583,7 +529,6 @@ func (p *goldenPanel) SoundRemoteLease(_ string, lease func()) bool {
 }
 
 // newGoldenPanel is the full panel fake with a fixed snapshot.
-// TRLC-LINKS: REQ-SDS-162
 func newGoldenPanel() *goldenPanel {
 	p := &goldenPanel{lease: true, stream: true}
 	p.status = panel.Status{
@@ -599,13 +544,11 @@ func newGoldenPanel() *goldenPanel {
 // goldenSetups is a setup store that lists its slots.
 type goldenSetups struct{ saved []int }
 
-// TRLC-LINKS: REQ-SDS-219
 func (g *goldenSetups) SaveSetup(n int) error {
 	g.saved = append(g.saved, n)
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (g *goldenSetups) RecallSetup(n int) error {
 	if n == 3 {
 		return errors.New("slot 3 is empty")
@@ -613,14 +556,12 @@ func (g *goldenSetups) RecallSetup(n int) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func (g *goldenSetups) SetupSlots() []wire.SetupSlot {
 	return []wire.SetupSlot{{Slot: 1, Used: true, Summary: "SCOPE 1us/div"}, {Slot: 2}}
 }
 
 // goldenFull is a server on the full fakes: front end (CH2 AC, probes 10x
 // and 1x), panel, screen, invert source and setups.
-// TRLC-LINKS: REQ-SDS-162
 func goldenFull(f *sample.Frame) (*Server, *goldenEngine, *goldenPanel) {
 	g := newGoldenEngine(f)
 	p := newGoldenPanel()
@@ -633,7 +574,6 @@ func goldenFull(f *sample.Frame) (*Server, *goldenEngine, *goldenPanel) {
 
 // goldenCaps is the full fakes serving the capabilities document from the
 // scope's board (its profile and a front end), as the app serves them.
-// TRLC-LINKS: REQ-SDS-164
 func goldenCaps() *Server {
 	g := newGoldenEngine(goldenNative(31))
 	fe := &fakeAnalog{idx: 8, set: true, probe: [2]float64{10, 1}, cpl: [2]int{0, 1}}
@@ -654,16 +594,13 @@ func goldenCaps() *Server {
 }
 
 // rget and rpost are golden requests.
-// TRLC-LINKS: REQ-SDS-161
 func rget(path string) routeReq { return routeReq{method: http.MethodGet, path: path} }
 
-// TRLC-LINKS: REQ-SDS-162
 func rpost(path, body string) routeReq {
 	return routeReq{method: http.MethodPost, path: path, body: body}
 }
 
 // routeCases are the recorded scope states and requests.
-// TRLC-LINKS: REQ-SDS-161, REQ-SDS-162, REQ-SDS-163, REQ-SDS-164
 func routeCases() []routeCase {
 	full := func(f func(uint64) *sample.Frame) func() *Server {
 		return func() *Server { s, _, _ := goldenFull(f(31)); return s }
@@ -887,5 +824,4 @@ type serialLessScope struct{ *fakeScope }
 
 // SerialConfig is shadowed so the type has no such method set: a scope
 // whose trigger cannot be read back.
-// TRLC-LINKS: REQ-SDS-162
 func (serialLessScope) SerialConfig(int) {}

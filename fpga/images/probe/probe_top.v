@@ -1,6 +1,10 @@
 // ENGMODEL-OWNER-UNIT: FU-RTL-PROBE
 // probe_top.v -- the diagnostics stick's census image: what another population
-// of the board has on each FPGA ball. It drives the ARM bus (only during a
+// of the board has on each FPGA ball. The SDS1000DL+ build (DL_BOARD) drives
+// only what the DL+ images drive (spec 12): the encode legs of pairs E3 and E4
+// on the DL+ clocks (E3 at 0 degrees, E4 at 180), never the SRAM's balls nor
+// G2 (reserved on the DL+: it has no SRAM test), and the other pairs' encode
+// legs are census balls; its edge capture and register 0x08 read pair E3. It drives the ARM bus (only during a
 // read, as every image) and the ten encode legs (each off until the host turns
 // it on); every other ball is an input (balls.txt), with the weak pull-up on in
 // the PULL build, unless the host asks for one of the tests below. A ball that
@@ -40,14 +44,16 @@
 //   0x06 W   [0] arm the edge capture, [15:8] the ball that triggers it; R [0] done
 //   0x07 W   the edge capture's read address (0..511, oldest first)
 //   0x08 R   the edge capture's word at that address: E1.CH1 low byte, E1.CH2 high
+//            (E3.CH1 and E3.CH2 on the DL+)
 //   0x0c-0x0f R  the panel chain's 64 bits, bit 0 first (0x0c bits 0..15)
 //   0x12 R   identity 0x5052
-//   0x13 R   [15:8] balls, [0] the pull-up build
+//   0x13 R   [15:8] balls, [0] the pull-up build, [1] the SDS1000DL+ build
 //   0x14 R   [0] a gate is running, [1] the encode PLL is locked, [2] a panel scan
 //            is running, [3] the SRAM test is running, [4] the SRAM test is done
 //   0x15 W   [0] start a gate (clears the flags and counters first)
 //   0x16 RW  gate length in clk cycles, low 16 bits; 0x17 the high 8
-//   0x18 RW  encode legs: bit 2p the enc_p leg of pair E(p+1), bit 2p+1 its enc_n leg
+//   0x18 RW  encode legs: bit 2p the enc_p leg of pair E(p+1), bit 2p+1 its enc_n leg;
+//            on the DL+ bits 0-1 pair E3's and 2-3 pair E4's
 //   0x19 RW  [0] hold D1, D2, G2 low and A11 high; [1] drive the panel's load and
 //            clock low and F1 high; W [2] scan the panel chain once, [3] pulse F1 low
 //   0x1a W   [0] run the SRAM test
@@ -61,23 +67,25 @@
 //   0x4e,0x4f R SRAM words checked (low 16, high 8)
 //   0x50+w   the balls 16w..16w+15 ever 0; 0x60+w ever 1; 0x70+w the live level
 `timescale 1ns/1ps
-// build.ts defines both from balls.txt and the build; these are balls.txt's
-// count and the build without the pull-ups.
-`ifndef BALLS
-`define BALLS 140
-`endif
-`ifndef PULL
-`define PULL 1'b0
-`endif
-
+// N is balls.txt's count of balls and PULLED the build with the pull-ups:
+// build.ts sets both in the project (set_parameter); the defaults are the
+// count of the CML+'s list and the build without them.
 // TRLC-LINKS: REQ-SDS-288
-module probe_top(
+module probe_top #(parameter integer N=140,parameter [0:0] PULLED=1'b0)(
  input clk,mclk_in,nCS1,nOE,nWE,input [6:2] sel,input gpmc_a2,gpmc_b1,
- inout [15:0] gpmc_d,inout [`BALLS-8:0] ball,input [5:0] clkin,output [4:0] enc_p,enc_n
+ inout [15:0] gpmc_d,inout [N-8:0] ball,input [5:0] clkin,
+`ifdef DL_BOARD
+ output [1:0] enc_p,enc_n // pairs E3 and E4
+`else
+ output [4:0] enc_p,enc_n
+`endif
 );
- localparam N=`BALLS;
  localparam CH=8;
- localparam PULLED=`PULL;
+`ifdef DL_BOARD
+ localparam DL=1'b1; // the SDS1000DL+ build (register 0x13 bit 1)
+`else
+ localparam DL=1'b0;
+`endif
  // The dedicated clock inputs (balls.txt group clkin, before M2) take no
  // output: they are a port of their own.
  wire [N-1:0] in={mclk_in,clkin,ball};
@@ -109,7 +117,7 @@ module probe_top(
   if(wc)case(ws)
    8'h16:gate_len[15:0]<=wd;
    8'h17:gate_len[23:16]<=wd[7:0];
-   8'h18:legs<=wd[9:0];
+   8'h18:legs<=DL ? {6'b0,wd[3:0]} : wd[9:0];
    8'h19:ctl<=wd[1:0];
    default:if(ws[7:3]==5'b01000)chsel[ws[2:0]]<=wd[7:0];
   endcase
@@ -158,7 +166,8 @@ module probe_top(
  always @* begin
   oe=0;out=0;
   if(ctl[0])begin
-   oe[D1]=1;oe[D2]=1;oe[G2]=1;oe[A11]=1;out[A11]=1;
+   oe[D1]=1;oe[D2]=1;oe[A11]=1;out[A11]=1;
+   oe[G2]=!DL; // the DL+'s G2 is the reserved SRAM word clock
   end
   if(ctl[1] || f1_low)begin
    oe[J2]=1;oe[F2]=1;oe[F1]=1;out[J2]=panel_j2;out[F2]=panel_f2;out[F1]=!f1_low;
@@ -197,19 +206,38 @@ module probe_top(
  end
 
  wire [23:0] rel_err,seq_err,checked;wire [31:0] bad_bits,first_word;wire sram_done;
+`ifdef DL_BOARD
+ // No SRAM on the DL+: the test never runs and its balls stay inputs.
+ assign sram_on=0;assign sram_dq=0;assign sram_dq_oe=0;assign sram_g1=0;assign sram_k1=0;assign sram_k2=0;
+ assign sram_done=0;assign rel_err=0;assign seq_err=0;assign checked=0;assign bad_bits=0;assign first_word=0;
+`else
  sram_test sram(.clk(clk),.start(wc && ws==8'h1a && wd[0]),.dq_in(in[DQ0+:32]),.on(sram_on),.dq(sram_dq),.dq_oe(sram_dq_oe),
   .g1(sram_g1),.k1(sram_k1),.k2(sram_k2),.done(sram_done),.rel_err(rel_err),.seq_err(seq_err),.bad_bits(bad_bits),.checked(checked),.first(first_word));
+`endif
 
  // The encode legs, as the acquisition images drive them (adc_interleave),
  // each held low until the host turns it on.
  wire [4:0] phase;wire locked;
- adc_phase_pll clocks(mclk_in,phase,locked);
  genvar p;
+`ifdef DL_BOARD
+ // The DL+ clocks (dl_frontend.v): E3 on the encode clock, E4 on its 180
+ // degree copy, as the DL+ images drive them (adc_dual); the unfitted pairs'
+ // capture clocks are E3's.
+ wire core,enc180,halfclk;
+ dl_pll #(.ENC_MHZ(100)) clocks(.refclk(mclk_in),.core(core),.enc180(enc180),.enc90(),.halfclk(halfclk),.locked(locked));
+ assign phase={core,enc180,core,core,core};
+ ddio_out1 e3p(.outclock(core),.dh(1'b0),.dl(locked && legs[0]),.pad(enc_p[0]));
+ ddio_out1 e3n(.outclock(core),.dh(locked && legs[1]),.dl(1'b0),.pad(enc_n[0]));
+ ddio_out1 e4p(.outclock(enc180),.dh(locked && legs[2]),.dl(1'b0),.pad(enc_p[1]));
+ ddio_out1 e4n(.outclock(enc180),.dh(1'b0),.dl(locked && legs[3]),.pad(enc_n[1]));
+`else
+ adc_phase_pll clocks(mclk_in,phase,locked);
  generate for(p=0;p<5;p=p+1)begin:pair
   localparam POS=(p==0 || p==1 || p==3);
   ddio_out1 ep(.outclock(phase[p]),.dh(POS && locked && legs[2*p]),.dl(!POS && locked && legs[2*p]),.pad(enc_p[p]));
   ddio_out1 en(.outclock(phase[p]),.dh(!POS && locked && legs[2*p+1]),.dl(POS && locked && legs[2*p+1]),.pad(enc_n[p]));
  end endgenerate
+`endif
 
  // The held codes: a toggle from the host, synchronised into each pair's
  // capture clock, copies the pair's registered lanes.
@@ -227,13 +255,14 @@ module probe_top(
   assign held[16*p+:16]=h;
  end endgenerate
 
- // The edge capture, on pair E1's capture clock.
+ // The edge capture, on pair E1's capture clock (E3's on the DL+).
+ localparam CAP_PAIR=DL ? 2 : 0;
  reg cap_tog=0;reg [7:0] cap_ball=0;reg [8:0] cap_raddr=0;
  always @(posedge clk)begin
   if(wc && ws==8'h06 && wd[0])begin cap_tog<=!cap_tog;cap_ball<=wd[15:8];end
   if(wc && ws==8'h07)cap_raddr<=wd[8:0];
  end
- wire cap0=~phase[0];
+ wire cap0=~phase[CAP_PAIR];
  wire trig_in=cap_ball<N ? in[cap_ball] : 1'b0;
  (* async_reg="true" *) reg [2:0] ct=0;
  (* async_reg="true" *) reg [2:0] tr=0;
@@ -241,7 +270,7 @@ module probe_top(
  reg [8:0] wa=0,left_n=0;reg [8:0] fill=0;reg arming=0,triggered=0,cdone=0;
  reg [15:0] q0=0;
  always @(posedge cap0)begin
-  q0<=in[15:0];
+  q0<=in[16*CAP_PAIR+:16];
   ct<={ct[1:0],cap_tog};tr<={tr[1:0],trig_in};
   if(ct[2]!=ct[1])begin arming<=1;triggered<=0;cdone<=0;fill<=0;end
   else if(arming)begin
@@ -268,7 +297,7 @@ module probe_top(
   rd=16'h0000;
   case(rs)
    8'h12:rd=16'h5052;
-   8'h13:rd={N[7:0],7'b0,PULLED};
+   8'h13:rd={N[7:0],6'b0,DL,PULLED};
    8'h00:rd=held[15:0];
    8'h01:rd=held[31:16];
    8'h02:rd=held[47:32];

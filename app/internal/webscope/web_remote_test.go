@@ -28,7 +28,6 @@ import (
 )
 
 // get runs one GET (with extra headers) against s.
-// TRLC-LINKS: REQ-SDS-220
 func get(s *Server, path string, hdr ...string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil)
 	for i := 0; i+1 < len(hdr); i += 2 {
@@ -207,7 +206,6 @@ type remoteFixture struct {
 	againIn string
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (p *remoteFixture) RemoteWorkspace(name string) panel.SetResult {
 	p.ws = name
 	if name == "nope" {
@@ -222,7 +220,6 @@ func (p *remoteFixture) RemoteWorkspace(name string) panel.SetResult {
 	return res
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (p *remoteFixture) RemoteAgain(want string) panel.SetResult {
 	p.again++
 	p.againIn = want

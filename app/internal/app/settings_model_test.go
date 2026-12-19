@@ -23,10 +23,8 @@ import (
 // nullSPI is the front end's SPI without hardware.
 type nullSPI struct{}
 
-// TRLC-LINKS: REQ-SDS-089
 func (nullSPI) WriteRelay(uint32) error { return nil }
 
-// TRLC-LINKS: REQ-SDS-089
 func (nullSPI) WriteGain(_, _ uint8) error { return nil }
 
 // setupRig is a composition's controls, front end, levels, panel and
@@ -40,10 +38,8 @@ type setupRig struct {
 	x      core.Extension
 }
 
-// TRLC-LINKS: REQ-SDS-089
 func (r setupRig) collect() settings.Settings { return core.Collect(r.ctl, r.afe, r.pc, r.x) }
 
-// TRLC-LINKS: REQ-SDS-089
 func (r setupRig) apply(s settings.Settings, logf func(string, ...any)) {
 	core.Apply(s, r.ctl, r.afe, r.pc, r.x, logf)
 }
@@ -52,7 +48,6 @@ func (r setupRig) apply(s settings.Settings, logf func(string, ...any)) {
 // core's HAL cycle runs the scope: HALScope's controls over the board, the
 // same front end projected into the model, and the levels over the codes
 // kept beside the model.
-// TRLC-LINKS: REQ-SDS-089
 func modelRig(tb testing.TB) setupRig {
 	tb.Helper()
 	c := deviceComposition(tb)
@@ -68,7 +63,6 @@ func modelRig(tb testing.TB) setupRig {
 // over a board without a fabric and a front end without SPI: the codes
 // kept for the model, the front end staging its offsets through them, the
 // levels over both, the profile. attach gives it its model.
-// TRLC-LINKS: REQ-SDS-089
 func deviceComposition(tb testing.TB) *composition {
 	tb.Helper()
 	b := acq.New(acq.Config{})
@@ -94,7 +88,6 @@ func deviceComposition(tb testing.TB) *composition {
 const goldenSettings = "../settings/testdata/scope-settings.json.golden"
 
 // saved is r's setup as the settings file's bytes.
-// TRLC-LINKS: REQ-SDS-089
 func saved(t *testing.T, r setupRig) []byte {
 	t.Helper()
 	path := settings.PathIn(t.TempDir())
@@ -150,7 +143,6 @@ func TestSettingsFileOverTheModel(t *testing.T) {
 }
 
 // writeTemp writes raw to a fresh file and returns its path.
-// TRLC-LINKS: REQ-SDS-089
 func writeTemp(t *testing.T, raw []byte) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "setup.json")

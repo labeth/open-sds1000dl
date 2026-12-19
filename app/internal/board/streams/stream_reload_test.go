@@ -19,55 +19,38 @@ type loadRecorder struct {
 
 func (f *loadRecorder) load(name string) error { f.loads = append(f.loads, name); return nil }
 
-// TRLC-LINKS: REQ-SDS-141
 func (f *loadRecorder) LoadStack() error { return f.load("stack") }
 
-// TRLC-LINKS: REQ-SDS-005
 func (f *loadRecorder) LoadGeneral() error { return f.load("general") }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) LoadPacket() error { return f.load("packet") }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) LoadLine() error { return f.load("line") }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) LoadFrame() error { return f.load("frame") }
 
-// TRLC-LINKS: REQ-SDS-035
 func (f *loadRecorder) LoadStream() error { return f.load("stream") }
 
-// TRLC-LINKS: REQ-SDS-011
 func (f *loadRecorder) LoadQualify() error { return f.load("qualify") }
 
-// TRLC-LINKS: REQ-SDS-229
 func (f *loadRecorder) LoadFast() error { return f.load("fast") }
 
-// TRLC-LINKS: REQ-SDS-035
 func (f *loadRecorder) LoadBits() error { return f.load("bits") }
 
-// TRLC-LINKS: REQ-SDS-141
 func (f *loadRecorder) HasStack() bool { return false }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) HasPacket() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) HasLine() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *loadRecorder) HasFrame() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-035
 func (f *loadRecorder) HasStream() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-011
 func (f *loadRecorder) HasQualify() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-229
 func (f *loadRecorder) HasFast() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-035
 func (f *loadRecorder) HasBits() bool { return f.bits }
 
 // reloadStreams are the decoded streams over a board with the image loader

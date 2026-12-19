@@ -152,8 +152,12 @@ func (j *judge) cores() map[string]bool {
 	for _, core := range []string{"E1.CH1", "E1.CH2", "E2.CH1", "E2.CH2", "E3.CH1", "E3.CH2", "E4.CH1", "E4.CH2", "E5.CH1", "E5.CH2"} {
 		lanes := j.lanesOf(core)
 		leg := slices.Index(legCore[:], core)
-		own, sweep := bitsMoved(j.main.Leg[leg], lanes), bitsMoved(j.main.Moved, lanes)
 		part := "converter " + core
+		if leg < 0 {
+			j.unclockedCore(part, lanes)
+			continue
+		}
+		own, sweep := bitsMoved(j.main.Leg[leg], lanes), bitsMoved(j.main.Moved, lanes)
 		switch {
 		case len(own) == len(lanes):
 			present[core] = true
@@ -182,6 +186,18 @@ func (j *judge) foreign(leg int, lanes []int) []string {
 		}
 	}
 	return out
+}
+
+// unclockedCore judges a core of a pair the SDS1000DL+ probe image does not
+// clock (E1, E2, E5: spec 12 §4): absent when its lanes hold through the
+// sweep, as on a DL+; lanes that move are driven by something else.
+// TRLC-LINKS: REQ-SDS-288
+func (j *judge) unclockedCore(part string, lanes []int) {
+	if sweep := bitsMoved(j.main.Moved, lanes); len(sweep) > 0 {
+		j.add(part, vOther, "its encode legs are not driven, yet bits %v move in the sweep", sweep)
+		return
+	}
+	j.add(part, vAbsent, "not fitted on the SDS1000DL+ (its encode legs are not driven); with the pull-up its lanes read %s", levels(j.pull.Off, lanes))
 }
 
 // absentCore judges a core none of whose lanes moved with every leg on: one

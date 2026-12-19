@@ -56,12 +56,16 @@ const (
 	probeID       = 0x5052
 	probeChannels = 8
 	probeClockHz  = 50_000_000 // the gate counts clk, the ARM's GPMC clock
-	allLegs       = 0x3ff
+	legs          = 4          // the SDS1000DL+ probe drives pairs E3's and E4's legs only
+	allLegs       = 0xf        // every one of them
+	infoDL        = 1 << 1
 )
 
-// legCore is the converter core each encode leg clocks on the SDS1102CML+:
-// leg 2p is pair E(p+1)'s enc_p ball, 2p+1 its enc_n ball (spec 12 §4.1).
-var legCore = [10]string{"E1.CH2", "E1.CH1", "E2.CH1", "E2.CH2", "E3.CH2", "E3.CH1", "E4.CH1", "E4.CH2", "E5.CH1", "E5.CH2"}
+// legCore is the converter core each encode leg the SDS1000DL+ probe image
+// drives clocks, as on the SDS1102CML+: leg 0 is pair E3's enc_p ball, 1 its
+// enc_n ball, 2 and 3 pair E4's (spec 12 §4). The other pairs' legs are
+// census balls (group enc), never driven.
+var legCore = [legs]string{"E3.CH2", "E3.CH1", "E4.CH1", "E4.CH2"}
 
 // BallState is what one ball did in a gate with the legs off and with all on.
 type BallState struct {
@@ -79,11 +83,11 @@ type Census struct {
 	// leg on; Chan: it followed that channel's offset from one end to the
 	// other with every leg on; Leg: it was seen 0 and 1 with only that leg
 	// on (every other core stopped, holding its code).
-	Moved []bool     `json:"moved"`
-	Chan  [2][]bool  `json:"moved_by_channel"`
-	Leg   [10][]bool `json:"moved_by_leg"`
-	Steps []string   `json:"steps"`
-	Error string     `json:"error,omitempty"`
+	Moved []bool       `json:"moved"`
+	Chan  [2][]bool    `json:"moved_by_channel"`
+	Leg   [legs][]bool `json:"moved_by_leg"`
+	Steps []string     `json:"steps"`
+	Error string       `json:"error,omitempty"`
 }
 
 // probe drives the census image over the bus.
@@ -109,6 +113,9 @@ func openProbe(b regBus, n int, sleep func(time.Duration)) (*probe, bool, error)
 	}
 	if int(info>>8) != n {
 		return nil, false, fmt.Errorf("the probe image has %d balls, the list %d", info>>8, n)
+	}
+	if info&infoDL == 0 {
+		return nil, false, errors.New("the probe image is not the SDS1000DL+ build: it would drive the encode legs and SRAM balls of the CML+")
 	}
 	return &probe{b: b, n: n, sleep: sleep}, info&1 != 0, nil
 }
@@ -334,7 +341,7 @@ func runCensus(b regBus, n int, sleep func(time.Duration)) Census {
 		}
 		step(fmt.Sprintf("channel %d's offset alone", ch+1))
 	}
-	for l := range 10 {
+	for l := range legs {
 		if cs.Leg[l], err = p.moved(1<<l, [][2]uint16{{dacLow, dacLow}, {dacHigh, dacHigh}}, false); err != nil {
 			return fail(err)
 		}

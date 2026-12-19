@@ -12,7 +12,6 @@ type i2cBus struct {
 	capability uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b i2cBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 && s == 53 {
 		return b.capability, nil

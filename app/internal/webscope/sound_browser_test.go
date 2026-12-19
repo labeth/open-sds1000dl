@@ -20,7 +20,6 @@ import (
 // soundScope is a scope with an audio stream: A4 three cents sharp on C1
 // (2 V peak), C2 the same tone at half amplitude 0.1 ms later, generated as
 // real time passes, with the FPGA's marks on C1's rising zero crossings.
-// TRLC-LINKS: REQ-SDS-274
 type soundScope struct {
 	*fakeScope
 	t0     time.Time
@@ -30,7 +29,6 @@ type soundScope struct {
 	take   *engine.SoundTake
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (s *soundScope) code(ch int, i uint64) uint16 {
 	t := float64(i) / s.fs
 	f := 440 * math.Pow(2, 3.0/1200)
@@ -41,13 +39,10 @@ func (s *soundScope) code(ch int, i uint64) uint16 {
 	return uint16(math.Round(v/0.04*256) + 32768)
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (s *soundScope) nextOrd() uint64 { return uint64(time.Since(s.t0).Seconds() * s.fs) }
 
-// TRLC-LINKS: REQ-SDS-274
 func (s *soundScope) LeaseSound(time.Duration) { s.mu.Lock(); s.leases++; s.mu.Unlock() }
 
-// TRLC-LINKS: REQ-SDS-274, REQ-SDS-275
 func (s *soundScope) SoundInfo() engine.SoundInfo {
 	in := engine.SoundInfo{
 		State: "streaming", Active: true, RateHz: s.fs, Next: s.nextOrd(), Marks: true, Mode: "live",
@@ -61,7 +56,6 @@ func (s *soundScope) SoundInfo() engine.SoundInfo {
 
 // SoundTake is, while STOPped, three seconds of the tone with a trigger a
 // second in (as a SINGLE's take).
-// TRLC-LINKS: REQ-SDS-275
 func (s *soundScope) SoundTake() *engine.SoundTake {
 	if s.Snapshot().Running {
 		return nil
@@ -75,7 +69,6 @@ func (s *soundScope) SoundTake() *engine.SoundTake {
 	return s.take
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (s *soundScope) SoundRead(from uint64, n int, _, _ []uint16) engine.SoundBlock {
 	next := s.nextOrd()
 	if next > 1<<20 && from < next-1<<20 {
@@ -97,7 +90,6 @@ func (s *soundScope) SoundRead(from uint64, n int, _, _ []uint16) engine.SoundBl
 	return b
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (s *soundScope) SoundWait(after uint64, timeout time.Duration) uint64 {
 	end := time.Now().Add(timeout)
 	for s.nextOrd() <= after && time.Now().Before(end) {
@@ -107,27 +99,22 @@ func (s *soundScope) SoundWait(after uint64, timeout time.Duration) uint64 {
 }
 
 // soundPanelFake keeps SOUND's settings and answers the actions.
-// TRLC-LINKS: REQ-SDS-274
 type soundPanelFake struct {
 	mu      sync.Mutex
 	set     panel.SoundSettings
 	actions []string
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) InjectButton(string) bool { return true }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) InjectKnob(string, int, int) bool { return true }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) SoundSettings() panel.SoundSettings {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.set
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) SetSoundSettings(s panel.SoundSettings) panel.SoundSettings {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -135,7 +122,6 @@ func (p *soundPanelFake) SetSoundSettings(s panel.SoundSettings) panel.SoundSett
 	return s
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) SoundAction(a string) error {
 	p.mu.Lock()
 	p.actions = append(p.actions, a)
@@ -143,12 +129,10 @@ func (p *soundPanelFake) SoundAction(a string) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) SoundReport(_, _ bool) panel.SoundReport {
 	return panel.SoundReport{Settings: p.SoundSettings(), ADSR: "idle"}
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundPanelFake) SoundWant(_, _ bool) {}
 
 // TestSoundBrowser drives the web SOUND workspace in headless Chromium: Alt+6,

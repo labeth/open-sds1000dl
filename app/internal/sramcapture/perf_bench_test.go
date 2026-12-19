@@ -9,7 +9,6 @@ import (
 )
 
 // counterBytes is a startup counter record of n words.
-// TRLC-LINKS: REQ-SDS-034
 func counterBytes(n int) []byte {
 	b := make([]byte, 4*n)
 	for i := range n {
@@ -67,7 +66,6 @@ func BenchmarkDecodedEventCodec(b *testing.B) {
 // configuration takes (each a round trip through the bus worker).
 type tripBus struct{ trips int }
 
-// TRLC-LINKS: REQ-SDS-082
 func (b *tripBus) Read(_ uint8, s uint16) (uint16, error) {
 	b.trips++
 	return map[uint16]uint16{
@@ -77,18 +75,15 @@ func (b *tripBus) Read(_ uint8, s uint16) (uint16, error) {
 	}[s], nil
 }
 
-// TRLC-LINKS: REQ-SDS-082
 func (b *tripBus) RawWrite(uint16, uint16) error { b.trips++; return nil }
 
 // batchBus is tripBus that also makes a list of writes in one call.
 type batchBus struct{ tripBus }
 
-// TRLC-LINKS: REQ-SDS-082
 func (b *batchBus) RawWriteMany([][2]uint16) error { b.trips++; return nil }
 
 // configureAll enables every decoder trigger on c, one after another, as
 // Arm does with each when a bus is set.
-// TRLC-LINKS: REQ-SDS-013
 func configureAll(c *Capture) error {
 	var seq SequenceTriggerConfig
 	seq.Length = 4
@@ -113,7 +108,6 @@ func configureAll(c *Capture) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func benchConfigure(b *testing.B, bus interface {
 	Bus
 	count() int
@@ -130,7 +124,6 @@ func benchConfigure(b *testing.B, bus interface {
 	b.ReportMetric(float64(bus.count())/float64(b.N), "trips/op")
 }
 
-// TRLC-LINKS: REQ-SDS-082
 func (b *tripBus) count() int { return b.trips }
 
 // The configuration as one write a call (the bus without batches).
@@ -148,13 +141,10 @@ type armTrips struct {
 	trips int
 }
 
-// TRLC-LINKS: REQ-SDS-082
 func (a *armTrips) Read(p uint8, s uint16) (uint16, error) { a.trips++; return a.fakeBus.Read(p, s) }
 
-// TRLC-LINKS: REQ-SDS-082
 func (a *armTrips) RawWrite(s, v uint16) error { a.trips++; return a.fakeBus.RawWrite(s, v) }
 
-// TRLC-LINKS: REQ-SDS-082
 func (a *armTrips) ReadMany(p uint8, sels, dst []uint16) error {
 	a.trips++
 	for i, s := range sels {

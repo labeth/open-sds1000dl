@@ -51,7 +51,6 @@ func BenchmarkDcinvMajor(b *testing.B) {
 }
 
 // leWordsRef is the word-at-a-time loop leWords replaces.
-// TRLC-LINKS: REQ-SDS-081
 func leWordsRef(dst []uint16, src []byte) {
 	for i := range dst {
 		dst[i] = uint16(src[i*2]) | uint16(src[i*2+1])<<8

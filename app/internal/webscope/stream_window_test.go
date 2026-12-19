@@ -18,7 +18,6 @@ type streamPanel struct {
 	rows int // the rows last asked for
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *streamPanel) StreamStatus() (streamview.View, bool) {
 	return streamview.View{
 		State: streamview.Streaming, Label: "UART 115200 b/s C1", Units: 50174, UnitsPerSecond: 8778,
@@ -26,7 +25,6 @@ func (p *streamPanel) StreamStatus() (streamview.View, bool) {
 	}, p.on
 }
 
-// TRLC-LINKS: REQ-SDS-018
 func (p *streamPanel) StreamWindow(rows int) (streamview.Page, bool) {
 	p.rows = rows
 	pg := streamview.Page{Header: "         t ms        hex", Total: 3212, Top: 3212 - rows, TriggerLine: -1}
@@ -70,7 +68,6 @@ type webCaptureScope struct {
 	ends int
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (s *webCaptureScope) EndWebDecodedCapture(context.Context) (bool, error) {
 	s.ends++
 	s.mu.Lock()

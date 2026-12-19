@@ -141,7 +141,6 @@ func TestSymbolTopRTL(t *testing.T) {
 
 // compileQualifyTop builds tb_top_qualify around the qualify image's top
 // level with defines (and the extra sources they need).
-// TRLC-LINKS: REQ-SDS-013
 func compileQualifyTop(t *testing.T, dir, name, defines string, extra ...string) string {
 	t.Helper()
 	rtl := testenv.RTLDir(t)
@@ -172,7 +171,6 @@ func compileQualifyTop(t *testing.T, dir, name, defines string, extra ...string)
 // a decimated word, and the host's match count. extra adds the bench's
 // switches and register 18's bits above the decimation; it returns the
 // bench's output.
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func runSymbolTop(t *testing.T, dir, image, name string, p core.SerialParams, w *symWave, log int, pre string, extra ...string) string {
 	t.Helper()
 	name = strings.NewReplacer("/", "-", " ", "-").Replace(name)
@@ -285,7 +283,6 @@ const (
 // symLeadMin) and its end to
 // symTailAfter after the model's first match for p (a Wiegand reader's 248 ms
 // wave over the bench's words); nil when the model finds no match on it.
-// TRLC-LINKS: REQ-SDS-013
 func trimSymWave(t *testing.T, p core.SerialParams, w *symWave) *symWave {
 	t.Helper()
 	lead := 0

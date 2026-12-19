@@ -18,7 +18,6 @@ var update = flag.Bool("update", false, "rewrite the settings file goldens")
 
 // fullSetup is a setup with every block set: the file it makes is the
 // file's whole format.
-// TRLC-LINKS: REQ-SDS-089
 func fullSetup() settings.Settings {
 	return settings.Settings{
 		Version: settings.Version,
@@ -52,7 +51,6 @@ func fullSetup() settings.Settings {
 }
 
 // golden compares got with testdata/name, or rewrites it with -update.
-// TRLC-LINKS: REQ-SDS-089
 func golden(t *testing.T, name string, got []byte) {
 	t.Helper()
 	path := filepath.Join("testdata", name)

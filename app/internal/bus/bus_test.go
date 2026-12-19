@@ -86,7 +86,6 @@ func TestNewDoesNotProbe(t *testing.T) {
 // fakeCC models the parts of the TPCC the drainer uses: a register file, the
 // shadow-region trigger that "completes" a transfer by filling the destination
 // page with a pattern derived from the running source word counter, and IPR.
-// TRLC-LINKS: REQ-SDS-081
 type fakeCC struct {
 	regs       map[uint32]uint32
 	pages      map[uint32][]byte // phys → page slice (from the fake pager)
@@ -96,15 +95,12 @@ type fakeCC struct {
 	writes     []uint32 // offsets written, in order
 }
 
-// TRLC-LINKS: REQ-SDS-081
 func newFakeCC() *fakeCC {
 	return &fakeCC{regs: map[uint32]uint32{}, pages: map[uint32][]byte{}}
 }
 
-// TRLC-LINKS: REQ-SDS-081
 func (f *fakeCC) R(off uint32) uint32 { return f.regs[off] }
 
-// TRLC-LINKS: REQ-SDS-081
 func (f *fakeCC) W(off, v uint32) {
 	f.writes = append(f.writes, off)
 	const ch = uint32(edmaChan)
@@ -136,14 +132,12 @@ func (f *fakeCC) W(off, v uint32) {
 	f.regs[off] = v
 }
 
-// TRLC-LINKS: REQ-SDS-081
 type fakePager struct {
 	cc     *fakeCC
 	allocs int
 	frees  int
 }
 
-// TRLC-LINKS: REQ-SDS-081
 func (p *fakePager) alloc(nbytes int) (*dmaBuf, error) {
 	nbytes = (nbytes + pageSize - 1) &^ (pageSize - 1)
 	buf := make([]byte, nbytes)
@@ -157,7 +151,6 @@ func (p *fakePager) alloc(nbytes int) (*dmaBuf, error) {
 	return &dmaBuf{buf: buf, phys: phys, release: func() { p.frees++ }}, nil
 }
 
-// TRLC-LINKS: REQ-SDS-081
 func newFakeDrainer(maxWords int) (*edmaDrainer, *fakeCC, *fakePager) {
 	cc := newFakeCC()
 	pg := &fakePager{cc: cc}
@@ -289,16 +282,13 @@ func TestDrainWordsPersistentWithInvalidate(t *testing.T) {
 
 // ---- CS1 cycle-to-cycle gap ----
 
-// TRLC-LINKS: REQ-SDS-131
 type fakeGPMC struct {
 	regs   map[uint32]uint32
 	events []string
 }
 
-// TRLC-LINKS: REQ-SDS-131
 func (f *fakeGPMC) R(off uint32) uint32 { return f.regs[off] }
 
-// TRLC-LINKS: REQ-SDS-131
 func (f *fakeGPMC) W(off, v uint32) {
 	f.regs[off] = v
 	switch off {

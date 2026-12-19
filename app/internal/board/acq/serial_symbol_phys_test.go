@@ -10,7 +10,6 @@ import (
 // physSymbolCases are synthetic buses of the sigrok protocols beyond the
 // first thirty with requests and the frames each must match (symbolCases):
 // each request's frame start is the one the protocol's decoder opens.
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-257
 func physSymbolCases() []symCase {
 	us, ms := 1e-6, 1e-3
 	withBits := func(p core.SerialParams, bits int) core.SerialParams { p.Bits = bits; return p }
@@ -670,7 +669,6 @@ func physSymbolCases() []symCase {
 // emBits are an EM4305 Login (addr < 0) or Write's bits (symbol test
 // buses): the logic 0, the command and parity, the address, the word's
 // bytes and parities, column parity and the stop 0.
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-257
 func emBits(cmd, addr int, word [4]int) []int {
 	b := []int{0}
 	par := func(v []int) int {
@@ -703,7 +701,6 @@ func emBits(cmd, addr int, word [4]int) []int {
 
 // millerParams are a Miller bus's at 106 kbit/s, of pauses (ISO 14443's
 // modified Miller) or a classic line's edges.
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-257
 func millerParams(pauses bool) core.SerialParams {
 	p := symParams(core.SerMiller, 106000)
 	p.Inverted = pauses
@@ -713,7 +710,6 @@ func millerParams(pauses bool) core.SerialParams {
 // millerSymWave is three Miller messages (a start 0 and the bits given) at
 // 106 kbit/s, each followed by 100 us of idle: pauses of the width given at
 // each transition point, or (pause 0) a level that changes there.
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-257
 func millerSymWave(pause float64) *symWave {
 	us := 1e-6
 	w := &symWave{}

@@ -133,6 +133,12 @@ type Config struct {
 	// SliceLines: the digital stream slices CH1 at TriggerLevel and CH2 at
 	// SecondLevel (ADR-STREAM-BITS), so SecondLevel is written as it is.
 	SliceLines bool `json:"slice_lines,omitempty"`
+	// Quad is the one-channel 500 MS/s mode (spec 03 section 1): E4's
+	// encode clock at 90 degrees (register 15 bit 10), so the four cores
+	// sample the one channel the relay word routes to them a quarter period
+	// apart and a raw word holds four of its samples (Metadata.Quad). Full
+	// rate only.
+	Quad bool `json:"quad,omitempty"`
 }
 
 // UARTTriggerConfig describes the optional hardware matcher: the 125 MHz,
@@ -218,6 +224,10 @@ type Metadata struct {
 	// 2k and 2k+1 the extremes of the bucket of 2*Decimation samples that
 	// starts at word 2k's time (Config.Peak; register 28 bit 5).
 	PeakPairs bool `json:"peak_pairs,omitempty"`
+	// Quad: a record of the one-channel 500 MS/s mode (Config.Quad; the rate
+	// register reads twice the channel rate): each word four samples of the
+	// one channel, the earliest in the low byte, SamplesPerWord 4.
+	Quad bool `json:"quad,omitempty"`
 }
 
 // New is a capture on b once the fabric proves to be the SRAM image: its
@@ -282,8 +292,12 @@ func (c *Capture) Beats() uint64 { return c.beats.Load() }
 // checks once, then the revision and the stream, record identity, packet
 // and qualifier capabilities, which no write changes, and the decoders'
 // capabilities (UART, I2C, SPI, SENT, USB, Manchester, packet, sequence):
-// each is written only by its own configure step, after it reads it.
-var armSels = [...]uint16{1, 13, 63, 73, 110, qualCapability, 48, 53, 64, 77, 97, 102, 109, 118}
+// each is written only by its own configure step, after it reads it; and
+// the rate, which says whether the one-channel mode is on (Config.Quad).
+var armSels = [...]uint16{1, 13, 63, 73, 110, qualCapability, 48, 53, 64, 77, 97, 102, 109, 118, 15}
+
+// armRate is the rate's place in armSels.
+const armRate = len(armSels) - 1
 
 // manyWriter is a bus that makes several CS1 writes in one call.
 type manyWriter interface {
@@ -477,7 +491,7 @@ func (c *Capture) status() (m Metadata, err error) {
 	m.Decimation = 1
 	m.SampleBits = 8
 	m.SamplesPerWord = 2
-	if m.Revision >= 6 { //nolint:nestif // the fields an image from revision 6 adds
+	if m.Revision >= 6 {
 		rate, e := late[1], error(nil)
 		if !haveLate {
 			rate, e = c.read(15)
@@ -485,7 +499,11 @@ func (c *Capture) status() (m Metadata, err error) {
 		if e != nil {
 			return m, e
 		}
-		if rate != SampleRateMHz {
+		switch rate {
+		case SampleRateMHz:
+		case 2 * SampleRateMHz:
+			m.Quad, m.SamplesPerWord = true, 4
+		default:
 			return m, fmt.Errorf("sramcapture: interleave rate %d MS/s, this build samples at %d", rate, int(SampleRateMHz))
 		}
 		flags := late[2]
@@ -515,6 +533,9 @@ func (c *Capture) status() (m Metadata, err error) {
 		log &^= peakPairsBit
 		if log != 0 && (log < 4 || log > 20) {
 			return m, fmt.Errorf("sramcapture: invalid decimation %d", log)
+		}
+		if m.Quad && log != 0 {
+			return m, errors.New("sramcapture: a decimated record in the one-channel mode")
 		}
 		m.Decimation = uint32(1) << log
 		m.SampleRateHz /= float64(m.Decimation)
@@ -740,6 +761,9 @@ func (cfg Config) Check() error { //nolint:gocyclo // one check per rule the fab
 	if (cfg.DecimationLog2 != 0 && (cfg.DecimationLog2 < 4 || cfg.DecimationLog2 > 20)) || cfg.Source > Counter || cfg.Pair > 4 || cfg.TriggerChannel > 1 || cfg.PostWords == 0 || uint64(cfg.PreWords)+uint64(cfg.PostWords) > uint64(Words) {
 		return errors.New("sramcapture: invalid source, channel, or record geometry")
 	}
+	if cfg.Quad && (cfg.DecimationLog2 != 0 || cfg.Source != ADC) {
+		return errors.New("sramcapture: the one-channel mode records the converters at the full rate")
+	}
 	return nil
 }
 
@@ -910,6 +934,15 @@ func (c *Capture) Arm(ctx context.Context, cfg Config) (err error) { //nolint:go
 	if cfg.TriggerChannel == 1 {
 		word |= 64
 	}
+	// E4's encode clock follows the mode (register 15 bit 10), written only
+	// when the rate read says it changes (an image load turns it off): the
+	// clock switch disturbs the converters, which the front end's warm-up at
+	// this arm's start covers.
+	if quadRate(c.armRead[armRate]) != cfg.Quad {
+		if e = c.write(15, encodeAll|quadBit(cfg.Quad)); e != nil {
+			return e
+		}
+	}
 	if e = c.write32(2, cfg.PreWords); e != nil {
 		return e
 	}
@@ -1031,11 +1064,37 @@ func (c *Capture) Snapshot(ctx context.Context) (out [10]uint8, err error) {
 func (c *Capture) RestartEncode() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.write(15, 0); err != nil {
+	rate, err := c.read(15)
+	if err != nil {
+		return err
+	}
+	quad := quadBit(quadRate(rate))
+	if err := c.write(15, quad); err != nil {
 		return err
 	}
 	time.Sleep(time.Millisecond)
-	return c.write(15, 0x3ff)
+	return c.write(15, encodeAll|quad)
+}
+
+// quadRate reports whether rate, register 15 read, is the one-channel
+// mode's: twice the channel rate.
+// TRLC-LINKS: REQ-SDS-293
+func quadRate(rate uint16) bool { return rate == 2*SampleRateMHz }
+
+// Register 15: one encode enable a core (bits 0..9), and bit 10 the
+// one-channel mode's E4 clock at 90 degrees (Config.Quad).
+const (
+	encodeAll = 0x3ff
+	quadMode  = 1 << 10
+)
+
+// quadBit is register 15's one-channel mode bit for on.
+// TRLC-LINKS: REQ-SDS-293
+func quadBit(on bool) uint16 {
+	if on {
+		return quadMode
+	}
+	return 0
 }
 
 // Recall streams an immutable frozen window. It never rearms or writes SRAM.

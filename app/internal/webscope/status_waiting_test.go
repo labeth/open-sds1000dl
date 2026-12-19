@@ -18,7 +18,6 @@ type sinceScope struct {
 	d time.Duration
 }
 
-// TRLC-LINKS: REQ-SDS-204
 func (s sinceScope) SincePublish() time.Duration { return s.d }
 
 // The status says the trigger waits, and how long, for every trigger the

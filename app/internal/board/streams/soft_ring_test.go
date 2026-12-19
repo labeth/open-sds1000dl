@@ -16,7 +16,6 @@ import (
 // softRingPlanFor is the ring plan beginSoftStream makes for a protocol on
 // the digital stream: its stream decimation, the ring's, and whether it has
 // one.
-// TRLC-LINKS: REQ-SDS-035, REQ-SDS-240
 func softRingPlanFor(proto, baud int) (streamLog, ringLog int, why string, ok bool) {
 	name, _ := softProtoName(proto)
 	defer bitsImage.Store(bitsImage.Load())

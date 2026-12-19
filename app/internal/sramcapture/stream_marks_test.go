@@ -9,14 +9,12 @@ import (
 
 // markFake serves the mark registers; bumps, when set, advances the rising
 // count on that many reads of register 56 (a mark arriving mid-read).
-// TRLC-LINKS: REQ-SDS-272
 type markFake struct {
 	*streamFake
 	regs  map[uint16]uint16
 	bumps int
 }
 
-// TRLC-LINKS: REQ-SDS-272
 func (m *markFake) Read(p uint8, r uint16) (uint16, error) {
 	if r >= 54 && r <= 60 {
 		if r == 56 && m.bumps > 0 {

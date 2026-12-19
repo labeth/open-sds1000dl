@@ -60,7 +60,7 @@ func TestReadConditions(t *testing.T) {
 	cal := &InterleaveCalibration{Vdiv: [2]float64{1, 1}, Offset: [2][lanes]float64{{1, -1}, {2, -2}}}
 	b.SetInterleaveCalibration(cal)
 	b.SetRecordScale([2]float64{1, 1})
-	md := sramcapture.Metadata{Length: 8192, TriggerIndex: 4096, SamplesPerWord: 2, Decimation: 1, SampleRateHz: 500e6, Revision: 10}
+	md := sramcapture.Metadata{Length: 8192, TriggerIndex: 4096, SamplesPerWord: 2, Decimation: 1, SampleRateHz: 500e6, Revision: 10, Interleaved: true}
 	b.SetRecord(md)
 	var raw [2][]uint8
 	b.SetRawObserver(func(c1, c2 []uint8) { raw = [2][]uint8{append([]uint8(nil), c1...), append([]uint8(nil), c2...)} })

@@ -14,7 +14,6 @@ import (
 )
 
 // square is a 0/200-code square of the given period starting high at phase.
-// TRLC-LINKS: REQ-SDS-024
 func square(n, period, phase int) []uint8 {
 	c := make([]uint8, n)
 	for i := range c {
@@ -26,7 +25,6 @@ func square(n, period, phase int) []uint8 {
 	return c
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func replyValue(t *testing.T, out string) float64 {
 	t.Helper()
 	f := strings.Split(strings.TrimSpace(out), ",")
@@ -78,7 +76,6 @@ type fakeCursors struct {
 	y   [2]float64
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeCursors) CursorState() (bool, int, [2]float64, [2]float64) { return d.on, d.typ, d.x, d.y }
 
 // Cn:CRVA? reads the panel cursors in the LCD readout's mapping.

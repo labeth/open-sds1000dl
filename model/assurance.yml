@@ -24,6 +24,10 @@ assurance:
   controlVerifications:
   - id: CV-BUS
     controlRef: CTRL-BUS
+    status: partial
+    lastTested: '2026-12-19'
+    findings:
+    - the app and OTA suites (make test) passed on the host; the bench evidence is still to come
     riskRefs:
     - RISK-BUS
     method: test
@@ -33,6 +37,10 @@ assurance:
     - REQ-SDS-129
   - id: CV-IDENTITY
     controlRef: CTRL-IDENTITY
+    status: partial
+    lastTested: '2026-12-19'
+    findings:
+    - the app and OTA suites (make test) passed on the host; the bench evidence is still to come
     riskRefs:
     - RISK-BUS
     method: test
@@ -43,6 +51,10 @@ assurance:
     - REQ-SDS-092
   - id: CV-EPOCH
     controlRef: CTRL-EPOCH
+    status: partial
+    lastTested: '2026-12-19'
+    findings:
+    - the app suite (make test) passed on the host; the bench evidence is still to come
     riskRefs:
     - RISK-LOSS
     method: test
@@ -52,6 +64,10 @@ assurance:
     - REQ-SDS-058
   - id: CV-HEALTH
     controlRef: CTRL-HEALTH
+    status: partial
+    lastTested: '2026-12-19'
+    findings:
+    - the app and OTA suites (make test) passed on the host; the bench evidence is still to come
     method: test
     owner: ACT-MAINTAINER
     verificationRefs:
@@ -60,6 +76,10 @@ assurance:
     - REQ-SDS-128
   - id: CV-TIMING
     controlRef: CTRL-TIMING
+    status: partial
+    lastTested: '2026-12-19'
+    findings:
+    - the offline tests passed and every image rebuilt at its recorded seed reproduced its sha256 in images.json; hardware qualification is not claimed
     riskRefs:
     - RISK-QUALIFICATION
     method: test

@@ -25,7 +25,6 @@ func TestDecodedEventRTL(t *testing.T) {
 	t.Run("production-depth-wide-fields", func(t *testing.T) { checkDecodedEventRTL(t, 10, 9, 1568, 20000, true) })
 }
 
-// TRLC-LINKS: REQ-SDS-013, REQ-SDS-058
 func checkDecodedEventRTL(t *testing.T, aw, hostAW, burst, pause int, expectFull bool) {
 	t.Helper()
 	dir := t.TempDir()

@@ -15,7 +15,6 @@ import (
 )
 
 // benchServer serves a 5000-sample frame with its Q8.8 record.
-// TRLC-LINKS: REQ-SDS-162
 func benchServer() *Server {
 	n := 5000
 	f := &sample.Frame{

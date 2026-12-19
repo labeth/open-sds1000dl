@@ -68,8 +68,13 @@ func TestIsBoardVersion(t *testing.T) {
 		v    uint16
 		want bool
 	}{
-		{0x0031, true}, {0x1231, true}, {0xff31, true},
-		{CMLPlusVersion, false}, {0x0000, false}, {0x3100, false}, {0xffff, false},
+		{0x0031, true},
+		{0x1231, true},
+		{0xff31, true},
+		{CMLPlusVersion, false},
+		{0x0000, false},
+		{0x3100, false},
+		{0xffff, false},
 	} {
 		if got := IsBoardVersion(c.v); got != c.want {
 			t.Errorf("IsBoardVersion(0x%04x) = %v, want %v", c.v, got, c.want)

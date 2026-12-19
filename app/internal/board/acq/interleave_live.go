@@ -141,26 +141,37 @@ func coreDiffTerms(x []uint8) (sum, sq int64, n int) {
 	if len(x) < 4 {
 		return 0, 0, 0
 	}
+	var t diffTerms
 	for i := 2; i+1 < len(x); i += 2 {
 		a, b, c := int(x[i-1]), int(x[i]), int(x[i+1])
-		if uint(a-1) < 254 && uint(b-1) < 254 && uint(c-1) < 254 {
-			if uint(c-a+1) <= 2 { // centre b, core 0
-				if r := 2*b - a - c; uint(r+liveOutlier) <= 2*liveOutlier {
-					sum += int64(r)
-					sq += int64(r * r)
-					n++
-				}
-			}
-			if i+2 < len(x) {
-				if d := int(x[i+2]); uint(d-1) < 254 && uint(d-b+1) <= 2 { // centre c, core 1
-					if r := b + d - 2*c; uint(r+liveOutlier) <= 2*liveOutlier {
-						sum += int64(r)
-						sq += int64(r * r)
-						n++
-					}
-				}
-			}
+		if uint(a-1) >= 254 || uint(b-1) >= 254 || uint(c-1) >= 254 {
+			continue
+		}
+		if uint(c-a+1) <= 2 { // centre b, core 0
+			t.add(2*b - a - c)
+		}
+		if i+2 >= len(x) {
+			continue
+		}
+		if d := int(x[i+2]); uint(d-1) < 254 && uint(d-b+1) <= 2 { // centre c, core 1
+			t.add(b + d - 2*c)
 		}
 	}
-	return sum, sq, n
+	return t.sum, t.sq, t.n
+}
+
+// diffTerms accumulates the core offset terms that are not outliers.
+type diffTerms struct {
+	sum, sq int64
+	n       int
+}
+
+// add counts r unless it is an outlier.
+// TRLC-LINKS: REQ-SDS-016
+func (t *diffTerms) add(r int) {
+	if uint(r+liveOutlier) <= 2*liveOutlier {
+		t.sum += int64(r)
+		t.sq += int64(r * r)
+		t.n++
+	}
 }

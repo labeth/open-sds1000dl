@@ -9,20 +9,16 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/bus"
 )
 
-// TRLC-LINKS: REQ-SDS-034
 type timingProbe struct {
 	current              bus.CS1Timing
 	applyErr, restoreErr error
 	restored             bool
 }
 
-// TRLC-LINKS: REQ-SDS-034
 func (p *timingProbe) Read() (bus.CS1Timing, error) { return p.current, nil }
 
-// TRLC-LINKS: REQ-SDS-034
 func (p *timingProbe) Apply(v bus.CS1Timing) error { p.current = v; return p.applyErr }
 
-// TRLC-LINKS: REQ-SDS-034
 func (p *timingProbe) Restore(v bus.CS1Timing) error {
 	p.restored = true
 	p.current = v

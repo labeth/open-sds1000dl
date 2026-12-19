@@ -7,10 +7,8 @@ import "testing"
 // nopPort takes writes and counts them: shiftAll's own cost.
 type nopPort struct{ n int }
 
-// TRLC-LINKS: REQ-SDS-005
 func (p *nopPort) WriteCfg(uint16) error { p.n++; return nil }
 
-// TRLC-LINKS: REQ-SDS-005
 func (p *nopPort) ReadCfg() (uint16, error) { return 0, nil }
 
 // TRLC-LINKS: REQ-SDS-005
@@ -66,10 +64,8 @@ func TestShiftAllWordsAreTheBits(t *testing.T) {
 // recPort records the words written.
 type recPort struct{ w []uint16 }
 
-// TRLC-LINKS: REQ-SDS-005
 func (p *recPort) WriteCfg(v uint16) error { p.w = append(p.w, v); return nil }
 
-// TRLC-LINKS: REQ-SDS-005
 func (p *recPort) ReadCfg() (uint16, error) { return 0, nil }
 
 // TRLC-LINKS: REQ-SDS-005

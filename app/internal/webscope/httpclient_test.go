@@ -10,7 +10,6 @@ import (
 
 // httpGet sends one GET through c (nil: the default client), carrying the
 // test's context so a test that ends cancels its request.
-// TRLC-LINKS: REQ-SDS-220
 func httpGet(tb testing.TB, c *http.Client, url string) (*http.Response, error) {
 	tb.Helper()
 	req, err := http.NewRequestWithContext(tb.Context(), http.MethodGet, url, nil)
@@ -25,7 +24,6 @@ func httpGet(tb testing.TB, c *http.Client, url string) (*http.Response, error) 
 
 // httpPost sends one POST of body with the content type through c (nil: the
 // default client), carrying the test's context.
-// TRLC-LINKS: REQ-SDS-220
 func httpPost(tb testing.TB, c *http.Client, url, contentType string, body io.Reader) (*http.Response, error) {
 	tb.Helper()
 	req, err := http.NewRequestWithContext(tb.Context(), http.MethodPost, url, body)
@@ -42,7 +40,6 @@ func httpPost(tb testing.TB, c *http.Client, url, contentType string, body io.Re
 // jsonAt is the value at path inside a decoded JSON document v (string keys
 // into objects, int indexes into arrays) as a T, failing the test where the
 // document does not have that shape.
-// TRLC-LINKS: REQ-SDS-220
 func jsonAt[T any](tb testing.TB, v any, path ...any) T {
 	tb.Helper()
 	for i, step := range path {

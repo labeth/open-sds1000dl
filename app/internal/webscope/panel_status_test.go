@@ -16,7 +16,6 @@ import (
 // panelFixture is the panel's remote surface with canned answers; it
 // records what the server asked for. The panel package tests the behaviour
 // behind it; these tests the HTTP plumbing.
-// TRLC-LINKS: REQ-SDS-164
 type panelFixture struct {
 	status          panel.Status
 	writes          int
@@ -28,22 +27,17 @@ type panelFixture struct {
 	typed           string
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelFixture) InjectButton(string) bool { p.writes++; return true }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelFixture) InjectKnob(string, int, int) bool { p.writes++; return true }
 
-// TRLC-LINKS: REQ-SDS-164
 func (p *panelFixture) PanelStatus() panel.Status { return p.status }
 
-// TRLC-LINKS: REQ-SDS-164
 func (p *panelFixture) WaitPanel(seq uint64, d time.Duration) panel.Status {
 	p.waitSeq, p.waitFor = seq, d
 	return p.status
 }
 
-// TRLC-LINKS: REQ-SDS-164
 func (p *panelFixture) Sheets() panel.SheetsModel {
 	return panel.SheetsModel{Seq: 7, Tabs: []panel.TabModel{{
 		ID: "trig", Name: "TRIG",
@@ -51,7 +45,6 @@ func (p *panelFixture) Sheets() panel.SheetsModel {
 	}}}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelFixture) SheetSet(row string, value any, text string) panel.SetResult {
 	p.setRow, p.setValue, p.setText = row, value, text
 	if text == "50V" {
@@ -60,20 +53,17 @@ func (p *panelFixture) SheetSet(row string, value any, text string) panel.SetRes
 	return panel.SetResult{OK: true, Row: row, Value: 1.25, Text: "1.25V"}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelFixture) SheetAction(row, action string) panel.SetResult {
 	p.actRow, p.actName = row, action
 	return panel.SetResult{OK: true, Row: row, Text: "Stack now"}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelFixture) TypeText(text string) panel.SetResult {
 	p.typed = text
 	return panel.SetResult{OK: true, Row: "bus.match", Value: "55 AA", Text: "55 AA"}
 }
 
 // httpCall runs one request against s and decodes the JSON reply.
-// TRLC-LINKS: REQ-SDS-162
 func httpCall(t *testing.T, s *Server, method, path string, body any) (int, map[string]any) {
 	t.Helper()
 	var rd *bytes.Reader
@@ -190,10 +180,8 @@ func TestSheetsEndpoints(t *testing.T) {
 // panelStatusOnly is a panel with no remote surface.
 type panelStatusOnly struct{}
 
-// TRLC-LINKS: REQ-SDS-162
 func (panelStatusOnly) InjectButton(string) bool { return false }
 
-// TRLC-LINKS: REQ-SDS-162
 func (panelStatusOnly) InjectKnob(string, int, int) bool { return false }
 
 // /api/panel types into the LCD's current context or sets a row by id; the
@@ -222,7 +210,6 @@ type pagePanel struct {
 	asked []bool
 }
 
-// TRLC-LINKS: REQ-SDS-228
 func (p *pagePanel) PageStream(on bool) panel.SetResult {
 	p.asked = append(p.asked, on)
 	return panel.SetResult{OK: true, Row: "bus.stream"}

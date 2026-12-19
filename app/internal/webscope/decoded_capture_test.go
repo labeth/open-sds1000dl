@@ -25,12 +25,10 @@ type decodedReusableScope struct {
 	reused  bool
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedReusableScope) ReadDecodedBatch(context.Context, sramcapture.RecordIdentity) ([]sramcapture.DecodedEvent, error) {
 	return nil, errors.New("allocating fallback used")
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedReusableScope) ReadDecodedBatchInto(ctx context.Context, id sramcapture.RecordIdentity, dst []sramcapture.DecodedEvent) (int, error) {
 	if f.storage != nil {
 		f.reused = f.storage == &dst[0]
@@ -53,13 +51,11 @@ func TestDecodedHTTPReusesConsumerStorage(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedWebScope) BeginDecodedCapture(_ context.Context, _ sramcapture.Config) (sramcapture.RecordIdentity, error) {
 	f.starts++
 	return f.id, nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedWebScope) ReadDecodedBatch(_ context.Context, id sramcapture.RecordIdentity) ([]sramcapture.DecodedEvent, error) {
 	if id != f.id {
 		return nil, errors.New("stale identity")
@@ -71,12 +67,10 @@ func (f *decodedWebScope) ReadDecodedBatch(_ context.Context, id sramcapture.Rec
 	return []sramcapture.DecodedEvent{{Epoch: id.Epoch, Protocol: 1, Kind: sramcapture.EventData, Value: 0xa5}, {Epoch: id.Epoch, Sequence: 1, Kind: sramcapture.EventLoss, Count: 3}}, nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedWebScope) DecodedCaptureStatus(_ context.Context, id sramcapture.RecordIdentity) (sramcapture.Metadata, error) {
 	return sramcapture.Metadata{RecordID: id.Record, EventEpoch: id.Epoch, Frozen: true}, nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedWebScope) RecallDecodedRecord(_ context.Context, id sramcapture.RecordIdentity, _, count uint32) ([]byte, error) {
 	f.recalls++
 	if id != f.id {
@@ -85,7 +79,6 @@ func (f *decodedWebScope) RecallDecodedRecord(_ context.Context, id sramcapture.
 	return make([]byte, count*4), nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *decodedWebScope) EndDecodedCapture(_ context.Context, _ sramcapture.RecordIdentity) error {
 	return nil
 }

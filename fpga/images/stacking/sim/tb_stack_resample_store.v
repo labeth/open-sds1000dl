@@ -7,7 +7,7 @@ module tb_stack_resample_store;
  reg reset=1,start=0,odd=0;reg [31:0] hit_position=0,bin_count=8,factor=1,record_samples=32;
  reg signed [24:0] delta=0;reg [1:0] channel_mask=3;
  wire sample_request_valid,sample_response_ready;wire [31:0] sample_index;
- wire sample_request_ready=!sample_pending && !sample_response_valid && tick%4!=0;
+ wire sample_request_ready;
  reg sample_response_valid=0,sample_response_error=0;
  reg [36:0] ch0_left=0,ch0_right=0,ch1_left=0,ch1_right=0;
  wire request_valid,request_write,request_channel;wire [31:0] request_bin;
@@ -58,6 +58,7 @@ module tb_stack_resample_store;
  end
 
  integer sample_pending=0,sample_delay=0,sample_address=0,sample_reads=0,sample_fail_at=0;
+ assign sample_request_ready=!sample_pending && !sample_response_valid && tick%4!=0;
  always @(posedge clk)begin
   if(reset)begin sample_pending<=0;sample_response_valid<=0;sample_reads<=0;end
   else begin

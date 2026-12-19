@@ -8,7 +8,6 @@ import (
 )
 
 // benchBlob is a valid scrambled calibration file.
-// TRLC-LINKS: REQ-SDS-016
 func benchBlob() []byte {
 	payload := make([]byte, payloadSize)
 	for i := range payload {

@@ -14,7 +14,6 @@ import (
 // testBoard is the core agent on this board, kept away from the host's real
 // devices: the watchdog is a plain temp file (arming the host watchdog would
 // be a real reset risk) and the GPMC/fpga-key are paths no process holds.
-// TRLC-LINKS: REQ-SDS-027, REQ-SDS-113
 func testBoard(t *testing.T) (*agent.Agent, *Board) {
 	t.Helper()
 	dir := t.TempDir()
@@ -73,7 +72,7 @@ func TestLaunchEnvAndBootFDs(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-027
+// TRLC-LINKS: REQ-SDS-027, REQ-SDS-113
 func TestTakeoverRefusedWithoutInheritedFD(t *testing.T) {
 	a, _ := testBoard(t)
 	// In the test environment there is no inherited /dev/Gpmc fd, so takeover
@@ -103,7 +102,7 @@ func TestTakeoverDryRunReportsCandidates(t *testing.T) {
 }
 
 // The probe RPC is the board's fingerprint, in its wire field names.
-// TRLC-LINKS: REQ-SDS-114
+// TRLC-LINKS: REQ-SDS-113, REQ-SDS-114
 func TestProbeReportShape(t *testing.T) {
 	a, _ := testBoard(t)
 	raw := string(a.DispatchJSON([]byte(`{"cmd":"probe"}`)))

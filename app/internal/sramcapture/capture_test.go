@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// TRLC-LINKS: REQ-SDS-032, REQ-SDS-033, REQ-SDS-040, REQ-SDS-082, REQ-SDS-083
 type fakeBus struct {
 	id, mapID, revision, flags            uint16
 	length, start, origin, position, base uint32
@@ -31,16 +30,17 @@ type fakeBus struct {
 	identity        bool
 	recordID, epoch uint32
 	selReads        map[uint16]int
+	// encode is register 15 as written (the encode enables and the
+	// one-channel mode); staged[15] is the rate it reads.
+	encode uint16
 }
 
-// TRLC-LINKS: REQ-SDS-033
 func frozenBus() *fakeBus {
 	f := &fakeBus{id: FabricID, mapID: QualifiedMapID, revision: 5, flags: 4 | 16 | 32 | 64, length: Words, start: Words - 17, origin: 71, base: 0xfffff123, staged: make(map[uint16]uint16)}
 	f.position = (f.origin + f.start) & addressMask
 	return f
 }
 
-// TRLC-LINKS: REQ-SDS-033
 func (f *fakeBus) Read(plane uint8, s uint16) (uint16, error) {
 	if plane != 1 {
 		return 0, errors.New("backend accessed a plane other than CS1")
@@ -83,6 +83,9 @@ func (f *fakeBus) Read(plane uint8, s uint16) (uint16, error) {
 	case 14:
 		return f.mapID, nil
 	case 15:
+		if f.encode&quadMode != 0 {
+			return 2 * f.staged[15], nil
+		}
 		return f.staged[15], nil
 	case 28:
 		return f.staged[18], nil
@@ -119,7 +122,6 @@ func (f *fakeBus) Read(plane uint8, s uint16) (uint16, error) {
 
 // capacity is the host buffer the image reports: the DL+ image's 1024 words
 // unless a test sets another.
-// TRLC-LINKS: REQ-SDS-033
 func (f *fakeBus) capacity() uint16 {
 	if f.bufferCapacity != 0 {
 		return f.bufferCapacity
@@ -127,9 +129,12 @@ func (f *fakeBus) capacity() uint16 {
 	return 1024
 }
 
-// TRLC-LINKS: REQ-SDS-033
 func (f *fakeBus) RawWrite(s, v uint16) error {
 	f.writes++
+	if s == 15 { // the encode word: the rate stays readable
+		f.encode = v
+		return nil
+	}
 	f.staged[s] = v
 	if s == 17 {
 		f.burstIndex = v
@@ -187,7 +192,6 @@ func (f *fakeBus) RawWrite(s, v uint16) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-032
 func client(t *testing.T, f *fakeBus) *Capture {
 	t.Helper()
 	c, e := New(f)
@@ -197,7 +201,6 @@ func client(t *testing.T, f *fakeBus) *Capture {
 	return c
 }
 
-// TRLC-LINKS: REQ-SDS-033
 func checkWords(t *testing.T, data []byte, base, n uint32) {
 	t.Helper()
 	if len(data) != int(n)*4 {
@@ -264,10 +267,8 @@ func TestLegacyReadFallback(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-033
 type noPrefetch struct{ *fakeBus }
 
-// TRLC-LINKS: REQ-SDS-033
 func (f noPrefetch) Read(p uint8, s uint16) (uint16, error) {
 	v, e := f.fakeBus.Read(p, s)
 	if s == 1 {
@@ -334,10 +335,8 @@ func TestErrorsLeaveRecordRecallable(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-033
 type shortWriter struct{}
 
-// TRLC-LINKS: REQ-SDS-033
 func (shortWriter) Write(b []byte) (int, error) { return len(b) - 1, nil }
 
 // TRLC-LINKS: REQ-SDS-082
@@ -571,7 +570,6 @@ type panelProbe struct {
 	beforeE bool
 }
 
-// TRLC-LINKS: REQ-SDS-022
 func (p *panelProbe) Write(b []byte) (int, error) {
 	p.writes++
 	if p.writes == 1 {

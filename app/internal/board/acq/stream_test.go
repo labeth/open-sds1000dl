@@ -81,7 +81,6 @@ func bankOf(n int, c1, c2 uint16) []byte {
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func newDrumBoard(t *testing.T) (*Board, *drumMem, *switcher) {
 	t.Helper()
 	b, fm, _ := newTestBoard()

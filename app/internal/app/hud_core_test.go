@@ -16,7 +16,6 @@ import (
 )
 
 // hudFieldsDiffer names the fields in which a and b differ.
-// TRLC-LINKS: REQ-SDS-168
 func hudFieldsDiffer(a, b render.HUD) []string {
 	var out []string
 	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)

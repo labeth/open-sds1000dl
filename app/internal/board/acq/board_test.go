@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/labeth/open-dso-core/hal"
@@ -396,5 +397,41 @@ func TestPlanScreenSamples(t *testing.T) {
 	fast, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 1e-6, ScreenSamples: 8192})
 	if err != nil || fast.AcqDecim != 1 {
 		t.Fatalf("1us/div, a screen within 8192 samples: %+v %v", fast, err)
+	}
+}
+
+// noQualify is a switcher built without the qualifier image.
+type noQualify struct{ switcher }
+
+func (*noQualify) HasQualify() bool { return false }
+
+// A pulse trigger on the general image is refused: with the qualifier image
+// built in as this image's lack (the engine loads that image for it), without
+// it as not on the SDS1000DL+.
+// TRLC-LINKS: REQ-SDS-005, REQ-SDS-011
+func TestPulseRefusalNamesTheMissingImage(t *testing.T) {
+	src := hal.Source{Kind: hal.Analog}
+	pulse := hal.TriggerSpec{Stages: []hal.TrigStage{{
+		Node: hal.NodePulse, Source: src, Levels: hal.Levels{Slope: hal.Rising},
+		Qual: &hal.Qualifier{Op: hal.Inside, MinS: 1e-6, MaxS: 5e-6},
+	}}}
+	for _, c := range []struct {
+		name    string
+		images  ImageSwitcher
+		onBoard bool
+	}{
+		{"with the qualifier image", &switcher{}, true},
+		{"without it", &noQualify{}, false},
+	} {
+		b, _, _ := newTestBoard()
+		b.SetImages(c.images)
+		err := b.Trigger().Program(pulse)
+		r, ok := hal.AsRefusal(err)
+		if !ok {
+			t.Fatalf("%s: %v, want a refusal", c.name, err)
+		}
+		if notHere := strings.Contains(r.Error(), "not on the "+ModelName); notHere == c.onBoard {
+			t.Errorf("%s: %v", c.name, r)
+		}
 	}
 }

@@ -16,7 +16,6 @@ import (
 // linLevels is a LIN line (idle high) at baud: per frame a 13-bit break, the
 // delimiter, the sync, the identifier and two data bytes with a checksum
 // byte (not checked here), each frame followed by idle; levels at rate sr.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func linLevels(sr, baud float64, frames [][]int) []bool {
 	var out []bool
 	t := 0.0
@@ -49,7 +48,6 @@ func linLevels(sr, baud float64, frames [][]int) []bool {
 
 // peakWords reduces levels (m per bucket) to the stream image's peak words
 // ({max2,max1,min2,min1}), the line on both channels.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func peakWords(levels []bool, m int) []byte {
 	var raw []byte
 	for k := 0; k+m <= len(levels); k += m {

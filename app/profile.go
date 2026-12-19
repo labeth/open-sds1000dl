@@ -23,10 +23,11 @@ var profileYAML []byte
 // only).
 const Model = "SDS1000DL+"
 
-// Profile is the scope's profile for the unit id names. Its sample rate is
-// the build's (sramcapture.SampleRateHz: the encode clock is chosen at build
-// time), whatever profile.yaml lists.
-// TRLC-LINKS: REQ-SDS-010
+// Profile is the scope's profile for the unit id names. Its sample rates
+// are the build's (sramcapture.SampleRateHz: the encode clock is chosen at
+// build time; twice it for one channel, the one-channel mode), whatever
+// profile.yaml lists.
+// TRLC-LINKS: REQ-SDS-010, REQ-SDS-293
 func Profile(id hal.Identity) (hal.Profile, error) {
 	p, err := profile.Load(profileYAML, id)
 	if err != nil {
@@ -34,6 +35,9 @@ func Profile(id hal.Identity) (hal.Profile, error) {
 	}
 	for i := range p.Rates {
 		p.Rates[i].SamplesPerS = sramcapture.SampleRateHz
+		if p.Rates[i].MaxChannels == 1 {
+			p.Rates[i].SamplesPerS *= 2
+		}
 	}
 	return p, nil
 }

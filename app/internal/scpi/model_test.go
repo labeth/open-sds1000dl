@@ -23,10 +23,8 @@ import (
 // nullSPI is the front end's SPI without hardware.
 type nullSPI struct{}
 
-// TRLC-LINKS: REQ-SDS-024
 func (nullSPI) WriteRelay(uint32) error { return nil }
 
-// TRLC-LINKS: REQ-SDS-024
 func (nullSPI) WriteGain(_, _ uint8) error { return nil }
 
 // framed is a scope's controls with a fixed published frame.
@@ -35,7 +33,6 @@ type framed struct {
 	f *sample.Frame
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (s framed) WithFrame(fn func(*sample.Frame)) { fn(asPublished(s.f)) }
 
 // modelHandler is the dialect over the instrument model alone, as the

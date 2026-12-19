@@ -57,7 +57,6 @@ func TestWaveformReadoutFuzz(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func itoa(v int) string {
 	if v == 0 {
 		return "0"

@@ -71,6 +71,11 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		ETSFactor: 1, Segments: 1, WinSamples: p.Screen,
 		Content: sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs),
 	}
+	if p.Log == 0 && b.quadFor(r) {
+		// all four cores on the one channel: twice the rate and the samples
+		plan.SampleS, plan.Depth, plan.WinSamples = p.SampleS/2, 2*p.Samples, 2*p.Screen
+		plan.Note = "one channel on: all four converter cores sample it, 500 MS/s"
+	}
 	if p.Log != 0 {
 		plan.Content = sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)
 		caps := b.trig.caps
@@ -136,12 +141,17 @@ func planConfig(p hal.Plan) (planPart, error) {
 	}
 	pp.source, pp.decimLog2, pp.pick = sramcapture.ADC, uint8(log), p.Pick && log != 0 //nolint:gosec // G115: 0 or 4..20
 	pp.peak = peakPlan(p)
-	// A raw word packs two samples, a decimated one one: the divisions by
-	// the samples a word are shifts (the Cortex-A8 has no divide
-	// instruction, and the owner configures at every pass and look).
-	shift := BoolInt(log == 0)
-	pp.perWord = 1 + shift
-	pp.words = uint32((p.Depth + shift) >> shift) //nolint:gosec // G115: the plan's samples fit the SRAM
+	// A raw word packs two samples, four in the one-channel mode, a
+	// decimated one one: the divisions by the samples a word are shifts (the
+	// Cortex-A8 has no divide instruction, and the owner configures at every
+	// pass and look).
+	pp.quad = quadPlan(p)
+	if pp.quad {
+		pp.quadCh = uint8(p.Request.Channels[0]) //nolint:gosec // G115: quadPlan takes channel 0 or 1
+	}
+	shift := BoolInt(log == 0) + BoolInt(pp.quad)
+	pp.perWord, pp.shift = 1<<shift, uint8(shift)          //nolint:gosec // G115: 0..2
+	pp.words = uint32((p.Depth + pp.perWord - 1) >> shift) //nolint:gosec // G115: the plan's samples fit the SRAM
 	if pp.words == 0 || pp.words > sramcapture.Words {
 		return planPart{}, hal.Refuse("record depth", "the record memory holds one record of its whole memory")
 	}

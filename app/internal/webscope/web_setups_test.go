@@ -14,10 +14,8 @@ import (
 // fakeSetups records the slots saved and recalled; slot 7 is empty.
 type fakeSetups struct{ saved, recalled []int }
 
-// TRLC-LINKS: REQ-SDS-219
 func (f *fakeSetups) SaveSetup(n int) error { f.saved = append(f.saved, n); return nil }
 
-// TRLC-LINKS: REQ-SDS-219
 func (f *fakeSetups) RecallSetup(n int) error {
 	if n == 7 {
 		return errors.New("setup slot 7 is empty")
@@ -26,7 +24,6 @@ func (f *fakeSetups) RecallSetup(n int) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-219
 func setupCall(t *testing.T, s *Server, body string) map[string]any {
 	t.Helper()
 	rec := httptest.NewRecorder()

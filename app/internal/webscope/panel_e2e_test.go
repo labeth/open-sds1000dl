@@ -25,36 +25,30 @@ type panelScope struct {
 	mu sync.Mutex
 }
 
-// TRLC-LINKS: REQ-SDS-135
 func (p *panelScope) ReadMatrix() ([5]uint16, bool) {
 	return [5]uint16{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0}, true
 }
 
-// TRLC-LINKS: REQ-SDS-135
 func (p *panelScope) SetLEDs(uint16) {}
 
-// TRLC-LINKS: REQ-SDS-164
 func (p *panelScope) Snapshot() engine.Stats {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.fakeScope.Snapshot()
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelScope) SetNorm(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.fakeScope.SetNorm(on)
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelScope) SetTdiv(s float64) (instrument.Timebase, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.fakeScope.SetTdiv(s)
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (p *panelScope) SetRunning(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

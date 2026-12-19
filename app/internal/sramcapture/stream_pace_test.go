@@ -8,13 +8,11 @@ import (
 
 // paceFake is a stream image that takes the pace when capable: register 65
 // its capability, 66 to 68 the pace written (29, 30 and 46) as it holds it.
-// TRLC-LINKS: REQ-SDS-035
 type paceFake struct {
 	*streamFake
 	capable bool
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func (p *paceFake) Read(plane uint8, r uint16) (uint16, error) {
 	if p.capable {
 		switch r {

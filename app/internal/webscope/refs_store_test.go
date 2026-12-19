@@ -20,14 +20,12 @@ type fakeRefStore struct {
 	gen  uint64
 }
 
-// TRLC-LINKS: REQ-SDS-227
 func (s *fakeRefStore) export() [2]panel.RefExport {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.refs
 }
 
-// TRLC-LINKS: REQ-SDS-227
 func (s *fakeRefStore) act(frames func(func(*sample.Frame)), slot int, op string) panel.SetResult {
 	if slot < 0 || slot > 1 {
 		return panel.SetResult{Error: "no slot"}
@@ -96,16 +94,12 @@ type refsOnlyPanel struct {
 	refs   fakeRefStore
 }
 
-// TRLC-LINKS: REQ-SDS-227
 func (p *refsOnlyPanel) InjectButton(string) bool { return false }
 
-// TRLC-LINKS: REQ-SDS-227
 func (p *refsOnlyPanel) InjectKnob(string, int, int) bool { return false }
 
-// TRLC-LINKS: REQ-SDS-227
 func (p *refsOnlyPanel) RefsExport() [2]panel.RefExport { return p.refs.export() }
 
-// TRLC-LINKS: REQ-SDS-227
 func (p *refsOnlyPanel) RefAction(slot int, op string) panel.SetResult {
 	return p.refs.act(p.frames, slot, op)
 }

@@ -10,15 +10,16 @@ alternative capture modes, environment switches or diagnostic pages (ADR-ONE-APP
 [model](../model/)).
 
 ```sh
-make app                   # dist/app-arm with ../fpga/bitstreams/general.rbf embedded (ENCODE=125: a DL+ unit's 125 MHz encode clock)
-make test                  # go test -timeout 30m ./...: unit, RTL (iverilog), browser (node + Playwright) and parity tests
+make app                   # dist/app-arm with the six ../fpga/bitstreams images embedded (ENCODE=125: a DL+ unit's 125 MHz encode clock, its <name>125.rbf images)
+make test                  # go test -timeout 60m ./...: unit, RTL (iverilog), browser (node + Playwright) and parity tests
 GOARCH=386 go test ./...   # the device is 32-bit
 ```
 
-`make app` refuses to build without the image. To try a new FPGA build, point `RBF=...` at it (see
-the Makefile). The SDS1000DL+ has the general image only: the features of the CML+'s other images
-and of its external SRAM (gap-free roll, SOUND, the BUS stream, FPGA stacking, the hardware
-qualifiers and the packet, line, frame and fast protocol triggers) are refused with that reason. Browser and node tests skip without node and Playwright;
+`make app` refuses to build without every image. To try a new FPGA build, point `RBF=...` (or
+`PACKET_RBF=...`, ...) at it (see the Makefile). The SDS1000DL+ has the general, packet, line, frame,
+qualify and fast images: the CML+'s protocol triggers, hardware qualifiers and symbol trigger. The
+features of the CML+'s external SRAM and its images (gap-free roll, SOUND, the BUS stream, FPGA
+stacking) are refused with that reason. Browser and node tests skip without node and Playwright;
 `CI_REQUIRE_BROWSER=1` turns the skips into failures, as in CI. Install a build on a scope with
 `../tools/deploy.sh` or `otactl update-app dist/app-arm` ([OTA README](../ota/README.md)).
 
@@ -28,7 +29,7 @@ qualifiers and the packet, line, frame and fast protocol triggers) are refused w
 
 | Package | Holds |
 |---|---|
-| `board/acq` | the acquisition HAL: planning, SRAM readout, hardware triggers, image switching, roll, stacking, converter health and panel scanning |
+| `board/acq` | the acquisition HAL: planning (with the one-channel 500 MS/s mode at 50 ns/div or faster), SRAM readout, hardware triggers, image switching, roll, stacking, converter health and panel scanning |
 | `board/streams` | FPGA-decoded and software-decoded streams, their history ring and the web client decode tap, served as sessions by the core acquisition loop |
 | `board`, `scopeapi` | board settings and trigger-level conversion; the scope vocabulary and timebase ladder shared by the adapters |
 | `bus`, `sramcapture`, `fpgaload`, `iface` | GPMC access and the bus worker (DMA), the SRAM record protocol, FPGA configuration and the fabric register interface |

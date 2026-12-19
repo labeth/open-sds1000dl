@@ -10,7 +10,6 @@ import (
 )
 
 // identityBus is a frozen revision 10 record with an identity.
-// TRLC-LINKS: REQ-SDS-033
 func identityBus() *fakeBus {
 	f := frozenBus()
 	f.revision = 10
@@ -73,7 +72,6 @@ func TestRecallRecordNamesItsRecord(t *testing.T) {
 }
 
 // isolatedBus is a bus a worker owns: it records the whole reads asked of it.
-// TRLC-LINKS: REQ-SDS-033
 type isolatedBus struct {
 	*fakeBus
 	calls      int
@@ -83,7 +81,6 @@ type isolatedBus struct {
 	size       int
 }
 
-// TRLC-LINKS: REQ-SDS-033
 func (b *isolatedBus) RecallIsolated(epoch, record uint32, windows []uint32, dst []byte) (bool, error) {
 	if !b.owned {
 		return false, nil

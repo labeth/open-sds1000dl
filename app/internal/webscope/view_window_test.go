@@ -25,7 +25,6 @@ type viewLeaseScope struct {
 	n    int
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (v *viewLeaseScope) LeaseViewWindow(s engine.ViewSurface, a, b float64, cols int, d time.Duration) {
 	v.s, v.a, v.b, v.cols, v.d = s, a, b, cols, d
 	v.n++

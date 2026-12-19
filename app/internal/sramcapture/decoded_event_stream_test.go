@@ -17,7 +17,6 @@ type eventBus struct {
 	fail    int
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *eventBus) Read(_ uint8, s uint16) (uint16, error) {
 	switch s {
 	case 57:
@@ -54,7 +53,6 @@ func (b *eventBus) Read(_ uint8, s uint16) (uint16, error) {
 	return 0, fmt.Errorf("unexpected read %d", s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *eventBus) RawWrite(s, v uint16) error {
 	switch s {
 	case 57:
@@ -120,7 +118,6 @@ type dmaEventBus struct {
 	failDMA bool
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *dmaEventBus) PopBytesChecked(selector uint16, dst []byte) error {
 	b.calls++
 	if selector != 59 || len(dst) != DecodedEventBytes {
@@ -162,7 +159,6 @@ type batchEventBus struct {
 	reserved uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *batchEventBus) Read(plane uint8, s uint16) (uint16, error) {
 	if s == 74 {
 		return 0x4503, nil
@@ -173,7 +169,6 @@ func (b *batchEventBus) Read(plane uint8, s uint16) (uint16, error) {
 	return b.eventBus.Read(plane, s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *batchEventBus) RawWrite(s, v uint16) error {
 	if s == 76 && v == 1 {
 		b.reserved = uint16(len(b.data) / DecodedEventBytes)
@@ -182,7 +177,6 @@ func (b *batchEventBus) RawWrite(s, v uint16) error {
 	return b.eventBus.RawWrite(s, v)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *batchEventBus) PopBytesChecked(s uint16, dst []byte) error {
 	b.calls++
 	if s != 59 || len(dst) > len(b.data) || len(dst)%DecodedEventBytes != 0 {

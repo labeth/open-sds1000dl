@@ -2885,3 +2885,43 @@ decisions:
   - Code that moves to the core changes its tags there; this model then drops the requirement or keeps the scope's
     part, and drops the unit once no file here names it.
   - Publishing the core's model and pinning it here (with engmod.lock.yml) replaces the workspace in CI.
+- id: ADR-DL-IMAGES
+  title: The SDS1000DL+ runs the CML+'s protocol and qualifier images on its on-chip base, decimating by picking
+  status: proposed
+  date: '2026-12-18'
+  context: The DL+ board has two converters and no external SRAM; its record is 8192 words of M9K on chip. The
+    CML+'s protocol images (packet, frame, line, fast) and the qualifier image need no SRAM, only the common
+    acquisition top, the decoded-event transport and their decoders. A 16k record decimated by box averages or the
+    precision filter averages a slow screen's signal away, so the DL+ general image already picks every 2^n-th
+    sample, with peak detect on asking.
+  decision: Build packet, frame, line, fast and qualify from the CML+ sources on the DL+ base (DL_BOARD, the on-chip
+    transport, the two-converter front end), each decimating by picking with peak detect as the general image
+    does, and embed all six images in the app. The stream, bits and stacking images, which need the SRAM, are not
+    built; their features stay refused with that reason.
+  consequences:
+  - The CML+'s hardware protocol triggers, qualifiers, zones and symbol trigger are available on the DL+, chosen and
+    loaded by the engine as on the CML+.
+  - The qualify image has no precision decimation and no pick-on-asking; its records are picked as every DL+ image's.
+  - Each image is built at 100 MHz (the bench) and 125 MHz (a DL+ unit, make ENCODE=125); both sets ship in
+    fpga/bitstreams.
+- id: ADR-DL-QUAD
+  title: The SDS1000DL+ one-channel 500 MS/s mode switches E4's encode clock with a clock control block
+  status: proposed
+  date: '2026-12-19'
+  context: With one channel on at 50 ns/div or faster the vendor app feeds that channel to all four cores and moves
+    the second encode clock from 180 to 90 degrees (spec 03 section 1, spec 02 section 2.4). Our images clock E4
+    from a fixed PLL phase. Stepping the PLL phase at run time leaves the capture paths untimed, and a separate
+    image for the mode would take the protocol and qualifier images away from it.
+  decision: Every DL+ image gives the PLL a fourth output at 90 degrees and selects E4's clock between it and the
+    180 degree output with a global clock control block, from register 15 bit 10, written only between captures.
+    E4's capture passes a stage on its own clock before the core clock, so both phases cross with half a period or
+    more. In the mode a word holds four samples of the one channel and the rate register reads twice the channel
+    rate, so a record says what it holds. The app plans the mode, sets the relay word's spec 06 section 5 bits,
+    holds the other channel's path at the shown channel's settings and measures the four cores' offsets from the
+    mode's own records.
+  consequences:
+  - One channel at 50 ns/div or faster samples at twice the rate into a 32768-sample record, with every image's
+    triggers.
+  - The two clocks are declared logically exclusive; each is timed on its own.
+  - The routing and the word pairing rest on bring-up check B4, which reads the converters with both channels on,
+    then with one; Board.SetOneChannelMode(false) keeps the two-channel rate should it fail.

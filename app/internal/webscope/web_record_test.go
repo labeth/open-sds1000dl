@@ -29,7 +29,6 @@ type recordScope struct {
 	never  bool
 }
 
-// TRLC-LINKS: REQ-SDS-280
 func (r *recordScope) LeaseBusSamples(sampleS float64, _ time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -39,21 +38,18 @@ func (r *recordScope) LeaseBusSamples(sampleS float64, _ time.Duration) {
 }
 
 // reads is the frames read so far.
-// TRLC-LINKS: REQ-SDS-280
 func (r *recordScope) reads() uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.seq
 }
 
-// TRLC-LINKS: REQ-SDS-280
 func (r *recordScope) leasedAt() float64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.leased
 }
 
-// TRLC-LINKS: REQ-SDS-280
 func (r *recordScope) init() {
 	r.frameGen = func() *sample.Frame {
 		r.mu.Lock()

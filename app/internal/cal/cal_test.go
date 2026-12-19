@@ -9,7 +9,6 @@ import (
 )
 
 // buildBlob creates a valid scrambled blob from a de-scrambled payload.
-// TRLC-LINKS: REQ-SDS-016
 func buildBlob(t *testing.T, payload []byte) []byte {
 	t.Helper()
 	if len(payload) != payloadSize {

@@ -17,7 +17,7 @@ func BenchmarkConditionView(b *testing.B) {
 		cal.Offset[0][k], cal.Offset[1][k] = 0.3*float64(k)-0.5, -0.2*float64(k)
 	}
 	bd.SetInterleaveCalibration(cal)
-	m := sramcapture.Metadata{SampleRateHz: 500e6, SamplesPerWord: 2, Decimation: 1}
+	m := sramcapture.Metadata{SampleRateHz: 500e6, SamplesPerWord: 2, Decimation: 1, Interleaved: true}
 	const n = 2048
 	src := make([]uint8, n)
 	for i := range src {

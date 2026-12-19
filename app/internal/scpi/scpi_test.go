@@ -23,7 +23,6 @@ import (
 // fakeScope is a truthful mini-instrument: every setter updates the stats
 // snapshot the way the real engine eventually would, so set→query
 // round-trips can be asserted exactly.
-// TRLC-LINKS: REQ-SDS-024
 type fakeScope struct {
 	unusedControls
 	stats engine.Stats
@@ -31,15 +30,12 @@ type fakeScope struct {
 	calls []string
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) Snapshot() engine.Stats { return f.stats }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) WithFrame(fn func(*sample.Frame)) { fn(asPublished(f.frame)) }
 
 // asPublished gives frame f's traces the format the engine's frames state,
 // where a test left it out: 8-bit codes at 25 a division.
-// TRLC-LINKS: REQ-SDS-024
 func asPublished(f *sample.Frame) *sample.Frame {
 	if f == nil {
 		return nil
@@ -55,34 +51,28 @@ func asPublished(f *sample.Frame) *sample.Frame {
 	return f
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetRunning(on bool) {
 	f.calls = append(f.calls, "run")
 	f.stats.Running, f.stats.Single = on, false // RUN or STOP cancels a single, as the engine
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetNorm(on bool) {
 	f.calls = append(f.calls, "norm")
 	f.stats.Norm = on
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetSingle() {
 	f.calls = append(f.calls, "single")
 	f.stats.Single, f.stats.Running, f.stats.Norm = true, true, true // armed, as the engine
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetTrigPosFrac(v float64) {
 	f.calls = append(f.calls, "trigpos")
 	f.stats.TrigPosFrac = v
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) ForceTrigger() { f.calls = append(f.calls, "force") }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetTdiv(t float64) (inst.Timebase, bool) {
 	f.calls = append(f.calls, "tdiv")
 	b, ok := engine.PlanTdiv(t)
@@ -92,7 +82,6 @@ func (f *fakeScope) SetTdiv(t float64) (inst.Timebase, bool) {
 	return b.Timebase(), ok
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetTrigLevelCode(c uint16) uint16 {
 	f.calls = append(f.calls, "trlv")
 	// Mirror the real engine: codes clamp to the operational window and the
@@ -107,19 +96,16 @@ func (f *fakeScope) SetTrigLevelCode(c uint16) uint16 {
 	return c
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetTrigSlope(r bool) {
 	f.calls = append(f.calls, "slope")
 	f.stats.TrigRising = r
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetTrigSource(ch int) {
 	f.calls = append(f.calls, "src")
 	f.stats.TrigSource = ch
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetOffsetDAC(ch int, c uint16) {
 	f.calls = append(f.calls, "ofst")
 	if ch == 0 {
@@ -129,13 +115,11 @@ func (f *fakeScope) SetOffsetDAC(ch int, c uint16) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetAcqMode(m int) {
 	f.calls = append(f.calls, "acq")
 	f.stats.AcqMode = m
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeScope) SetAvgCount(n int) {
 	f.calls = append(f.calls, "avg")
 	f.stats.AvgCount = n
@@ -144,7 +128,6 @@ func (f *fakeScope) SetAvgCount(n int) {
 // fakeFE is a truthful vertical front end: SetVdiv tracks the detent index
 // and SetOffset stages the DAC code into the scope stats exactly like the
 // real analog front end does through the engine.
-// TRLC-LINKS: REQ-SDS-024
 type fakeFE struct {
 	fs    *fakeScope
 	idx   [2]int
@@ -152,7 +135,6 @@ type fakeFE struct {
 	probe [2]float64
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) SetVdivV(ch int, v float64) error {
 	idx, ok := analog.PlanVdiv(v)
 	if !ok {
@@ -162,27 +144,20 @@ func (f *fakeFE) SetVdivV(ch int, v float64) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) VdivV(ch int) float64 { return analog.Detents[f.idx[ch]].VdivV }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) RangeV(ch int) float64 { return analog.Vdiv(f.idx[ch]) }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) Snapshot() ([2]int, bool) { return f.idx, true }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) SetProbe(ch int, x float64) { f.probe[ch] = x }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) SetCoupling(ch, mode int) error { f.cpl[ch] = mode; return nil }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) OffsetVolts(ch int, code uint16) float64 {
 	return analog.OffsetVolts(ch, code)
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) SetOffset(ch int, volts float64) uint16 {
 	code := analog.OffsetCode(ch, volts)
 	f.fs.SetOffsetDAC(ch, code)
@@ -191,30 +166,22 @@ func (f *fakeFE) SetOffset(ch int, volts float64) uint16 {
 
 // fakeDisplay is a truthful device-display double (the panel controller's
 // scpi.Display surface): plain state the XYDS/PESU/MENU handlers read+write.
-// TRLC-LINKS: REQ-SDS-024
 type fakeDisplay struct {
 	xy, persist, menu bool
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) ViewXY() bool { return d.xy }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) SetViewXY(on bool) { d.xy = on }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) PersistOn() bool { return d.persist }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) SetPersist(on bool) { d.persist = on }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) MenuOpen() bool { return d.menu }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *fakeDisplay) SetMenuOpen(on bool) { d.menu = on }
 
-// TRLC-LINKS: REQ-SDS-024
 func newH(tb testing.TB) (*Handler, *fakeScope) {
 	tb.Helper()
 	f := &sample.Frame{
@@ -236,7 +203,6 @@ func newH(tb testing.TB) (*Handler, *fakeScope) {
 
 // newHFE is newH plus a truthful fake front end (VDIV/OFST round-trips) and a
 // fake display (XYDS/PESU/MENU round-trips).
-// TRLC-LINKS: REQ-SDS-024
 func newHFE(tb testing.TB) (*Handler, *fakeScope, *fakeFE) {
 	tb.Helper()
 	h, fs := newH(tb)
@@ -246,7 +212,6 @@ func newHFE(tb testing.TB) (*Handler, *fakeScope, *fakeFE) {
 	return h, fs, fe
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func do(t *testing.T, h *Handler, cmd string) string {
 	t.Helper()
 	return string(h.HandleLine([]byte(cmd + "\n")))
@@ -395,7 +360,6 @@ func TestWavedesc(t *testing.T) {
 
 // ofstRoundTrip is the expected OFST? value after OFST <v>: the set stages
 // the DAC code, the query inverts it — same quantizer both ways.
-// TRLC-LINKS: REQ-SDS-024
 func ofstRoundTrip(ch int, v float64) string {
 	code := analog.OffsetCode(ch, v)
 	w := 0.0
@@ -620,10 +584,8 @@ func TestRollRescale(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) TrigCode(volts float64, _ int) float64 { return 31437 - 911*volts }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f *fakeFE) TrigVolts(code uint16, _ int) float64 { return (31437 - float64(code)) / 911 }
 
 // TRLC-LINKS: REQ-SDS-024
@@ -762,10 +724,8 @@ func TestTRDLMovesTriggerPosition(t *testing.T) {
 
 type liveFE struct{ *fakeFE }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f liveFE) ProbeFactor(ch int) float64 { return f.probe[ch] }
 
-// TRLC-LINKS: REQ-SDS-024
 func (f liveFE) Coupling(ch int) int { return f.cpl[ch] }
 
 type traceDisp struct {
@@ -773,10 +733,8 @@ type traceDisp struct {
 	on [2]bool
 }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *traceDisp) TraceOn(ch int) bool { return d.on[ch] }
 
-// TRLC-LINKS: REQ-SDS-024
 func (d *traceDisp) SetTraceOn(ch int, on bool) { d.on[ch] = on }
 
 // Probe, coupling and trace visibility changed on the panel read back over
@@ -900,29 +858,20 @@ func TestPAVAReadsTwelveBitTraces(t *testing.T) {
 // unusedControls are the instrument's controls these commands never stage.
 type unusedControls struct{}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetTrigPosFrac(float64) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetMemDepth(n int) int { return n }
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetTrigType(int) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetHoldoff(s float64) float64 { return s }
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetPulseParams(_, _, _ float64, _ int) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetSlopeParams(_, _, _, _ float64, _ int) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetVideoParams(_, _ int, _ bool) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetEresLen(int) {}
 
-// TRLC-LINKS: REQ-SDS-024
 func (unusedControls) SetETS(bool) {}

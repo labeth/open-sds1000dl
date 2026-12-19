@@ -18,7 +18,6 @@ import (
 // load-bearing invariants live here where `go test ./...` always executes them.
 // See app/docs/ui-architecture.md.
 
-// TRLC-LINKS: REQ-SDS-182
 func readUIHTML(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile("ui.html")

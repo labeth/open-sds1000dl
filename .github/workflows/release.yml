@@ -21,7 +21,7 @@ jobs:
       # core from ../../open-dso-core (their go.mod replaces), and a fixed
       # commit keeps a tag's rebuild identical to its SHA256SUMS. Set it to the
       # core's main before tagging.
-      DSO_CORE_REF: f58d200640e7bd8ab638b329fb0ff34f46293599
+      DSO_CORE_REF: 92fa1f8044a709c606726f75d0db1263c201ff12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,6 +99,8 @@ jobs:
         with:
           name: "open-sds1000dl ${{ github.ref_name }}"
           generate_release_notes: true
+          # v0.x tags are release candidates: not yet validated on a DL+.
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           files: |
             dist/open-sds1000dl-*-usb.zip
             dist/open-sds1000dl-*-diagnostics.zip

@@ -29,7 +29,6 @@ type decodePanel struct {
 }
 
 // newDecodePanel is decode off, C1 then C2, 115200 Bd.
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func newDecodePanel(sc Engine, keys Panel) *decodePanel {
 	if keys == nil {
 		keys = noKeys{}
@@ -40,13 +39,10 @@ func newDecodePanel(sc Engine, keys Panel) *decodePanel {
 // noKeys is a panel without keys.
 type noKeys struct{}
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (noKeys) InjectButton(string) bool { return false }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (noKeys) InjectKnob(string, int, int) bool { return false }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) PanelStatus() panel.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -57,22 +53,17 @@ func (p *decodePanel) PanelStatus() panel.Status {
 	return panel.Status{Seq: p.seq, SheetsSeq: p.seq, Display: p.d, Workspace: "BUS", WorkspaceID: "bus", View: view}
 }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) WaitPanel(uint64, time.Duration) panel.Status { return p.PanelStatus() }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) Sheets() panel.SheetsModel { return panel.SheetsModel{} }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) SheetAction(row, _ string) panel.SetResult {
 	return panel.SetResult{Row: row, Error: "no action"}
 }
 
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) TypeText(string) panel.SetResult { return panel.SetResult{Error: "no entry"} }
 
 // Sets is the rows the page set, in order.
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) Sets() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -81,7 +72,6 @@ func (p *decodePanel) Sets() []string {
 
 // SheetSet sets a BUS row; Protocol = Auto (1) detects the bus and fills the
 // rows in.
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) SheetSet(row string, value any, _ string) panel.SetResult {
 	v, ok := value.(float64)
 	if !ok {
@@ -133,7 +123,6 @@ func (p *decodePanel) SheetSet(row string, value any, _ string) panel.SetResult 
 }
 
 // detect is Auto: the bus on the frame served, filled in.
-// TRLC-LINKS: REQ-SDS-214, REQ-SDS-222
 func (p *decodePanel) detect() {
 	var res framecalc.DecodeParams
 	var note string

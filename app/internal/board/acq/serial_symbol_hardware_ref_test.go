@@ -8,7 +8,6 @@ import (
 )
 
 // symbolCfg is the Go model's form of a planned symbol trigger.
-// TRLC-LINKS: REQ-SDS-013
 func symbolCfg(c sramcapture.SymbolTriggerConfig) decode.SymbolCfg {
 	d := decode.SymbolCfg{
 		InvA: c.InvA, InvB: c.InvB, AndAB: c.AndAB, ClockFall: c.ClockFall, Mode: int(c.Mode), LeadLen: int(c.LeadLen),

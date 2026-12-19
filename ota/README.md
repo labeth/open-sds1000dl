@@ -138,7 +138,9 @@ active stage) or `passive`.
   sweep, CS3 0x07 reading the configured fabric, an EP4CE10 factory image, the stick's files), stops
   the factory app as `otactl takeover` does (STOP, the fill counter frozen, SIGKILL, the watchdog
   acquired) and loads the probe image (ADR-DIAG-PROBE, [`fpga/images/probe`](../fpga/images/probe)),
-  without and then with the weak pull-ups.
+  without and then with the weak pull-ups. The DL+ build drives only pairs E3's and E4's encode
+  legs (the other pairs' legs are census balls, and their cores read as not fitted) and never the
+  SRAM's balls or `G2`; the census answers bring-up check B8 (what `F16`, `K6` and `L6` connect to).
   - **Ball census:** levels and edges with the encode legs off and on, and which balls follow each
     leg and each channel's offset DAC.
   - **Board tests** (`probe/board_tests.json`), with the probes on the 1 kHz probe compensation
@@ -148,7 +150,7 @@ active stage) or `passive`.
     - the GND bit;
     - the 20 MHz limit (the square's edge, captured in equivalent time);
     - each channel's trigger comparator (the ball that toggles on the square across the level DAC);
-    - the SRAM (every word through the address counter);
+    - the SRAM: not on the DL+ (reported with that reason);
     - the panel chain and key interrupt (SIGIO on `/dev/fpga_key`);
     - the processor's gpio113 and eHRPWM lines;
     - the I2C addresses that answer;

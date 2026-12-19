@@ -17,7 +17,6 @@ import (
 )
 
 // getBin fetches /api/frame.bin and returns the decoded header + raw payload.
-// TRLC-LINKS: REQ-SDS-163
 func getBin(t *testing.T, s *Server, url string) (wire.FrameReply, byte, []byte) {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
@@ -42,7 +41,6 @@ func getBin(t *testing.T, s *Server, url string) (wire.FrameReply, byte, []byte)
 // SAME code the binary endpoint runs — so it is the reference the binary encoder
 // is validated against (there is one transport now, so parity is checked against
 // the builder, not a second HTTP endpoint).
-// TRLC-LINKS: REQ-SDS-163
 func refReply(s *Server, cols int, full bool, since uint64) wire.FrameReply {
 	off, vpc := s.vertScales()
 	st := s.sc.Snapshot()
@@ -60,7 +58,6 @@ func refReply(s *Server, cols int, full bool, since uint64) wire.FrameReply {
 // getRef returns the reference reply as the client sees it after the binary
 // header's JSON round-trip (marshal→unmarshal), so scalar parity comparisons are
 // exact against getBin's decoded header.
-// TRLC-LINKS: REQ-SDS-163
 func getRef(t *testing.T, s *Server, cols int, full bool, since uint64) wire.FrameReply {
 	t.Helper()
 	b, err := json.Marshal(refReply(s, cols, full, since))
@@ -76,7 +73,6 @@ func getRef(t *testing.T, s *Server, cols int, full bool, since uint64) wire.Fra
 
 // reconstruct rebuilds an int16 array from a binary payload segment the way
 // binframe.js does: fill -1 margins, widen the uint8 body.
-// TRLC-LINKS: REQ-SDS-163
 func reconstruct(seg []byte, cols, head, tail int) []int16 {
 	out := make([]int16, cols)
 	for i := range out {
@@ -335,7 +331,6 @@ type rawLeaseScope struct {
 	lease time.Duration
 }
 
-// TRLC-LINKS: REQ-SDS-010, REQ-SDS-019, REQ-SDS-067
 func (s *rawLeaseScope) LeaseDecodeView(d time.Duration) { s.lease = d }
 
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-019, REQ-SDS-067
@@ -368,7 +363,6 @@ type specLeaseScope struct {
 	lease time.Duration
 }
 
-// TRLC-LINKS: REQ-SDS-070
 func (s *specLeaseScope) LeaseSpectrumView(d time.Duration) { s.lease = d }
 
 // The FFT and the spectrogram ask for spectrum frames, the LCD's SPECTRUM
@@ -413,7 +407,6 @@ type sampleLeaseScope struct {
 	lease time.Duration
 }
 
-// TRLC-LINKS: REQ-SDS-207
 func (s *sampleLeaseScope) LeaseSampleView(d time.Duration) { s.lease = d }
 
 // A decimated record's lease (lease=samples) is given back as soon as its

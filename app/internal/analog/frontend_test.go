@@ -11,7 +11,6 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/cal"
 )
 
-// TRLC-LINKS: REQ-SDS-015
 type op struct {
 	kind string // "relay" | "gain"
 	word uint32
@@ -19,25 +18,21 @@ type op struct {
 	ch1  uint8
 }
 
-// TRLC-LINKS: REQ-SDS-015, REQ-SDS-095, REQ-SDS-096
 type fakeTr struct {
 	ops    []op
 	sleeps []time.Duration
 }
 
-// TRLC-LINKS: REQ-SDS-015
 func (f *fakeTr) WriteRelay(word uint32) error {
 	f.ops = append(f.ops, op{kind: "relay", word: word})
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-015
 func (f *fakeTr) WriteGain(ch2, ch1 uint8) error {
 	f.ops = append(f.ops, op{kind: "gain", ch2: ch2, ch1: ch1})
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-015
 func newFE(tr *fakeTr) *FrontEnd {
 	return New(tr, func(d time.Duration) { tr.sleeps = append(tr.sleeps, d) }, nil)
 }
@@ -97,7 +92,6 @@ func TestRelayWordReference(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-015
 func lastRelay(tr *fakeTr) (uint32, bool) {
 	for _, v := range slices.Backward(tr.ops) {
 		if v.kind == "relay" {
@@ -355,7 +349,6 @@ func TestSetVdivStagesZeroWithoutOffset(t *testing.T) {
 }
 
 // setVdiv sets channel ch's detent and flushes it, as the owner does.
-// TRLC-LINKS: REQ-SDS-015
 func setVdiv(fe *FrontEnd, ch, idx int) error {
 	if err := fe.SetVdiv(ch, idx); err != nil {
 		return err

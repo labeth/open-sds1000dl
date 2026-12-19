@@ -10,14 +10,19 @@ channels: 2
 format: {bits: 8, storage: u8, shift: 0, frac: 0, min: 0, max: 255, mid: 128}
 
 # Two cores per channel half an encode period apart: the full rate is twice
-# the encode clock (sramcapture.SampleRateHz). The value here is the 100 MHz
-# bench build's; scope.Profile sets the build's own.
+# the encode clock (sramcapture.SampleRateHz); with one channel on at 50 ns/div
+# or faster all four cores sample it, twice that (spec 03 section 1). The
+# values here are the 100 MHz bench build's; scope.Profile sets the build's own.
 rates:
   - samples_per_s: 200e6
     max_channels: 2
+  - samples_per_s: 400e6
+    max_channels: 1
 
 # The FPGA's on-chip record: 8192 words of two samples a channel
-# (sramcapture.SamplesPerChannel); a decimated record holds one sample a word.
+# (sramcapture.SamplesPerChannel); a decimated record holds one sample a word,
+# the one-channel mode's four of its channel (32768, which the board plans
+# itself: a request deeper than a two-channel record is refused).
 # There is no external SRAM on the DL+.
 max_depth: 16384
 bandwidth: 100e6
@@ -28,14 +33,21 @@ content: [raw-full-rate, raw-decimated, peak-pairs]
 raw_access:
   max_depth: 16384
 
-# The general image is the DL+'s only FPGA image: the edge trigger and its
-# UART, I2C and SPI receivers.
+# The nodes the FPGA images implement between them; each image narrows them
+# (the CML+'s set: the DL+ runs the same protocol and qualifier images).
 triggers:
   nodes:
     edge: {slopes: [rising, falling]}
+    pulse: {qual_ops: [shorter, longer, inside, outside]}
+    slope: {slopes: [rising, falling], qual_ops: [shorter, longer, inside, outside]}
+    video: {}
+    zone: {}
     protocol: {}
+    symbol: {}
+    sequence: {}
+    frame-start: {}
   max_stages: 1
-  protocols: [uart, spi, i2c]
+  protocols: [uart, spi, i2c, manchester, usbls, mil1553, sent]
   sources: [analog]
 
 display:
@@ -67,7 +79,6 @@ absent:
   stacker: "not on the SDS1000DL+: FPGA stacking needs the stacking image and the external SRAM"
   segments: "the SDS1000DL+ record memory keeps one record"
   counter: "the SDS1000DL+ has no hardware frequency counter"
-  zones: "not on the SDS1000DL+: the zone trigger needs the qualifier FPGA image"
 
 budget:
   cores: 1
@@ -78,7 +89,8 @@ budget:
 # This firmware loads its own FPGA images.
 stage: 2
 
-# The edge trigger's index names a record word of two samples, and the
+# The edge trigger's index names a record word of two samples (four in the
+# one-channel mode, within the core's placement span), and the
 # comparator on raw interleaved codes can fire on converter noise: the
 # trigger is checked and placed on the calibrated record.
 trigger_index: 2

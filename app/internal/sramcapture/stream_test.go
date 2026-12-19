@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// TRLC-LINKS: REQ-SDS-035
 type streamFake struct {
 	*fakeBus
 	flags                              uint16
@@ -22,10 +21,8 @@ type streamFake struct {
 	glitchOnPop, glitched              bool // one status read after the pop shows the bank not ready
 }
 
-// TRLC-LINKS: REQ-SDS-035
 type streamDMAFake struct{ *streamFake }
 
-// TRLC-LINKS: REQ-SDS-035
 func (s *streamDMAFake) PopWordsChecked(port uint16, dst []uint16) error {
 	for i := range dst {
 		v, e := s.Read(1, port)
@@ -37,7 +34,6 @@ func (s *streamDMAFake) PopWordsChecked(port uint16, dst []uint16) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func streamBus() *streamFake {
 	f := frozenBus()
 	f.revision = 11
@@ -45,7 +41,6 @@ func streamBus() *streamFake {
 	return &streamFake{fakeBus: f, flags: 256 | 3 | 8 | 16, first: [2]uint64{2048, 0}, counts: [2]uint16{2, 1024}}
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func (s *streamFake) Read(p uint8, r uint16) (uint16, error) {
 	if p != 1 {
 		return 0, errors.New("wrong plane")
@@ -78,7 +73,6 @@ func (s *streamFake) Read(p uint8, r uint16) (uint16, error) {
 	return s.fakeBus.Read(p, r)
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func (s *streamFake) RawWrite(r, v uint16) error {
 	if r == 20 {
 		s.releases = append(s.releases, v)
@@ -88,10 +82,8 @@ func (s *streamFake) RawWrite(r, v uint16) error {
 	return s.fakeBus.RawWrite(r, v)
 }
 
-// TRLC-LINKS: REQ-SDS-035
 type streamWriter func([]byte) (int, error)
 
-// TRLC-LINKS: REQ-SDS-035
 func (f streamWriter) Write(b []byte) (int, error) { return f(b) }
 
 // TRLC-LINKS: REQ-SDS-035
@@ -190,10 +182,8 @@ func TestStreamDrainFailuresRetainOwnership(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-035
 type streamByteFake struct{ *streamDMAFake }
 
-// TRLC-LINKS: REQ-SDS-035
 func (s *streamByteFake) PopBytesChecked(port uint16, dst []byte) error {
 	for i := 0; i < len(dst); i += 2 {
 		v, e := s.Read(1, port)
@@ -256,10 +246,8 @@ func TestStreamLargeBanksUseAdvertisedCapacity(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-035
 type streamBytePopFake struct{ *streamFake }
 
-// TRLC-LINKS: REQ-SDS-035
 func (s *streamBytePopFake) PopBytesChecked(port uint16, dst []byte) error {
 	for i := 0; i < len(dst); i += 2 {
 		v, e := s.Read(1, port)
@@ -271,16 +259,13 @@ func (s *streamBytePopFake) PopBytesChecked(port uint16, dst []byte) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-035
 type ringReserver struct {
 	ring              []byte
 	head, count, held int
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func (r *ringReserver) Write([]byte) (int, error) { return 0, errors.New("reserver written") }
 
-// TRLC-LINKS: REQ-SDS-035
 func (r *ringReserver) Reserve(n int) (a, b []byte, err error) {
 	at := (r.head + r.count) % len(r.ring)
 	a = r.ring[at:min(len(r.ring), at+n)]
@@ -288,7 +273,6 @@ func (r *ringReserver) Reserve(n int) (a, b []byte, err error) {
 	return a, r.ring[:n-len(a)], nil
 }
 
-// TRLC-LINKS: REQ-SDS-035
 func (r *ringReserver) Commit(n int) { r.count += n }
 
 // A reserving sink takes the bank in place, across its wrap, and only a

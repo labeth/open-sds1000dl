@@ -12,7 +12,6 @@ type sentBus struct {
 	capability uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b sentBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 && s == 77 {
 		return b.capability, nil

@@ -84,7 +84,6 @@ func TestFFTBrowser(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-180
 func firstLine(b []byte) string {
 	if i := strings.IndexByte(string(b), '\n'); i >= 0 {
 		return string(b[:i])

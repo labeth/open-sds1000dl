@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// TRLC-LINKS: REQ-SDS-021
 func ipnet(s string) *net.IPNet {
 	return &net.IPNet{IP: net.ParseIP(s), Mask: net.CIDRMask(24, 32)}
 }

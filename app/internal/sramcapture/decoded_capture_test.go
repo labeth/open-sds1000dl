@@ -16,13 +16,11 @@ type decodedCaptureBus struct {
 	enabled                    bool
 }
 
-// TRLC-LINKS: REQ-SDS-039, REQ-SDS-041, REQ-SDS-083
 type timelineBus struct {
 	*decodedCaptureBus
 	regs map[uint16]uint16
 }
 
-// TRLC-LINKS: REQ-SDS-039, REQ-SDS-041, REQ-SDS-083
 func (b *timelineBus) Read(p uint8, s uint16) (uint16, error) {
 	if s >= 83 && s <= 92 {
 		return b.regs[s], nil
@@ -76,7 +74,6 @@ func TestFrozenSampleTimeline(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *decodedCaptureBus) Read(p uint8, s uint16) (uint16, error) {
 	switch s {
 	case 15:
@@ -112,7 +109,6 @@ func (b *decodedCaptureBus) Read(p uint8, s uint16) (uint16, error) {
 	return b.fakeBus.Read(p, s)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b *decodedCaptureBus) RawWrite(s, v uint16) error {
 	if s == 57 {
 		if v == 1 && !b.enabled {

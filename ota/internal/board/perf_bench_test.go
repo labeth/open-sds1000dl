@@ -11,7 +11,6 @@ import (
 	"github.com/labeth/open-dso-core/supervisor/config"
 )
 
-// TRLC-LINKS: REQ-SDS-114
 func benchBoard(b *testing.B) *Board {
 	b.Helper()
 	dir := b.TempDir()

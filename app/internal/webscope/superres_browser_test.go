@@ -25,7 +25,6 @@ func TestSuperresBrowser(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-180
 func testSuperresBrowserBand(t *testing.T, band string) {
 	t.Helper()
 	testenv.NeedNode(t)

@@ -36,14 +36,12 @@ type audioScope struct {
 	seq    uint64
 }
 
-// TRLC-LINKS: REQ-SDS-280
 func (a *audioScope) LeaseBusSamples(sampleS float64, _ time.Duration) {
 	a.mu.Lock()
 	a.leased = sampleS
 	a.mu.Unlock()
 }
 
-// TRLC-LINKS: REQ-SDS-280
 func (a *audioScope) WithFrame(fn func(*sample.Frame)) {
 	a.mu.Lock()
 	leased := a.leased
@@ -60,7 +58,6 @@ func (a *audioScope) WithFrame(fn func(*sample.Frame)) {
 }
 
 // i2sRecord is a record of I2S sampled every dt (see audioScope).
-// TRLC-LINKS: REQ-SDS-280
 func i2sRecord(seq uint64, dt float64) *sample.Frame {
 	const fs, slot = 48000.0, 32
 	bitS := 1 / (fs * 2 * slot)

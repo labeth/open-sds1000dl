@@ -12,13 +12,11 @@ import (
 )
 
 // idle is the matrix at rest: every key up, no knob magnitude.
-// TRLC-LINKS: REQ-SDS-135
 func idle() [5]uint16 {
 	return [5]uint16{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0}
 }
 
 // seeded is a decoder with the matrix at rest as its baseline.
-// TRLC-LINKS: REQ-SDS-135
 func seeded() *decoder {
 	d := &decoder{}
 	d.decode(idle(), true)
@@ -175,14 +173,12 @@ type matrixEng struct {
 	leds []uint16
 }
 
-// TRLC-LINKS: REQ-SDS-135
 func (e *matrixEng) ReadMatrix() ([5]uint16, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.m, true
 }
 
-// TRLC-LINKS: REQ-SDS-135
 func (e *matrixEng) SetLEDs(w uint16) {
 	e.mu.Lock()
 	e.leds = append(e.leds, w)

@@ -25,10 +25,8 @@ type soundFakeScope struct {
 	first, next uint64
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func (f *soundFakeScope) LeaseSound(time.Duration) {}
 
-// TRLC-LINKS: REQ-SDS-265
 func (f *soundFakeScope) SoundInfo() engine.SoundInfo {
 	return engine.SoundInfo{
 		State: "streaming", Active: true, RateHz: 61035.15625, Next: f.next, Oldest: f.first,
@@ -36,7 +34,6 @@ func (f *soundFakeScope) SoundInfo() engine.SoundInfo {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func (f *soundFakeScope) SoundRead(from uint64, limit int, _, _ []uint16) engine.SoundBlock {
 	from = min(f.next, from)
 	from = maxU(from, f.first)
@@ -49,7 +46,6 @@ func (f *soundFakeScope) SoundRead(from uint64, limit int, _, _ []uint16) engine
 	return b
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func maxU(a, b uint64) uint64 {
 	if a > b {
 		return a
@@ -57,7 +53,6 @@ func maxU(a, b uint64) uint64 {
 	return b
 }
 
-// TRLC-LINKS: REQ-SDS-265
 func (f *soundFakeScope) SoundWait(_ uint64, _ time.Duration) uint64 { return f.next }
 
 // soundFakePanel is the panel's SOUND service with a report full of the
@@ -66,22 +61,17 @@ type soundFakePanel struct {
 	set panel.SoundSettings
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) InjectButton(string) bool { return true }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) InjectKnob(string, int, int) bool { return true }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) SoundSettings() panel.SoundSettings { return p.set }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) SetSoundSettings(s panel.SoundSettings) panel.SoundSettings {
 	p.set = s
 	return s
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) SoundAction(a string) error {
 	if a != "adsr_arm" {
 		return io.EOF
@@ -89,7 +79,6 @@ func (p *soundFakePanel) SoundAction(a string) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) SoundReport(_, _ bool) panel.SoundReport {
 	r := panel.SoundReport{Settings: p.set, Hz: math.NaN(), Cents: math.Inf(-1), CV: math.Inf(1)}
 	r.ADSRRes.Start = math.NaN()
@@ -100,7 +89,6 @@ func (p *soundFakePanel) SoundReport(_, _ bool) panel.SoundReport {
 	return r
 }
 
-// TRLC-LINKS: REQ-SDS-274
 func (p *soundFakePanel) SoundWant(_, _ bool) {}
 
 // TestSoundAPIHostile asks /api/sound.bin for any stretch and posts any

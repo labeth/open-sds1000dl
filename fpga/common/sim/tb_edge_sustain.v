@@ -14,7 +14,6 @@ module tb_edge_sustain;
   .level(level),.low_level(low_level),.high_level(high_level),.sustain(1'b1),.rise(rise),.fall(fall));
  // the model: one sample at a time
  integer up_armed=0,up_run=0,dn_armed=0,dn_run=0;
- // TRLC-LINKS: REQ-SDS-039, REQ-SDS-042
  task model_sample(input [7:0] s,output r,output f);
  begin
   r=0;f=0;
@@ -35,7 +34,6 @@ module tb_edge_sustain;
  reg exp_r[0:3],exp_f[0:3];integer k;
  initial for(k=0;k<4;k=k+1)begin exp_r[k]=0;exp_f[k]=0;end
  integer fires=0,checked=0;
- // TRLC-LINKS: REQ-SDS-039, REQ-SDS-042
  task word(input [7:0] a,b,input v);
  reg r1,f1,r2,f2;
  begin
@@ -54,7 +52,6 @@ module tb_edge_sustain;
   exp_r[3]=0;exp_f[3]=0;
  end
  integer i,epoch,base,spread;reg [31:0] rng=32'h9e3779b9;reg [7:0] s0,s1;integer flat_fires;
- // TRLC-LINKS: REQ-SDS-039, REQ-SDS-042
  task restart(input [7:0] l,lo,hi);
  begin
   @(negedge clk);enable=0;valid=0;level=l;low_level=lo;high_level=hi;

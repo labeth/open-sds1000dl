@@ -36,7 +36,12 @@ type planPart struct {
 	words     uint32
 	pre       uint32 // words before the trigger, before a trigger's own delay
 	perWord   int
+	shift     uint8 // log2 perWord
 	sampleS   float64
+	// quad is the one-channel 500 MS/s mode (QuadMaxTdiv) on channel
+	// quadCh: four samples of it a word.
+	quad   bool
+	quadCh uint8
 }
 
 // Configure stages plan p: its decimation, its words around the trigger
@@ -111,13 +116,13 @@ func composeInto(c *sramcapture.Config, pp *planPart, tp *trigPart) {
 	} else {
 		*c = sramcapture.Config{}
 	}
-	c.Source, c.DecimationLog2, c.Pick, c.Peak = pp.source, pp.decimLog2, pp.pick, pp.peak
+	c.Source, c.DecimationLog2, c.Pick, c.Peak, c.Quad = pp.source, pp.decimLog2, pp.pick, pp.peak, pp.quad
 	if pp.words == 0 {
 		return
 	}
 	pre := pp.pre
 	if c.Zones.Enabled() && pp.sampleS > 0 {
-		pre = min(pre+uint32(zoneDelayS/pp.sampleS)>>(pp.perWord-1), pp.words-1)
+		pre = min(pre+uint32(zoneDelayS/pp.sampleS)>>pp.shift, pp.words-1)
 	}
 	c.PreWords, c.PostWords = pre, pp.words-pre
 }
@@ -222,6 +227,7 @@ func (a *acquirerFacet) Arm() error {
 	b.followACLevel()
 	commit := b.stopped || b.stageGen != b.armedGen
 	if b.frontEnd != nil {
+		b.quadFrontEnd(b.planned.quad, int(b.planned.quadCh))
 		applied, err := b.writeFrontEnd()
 		if err != nil {
 			return err

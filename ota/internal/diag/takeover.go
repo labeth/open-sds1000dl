@@ -345,7 +345,9 @@ func (s *stick) boardTests(bus regBus, balls []Ball, vs []Verdict, logf func(str
 		}
 	}
 	logf("front end and trigger measured")
-	t.SRAM = p.sramTest()
+	// The SDS1000DL+ has no SRAM (spec 12 §5): its probe image never drives
+	// the SRAM's balls.
+	t.SRAM = SRAMResult{Error: "not on the SDS1000DL+: it has no external SRAM, so the probe image keeps its balls reserved"}
 	logf("sram: %+v", t.SRAM)
 	t.Panel = p.panelTests()
 	logf("panel: %+v", t.Panel)

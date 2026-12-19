@@ -62,7 +62,8 @@ func TestProfileMatchesTheApp(t *testing.T) {
 			t.Errorf("%s: %v", m, err)
 		}
 	}
-	if sp, err := scope.Profile(scope.Identity()); err != nil || len(sp.Rates) == 0 || sp.Rates[0].SamplesPerS != sramcapture.SampleRateHz {
-		t.Errorf("the profile's rate is not the build's %g: %+v %v", sramcapture.SampleRateHz, sp.Rates, err)
+	if sp, err := scope.Profile(scope.Identity()); err != nil || len(sp.Rates) != 2 || sp.Rates[0].SamplesPerS != sramcapture.SampleRateHz ||
+		sp.Rates[1].MaxChannels != 1 || sp.Rates[1].SamplesPerS != 2*sramcapture.SampleRateHz {
+		t.Errorf("the profile's rates are not the build's %g, and twice it for one channel: %+v %v", sramcapture.SampleRateHz, sp.Rates, err)
 	}
 }

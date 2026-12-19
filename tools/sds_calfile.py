@@ -149,9 +149,11 @@ def status(p):
 class Memory:
     """Raw dumps of the factory app's memory, each starting at a known address."""
 
+    # TRLC-LINKS: REQ-SDS-016
     def __init__(self, segs):
         self.segs = segs
 
+    # TRLC-LINKS: REQ-SDS-016
     def read(self, addr, n):
         for start, data in self.segs:
             if start <= addr and addr + n <= start + len(data):
@@ -165,6 +167,7 @@ def mem2cal(mem, amap, base=None):
     p = bytearray(PAYLOAD) if base is None else descramble(base[4:])
     report = []
 
+    # TRLC-LINKS: REQ-SDS-016
     def put(name, sections, guard_off=None):
         got = [(off, mem.read(amap[key], n)) for key, off, n in sections]
         if any(b is None for _, b in got):
@@ -239,6 +242,7 @@ def mem2cal(mem, amap, base=None):
     return p, report
 
 
+# TRLC-LINKS: REQ-SDS-016
 def parse_addr(v):
     return v if isinstance(v, int) else int(v, 16)
 

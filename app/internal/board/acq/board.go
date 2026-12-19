@@ -72,6 +72,7 @@ type Board struct {
 	roll       rollState
 	peak       peakState   // the roll stream on the stream image (roll_stream.go)
 	rollStream atomic.Bool // roll streams peak pairs on the stream image (SetRollStream)
+	quadOff    atomic.Bool // the one-channel 500 MS/s mode is off (SetOneChannelMode)
 	scan       panelScanState
 	adc        adcHealth
 	tune       Tuning // the live tuning knobs (tuning.go)

@@ -36,7 +36,6 @@ import (
 // remoteEngine is the web tests' fake scope as the panel controller's engine:
 // an idle key matrix, unlatched lamps and a serial trigger, every call behind
 // one lock (the HTTP handlers and the panel loop share it).
-// TRLC-LINKS: REQ-SDS-220
 type remoteEngine struct {
 	mu sync.Mutex
 	*fakeScope
@@ -48,7 +47,6 @@ type remoteEngine struct {
 	tdivPend float64
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func newRemoteEngine() *remoteEngine {
 	return &remoteEngine{fakeScope: &fakeScope{stats: engine.Stats{
 		Running: true, TdivS: 500e-6, TrigCode: 31437, TrigPosFrac: 0.5,
@@ -56,23 +54,19 @@ func newRemoteEngine() *remoteEngine {
 	}}}
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) ReadMatrix() ([5]uint16, bool) {
 	return [5]uint16{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0}, true
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetLEDs(uint16) {}
 
 // lock runs fn under the engine's lock.
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) lock(fn func()) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	fn()
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) Snapshot() (s engine.Stats) {
 	e.lock(func() {
 		s = e.fakeScope.Snapshot()
@@ -84,7 +78,6 @@ func (e *remoteEngine) Snapshot() (s engine.Stats) {
 	return s
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTdiv(v float64) (tb instrument.Timebase, ok bool) {
 	e.lock(func() {
 		if e.tdivLag <= 0 {
@@ -108,101 +101,76 @@ func (e *remoteEngine) SetTdiv(v float64) (tb instrument.Timebase, ok bool) {
 	return tb, ok
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetRunning(on bool) { e.lock(func() { e.fakeScope.SetRunning(on) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetNorm(on bool) { e.lock(func() { e.fakeScope.SetNorm(on) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetSingle() {
 	e.lock(func() { e.fakeScope.SetSingle(); e.fakeScope.SetRunning(true) })
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTrigLevelCode(c uint16) (out uint16) {
 	e.lock(func() { out = e.fakeScope.SetTrigLevelCode(c) })
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTrigSlope(r bool) { e.lock(func() { e.fakeScope.SetTrigSlope(r) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTrigSource(ch int) { e.lock(func() { e.fakeScope.SetTrigSource(ch) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTrigType(t int) { e.lock(func() { e.fakeScope.SetTrigType(t) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetAcqMode(m int) { e.lock(func() { e.fakeScope.SetAcqMode(m) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetAvgCount(n int) { e.lock(func() { e.fakeScope.SetAvgCount(n) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetEresLen(l int) { e.lock(func() { e.fakeScope.SetEresLen(l) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetETS(on bool) { e.lock(func() { e.fakeScope.SetETS(on) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetTrigPosFrac(f float64) { e.lock(func() { e.fakeScope.SetTrigPosFrac(f) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetHoldoff(s float64) (out float64) {
 	e.lock(func() { out = e.fakeScope.SetHoldoff(s) })
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetMemDepth(n int) (out int) {
 	e.lock(func() { out = e.fakeScope.SetMemDepth(n) })
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetOffsetDAC(ch int, code uint16) {
 	e.lock(func() { e.fakeScope.SetOffsetDAC(ch, code) })
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetPulseParams(l, a, b float64, c int) {
 	e.lock(func() { e.fakeScope.SetPulseParams(l, a, b, c) })
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetSlopeParams(lo, hi, a, b float64, c int) {
 	e.lock(func() { e.fakeScope.SetSlopeParams(lo, hi, a, b, c) })
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetVideoParams(std, line int, neg bool) {
 	e.lock(func() { e.fakeScope.SetVideoParams(std, line, neg) })
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetMask(m *engine.Mask) { e.lock(func() { e.fakeScope.SetMask(m) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetMaskMode(m int) { e.lock(func() { e.fakeScope.SetMaskMode(m) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) ClearMaskFails() { e.lock(func() { e.fakeScope.ClearMaskFails() }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) AcqLog(n int) (s []engine.AcqSample, h float64) {
 	e.lock(func() { s, h = e.fakeScope.AcqLog(n) })
 	return s, h
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetSerialMode(m int) { e.lock(func() { e.fakeScope.SetSerialMode(m) }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SetSerialParams(p engine.SerialParams) { e.lock(func() { e.serial = p }) }
 
-// TRLC-LINKS: REQ-SDS-220
 func (e *remoteEngine) SerialConfig() (p engine.SerialParams) {
 	e.lock(func() { p = e.serial })
 	return p
@@ -211,10 +179,8 @@ func (e *remoteEngine) SerialConfig() (p engine.SerialParams) {
 // remoteSPI is the front end's SPI with nothing on it.
 type remoteSPI struct{}
 
-// TRLC-LINKS: REQ-SDS-220
 func (remoteSPI) WriteRelay(uint32) error { return nil }
 
-// TRLC-LINKS: REQ-SDS-220
 func (remoteSPI) WriteGain(uint8, uint8) error { return nil }
 
 // remoteSetups is the setup slots in memory: a slot keeps the timebase and
@@ -226,7 +192,6 @@ type remoteSetups struct {
 	slots map[int]settings.Settings
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (m *remoteSetups) SaveSetup(n int) error {
 	st := m.eng.Snapshot()
 	s := settings.Settings{
@@ -240,7 +205,6 @@ func (m *remoteSetups) SaveSetup(n int) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (m *remoteSetups) RecallSetup(n int) error {
 	m.mu.Lock()
 	s, ok := m.slots[n]
@@ -252,7 +216,6 @@ func (m *remoteSetups) RecallSetup(n int) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (m *remoteSetups) PeekSetup(n int) (settings.Settings, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -270,7 +233,6 @@ type remoteGate struct {
 	hits map[string]int
 }
 
-// TRLC-LINKS: REQ-SDS-220
 func (g *remoteGate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-Test-Driver") == "" {
 		g.mu.Lock()
@@ -310,7 +272,6 @@ type remoteRig struct {
 // no menu on the LCD), /mask?pass= (a mask test's count) and /hits (the
 // phones' requests by path since the last /hits). The before hooks wire the
 // controller and the engine before its loop runs (a frame source, frames).
-// TRLC-LINKS: REQ-SDS-220
 func newRemoteRig(tb testing.TB, before ...func(*panel.Controller, *remoteEngine)) *remoteRig {
 	tb.Helper()
 	eng := newRemoteEngine()

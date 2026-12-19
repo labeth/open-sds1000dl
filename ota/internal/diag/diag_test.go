@@ -54,7 +54,6 @@ func TestTraceOnlyOnARM(t *testing.T) {
 
 // scopeAsSeen is an SDS1102CML+ under its factory firmware, as the passive
 // stage saw it.
-// TRLC-LINKS: REQ-SDS-287
 func scopeAsSeen() gateInput {
 	return gateInput{
 		cpuinfo: "Hardware\t: am335xevm\n",

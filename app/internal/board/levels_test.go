@@ -18,10 +18,8 @@ import (
 // range, the offsets as given.
 type fakeEngine struct{ st engine.Stats }
 
-// TRLC-LINKS: REQ-SDS-098
 func (e *fakeEngine) Snapshot() engine.Stats { return e.st }
 
-// TRLC-LINKS: REQ-SDS-098
 func (e *fakeEngine) SetTrigLevelCode(c uint16) uint16 {
 	if c != 0 {
 		e.st.TrigCode = min(max(c, engine.TrigCodeMin), engine.TrigCodeMax)
@@ -29,7 +27,6 @@ func (e *fakeEngine) SetTrigLevelCode(c uint16) uint16 {
 	return e.st.TrigCode
 }
 
-// TRLC-LINKS: REQ-SDS-095
 func (e *fakeEngine) SetOffsetDAC(ch int, c uint16) {
 	if ch == 1 {
 		e.st.OffC2 = c

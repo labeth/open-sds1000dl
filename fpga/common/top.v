@@ -41,15 +41,6 @@
 `endif
 `endif
 `endif
-// SEQUENCE_ONLY images match patterns with the sequence trigger alone: the
-// decoders' own pattern inputs are tied off (ADR-IMAGE-REGROUP-DECIMATION).
-`ifdef SEQUENCE_ONLY
-`define NATIVE_LEN(x) 0
-`define NATIVE_ANY(x) 1'b1
-`else
-`define NATIVE_LEN(x) x
-`define NATIVE_ANY(x) x
-`endif
 // ADR-LINE-LEVELS: a two-line receiver (SPI, I2C) slices its second line at
 // a level of its own (register 59), so the channels may sit at any offset
 // and V/div.
@@ -95,6 +86,13 @@ module acq_sram_top(
  output k1,k2,g1,g2,d1,d2,f1,f2,j2,a11,output [4:0] enc_p,enc_n
 `endif
 );
+// SEQUENCE_ONLY images match patterns with the sequence trigger alone: the
+// decoders' own pattern inputs are tied off (ADR-IMAGE-REGROUP-DECIMATION).
+`ifdef SEQUENCE_ONLY
+ localparam NATIVE=1'b0;
+`else
+ localparam NATIVE=1'b1;
+`endif
 `ifdef DL_BOARD
  // The record in on-chip memory: 2^13 words, 16384 samples a channel.
  localparam REC_AW=13;
@@ -128,9 +126,7 @@ module acq_sram_top(
 `elsif DL_BOARD
  // The on-chip record takes 32 of the 46 M9Ks: the host buffer shrinks
  // instead (the host reads its size from register 26).
- localparam BUF_AW=`DL_BUF_AW;
-`elsif STREAM_BUFFER_AW
- localparam BUF_AW=`STREAM_BUFFER_AW;
+ localparam BUF_AW=10;
 `else
 `ifdef BURST_RECALL
  localparam BUF_AW=12;
@@ -175,14 +171,37 @@ module acq_sram_top(
 `endif
 `endif
 `ifdef DL_BOARD
+ // The encode clock in MHz: 100, or 125 in a build with ENC_125
+ // (build.ts --encode=125).
+`ifdef ENC_125
+ localparam ENC_MHZ=125;
+`else
+ localparam ENC_MHZ=100;
+`endif
  // One PLL: core is the encode clock (one word a clock), halfclk half of it.
- wire halfclk,enc180;dl_pll #(.ENC_MHZ(`ENC_MHZ)) pll(mclk_in,core,enc180,halfclk,locked);
+ wire halfclk,enc180,enc90;dl_pll #(.ENC_MHZ(ENC_MHZ)) pll(mclk_in,core,enc180,enc90,halfclk,locked);
  assign sample_clk=core;
 `elsif INTERLEAVE
  wire halfclk;bench_pll pll(mclk_in,core,sample_clk,locked,halfclk);
 `else
  bench_pll pll(mclk_in,core,sample_clk,locked);
 `endif
+ // The host interface's state and the record's outputs, declared before
+ // the acquisition paths that use them.
+ wire ready,write_ready,transport_done,read_valid;
+ wire [31:0] read_data;wire [REC_AW-1:0] position;
+ reg command=0,command_read=0,command_discard=0,command_continue=0,prefetch_valid=0;
+ reg [19:0] command_count=0;
+ reg arm=0,halt=0,force_trigger=0,command_error=0;
+ reg dispatch=0,dispatch_arm_ok=0,dispatch_read_ok=0,config_idle=0;reg [3:0] dispatch_opcode=0;
+ reg dispatch_discard=0,dispatch_continue=0;
+ reg priming=0;
+ wire running,record_done,triggered,config_error;
+ wire [REC_AW-1:0] write_addr,record_start;
+ wire [REC_AW:0] record_length,trigger_index,filled;
+ reg [15:0] cfg=0;
+ reg snap_request=0,snap_busy=0,snap_capture=0;wire snap_ack;
+ wire wc,rp,drive;wire [7:0] ws,rs;wire [15:0] wd;wire [1:0] aux;reg [15:0] rd;
 `ifndef DL_BOARD
  assign g2=0;
 `endif
@@ -313,6 +332,7 @@ module acq_sram_top(
  end
  reg [31:0] il_word1=0,il_word=0,il_word_stage=0;reg write_offer=0,il_fire_stage=0;reg il_valid1=0,il_valid=0,source_valid=0;
  wire [1:0] rise_ch,fall_ch;
+ wire step; // a record word offered this clock (assigned with the write path)
 `ifdef UART_TRIGGER
  // Config is held stable by the host until command ACK, as for geometry.
  // UART samples the raw stream even when the stored record is decimated.
@@ -399,10 +419,10 @@ module acq_sram_top(
  wire uart_byte_valid,uart_frame_error;
 `ifdef SAMPLE_BUS
  wire [8:0] uart_byte; // five to nine data bits
-`define UART_VALUE {23'd0,uart_byte}
+ wire [31:0] uart_value={23'd0,uart_byte};
 `else
  wire [7:0] uart_byte;
-`define UART_VALUE {24'd0,uart_byte}
+ wire [31:0] uart_value={24'd0,uart_byte};
 `endif
  wire event_enabled,event_available,event_error,event_pop,event_rewind,event_clear,event_read_hit;
  wire [31:0] event_epoch;
@@ -420,6 +440,10 @@ module acq_sram_top(
  reg [15:0] receiver_ordinal0=0,receiver_ordinal1=0;
  wire [63:0] recent_sample,delayed_sample,timeline_last_word;
  wire timeline_valid;wire [31:0] timeline_id,timeline_epoch;
+ reg [31:0] retained_id=0,retained_epoch=0;
+ reg [1:0] protocol_valid_sync=0;
+ wire packet_selected; // a packet decoder (FlexRay, CAN, ARINC 429) is selected
+ reg [63:0] packet_event_sample=0; // the selected packet decoder's event, its sample restored
  wire [63:0] event_sample=packet_selected ? packet_event_sample : man_cfg_rx[0] ? man_event_sample : usb_cfg_rx[0] ? usb_event_sample : mil_cfg_rx[0] ? recent_sample : (sent_cfg_rx[0] || !(spi_cfg_rx[0] || i2c_cfg_rx[0])) ? delayed_sample : recent_sample;
  always @(posedge core)begin
   source_ordinal<=raw_sample_ordinal;ordinal1<=source_ordinal;ordinal2<=ordinal1;write_ordinal<=ordinal2;
@@ -438,7 +462,6 @@ module acq_sram_top(
   .arm(arm),.write_step(step && running && !halt),.raw_mode(timeline_raw_mode),.write_sample(write_ordinal),
   .frozen(record_done),.record_id(retained_id),.record_epoch(retained_epoch),
   .retained_valid(timeline_valid),.retained_last_word(timeline_last_word),.retained_id(timeline_id),.retained_epoch(timeline_epoch));
- reg [31:0] retained_id=0,retained_epoch=0;
  reg [2:0] retained_carry=0;
  (* preserve, dont_merge *) reg retained_arm=0;
  always @(posedge core)retained_arm<=locked && arm;
@@ -462,13 +485,11 @@ module acq_sram_top(
  wire i2c_event_valid;wire [7:0] i2c_event_kind,i2c_event_data;
  wire [1:0] i2c_event_meta;wire i2c_selected;
  reg [1:0] uart_line_sync=2'b11,uart_run_sync=0;
- reg [1:0] protocol_valid_sync=0;
  wire protocol_receiver_reset=!(uart_run_sync[1] || event_run_sync[2]) || !protocol_valid_sync[1];
  reg [2:0] uart_match_sync=0;
  reg [1:0] i2c_line_sync=2'b11;
  reg [2:0] i2c_match_sync=0;
  reg [15:0] uart_cfg_rx=0;
- // TRLC-LINKS: REQ-SDS-013, REQ-SDS-039
  // Only the selected decoder runs. Share its held timing/pattern banks while
  // preserving independent host staging registers and the selection priority.
  reg [23:0] protocol_ticks_l=2170,protocol_ticks_rx=2170;
@@ -524,10 +545,10 @@ module acq_sram_top(
  wire protocol_match_selected=protocol_match_sync[2];
  reg protocol_match_level=0,protocol_match_previous=0,protocol_match_ready=0;
  // Separate decoder selection from trigger eligibility and edge detection.
+ wire history_ready;
  always @(posedge core)begin
   protocol_match_level<=protocol_match_selected;protocol_match_ready<=running && !arm && history_ready;
  end
- wire history_ready;
  always @(posedge core)if(config_idle)begin
   protocol_channel<=protocol_channel_host;
   protocol_match_enable<=protocol_match_enable_host;
@@ -541,7 +562,6 @@ module acq_sram_top(
  always @(posedge core)begin protocol_low2<=level2_low_l;protocol_high2<=level2_high_l;end
 `endif
  // Partial comparison replaces the old sample register, retaining latency.
- // TRLC-LINKS: REQ-SDS-013, REQ-SDS-039
  function [6:0] compare_parts(input [7:0] a,b);begin
   compare_parts={a[7:6]>b[7:6],a[7:6]==b[7:6],a[5:4]>b[5:4],a[5:4]==b[5:4],a[3:2]>b[3:2],a[3:2]==b[3:2],a[1:0]>=b[1:0]};
  end endfunction
@@ -590,11 +610,11 @@ module acq_sram_top(
  sample_bus bus(.core(core),.clk(halfclk),.reset(protocol_receiver_reset),.word(il_raw_word),.valid(frontend_run && il_raw_valid),
   .level(level_l),.low(level_low_l),.high(level_high_l),.level2(level2_l),.low2(level2_low_l),.high2(level2_high_l),.delay(sample_delay),.ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx[31:0]),
   .spi_en(!man_cfg_rx[0] && !usb_cfg_rx[0] && spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),.spi_ch(spi_cfg_rx[1]),.spi_inverted(spi_cfg_rx[2]),
-  .cpol(spi_cfg_rx[3]),.cpha(spi_cfg_rx[4]),.msb(spi_cfg_rx[5]),.spi_len(`NATIVE_LEN(spi_cfg_rx[8:6])),
+  .cpol(spi_cfg_rx[3]),.cpha(spi_cfg_rx[4]),.msb(spi_cfg_rx[5]),.spi_len((NATIVE ? spi_cfg_rx[8:6] : 1'b0)),
   .uart_en(!man_cfg_rx[0] && !usb_cfg_rx[0] && uart_cfg_rx[0] && !i2c_cfg_rx[0] && !spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),
-  .uart_ch(uart_cfg_rx[1]),.uart_inverted(uart_cfg_rx[2]),.uart_resync(uart_cfg_rx[12]),.uart_bits(uart_cfg_rx[9:6]),.uart_parity(uart_cfg_rx[11:10]),.uart_len(`NATIVE_LEN(uart_cfg_rx[5:3])),
+  .uart_ch(uart_cfg_rx[1]),.uart_inverted(uart_cfg_rx[2]),.uart_resync(uart_cfg_rx[12]),.uart_bits(uart_cfg_rx[9:6]),.uart_parity(uart_cfg_rx[11:10]),.uart_len((NATIVE ? uart_cfg_rx[5:3] : 1'b0)),
   .i2c_en(!man_cfg_rx[0] && !usb_cfg_rx[0] && i2c_cfg_rx[0] && !spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),.i2c_ch(i2c_cfg_rx[1]),.i2c_inverted(i2c_cfg_rx[2]),
-  .i2c_address(i2c_address_rx),.i2c_any(i2c_cfg_rx[5]),.i2c_direction(i2c_cfg_rx[4:3]),.i2c_len(`NATIVE_LEN(i2c_cfg_rx[8:6])),
+  .i2c_address(i2c_address_rx),.i2c_any(i2c_cfg_rx[5]),.i2c_direction(i2c_cfg_rx[4:3]),.i2c_len((NATIVE ? i2c_cfg_rx[8:6] : 1'b0)),
   .spi_match(spi_match),.spi_event_valid(spi_event_valid),.spi_event_kind(spi_event_kind),.spi_event_data(spi_event_data),
   .uart_match(uart_match),.uart_event_valid(uart_event_valid),.uart_event_kind(uart_event_kind),.uart_event_data(uart_byte),
   .i2c_match(i2c_match),.i2c_event_valid(i2c_event_valid),.i2c_event_kind(i2c_event_kind),.i2c_event_data(i2c_event_data),.i2c_event_meta(i2c_event_meta),.i2c_selected(i2c_selected));
@@ -602,7 +622,7 @@ module acq_sram_top(
 `elsif TRIG_UART
  uart_trigger uart(.clk(halfclk),.reset(protocol_receiver_reset),.enable(!man_cfg_rx[0] && !usb_cfg_rx[0] && uart_cfg_rx[0] && !i2c_cfg_rx[0] && !spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),
   .tick(1'b1),.line(uart_line_sync[1]),.inverted(uart_cfg_rx[2]),
-  .bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx[31:0]),.pattern_len(`NATIVE_LEN(uart_cfg_rx[5:3])),
+  .bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx[31:0]),.pattern_len((NATIVE ? uart_cfg_rx[5:3] : 1'b0)),
   .match(uart_match),.byte_valid(uart_byte_valid),.framing_error(uart_frame_error),.byte_data(uart_byte));
 `else
  assign uart_match=0,uart_byte_valid=0,uart_frame_error=0,uart_byte=0;
@@ -614,7 +634,7 @@ module acq_sram_top(
  spi_trigger spi(.clk(halfclk),.reset(protocol_receiver_reset),
   .enable(!man_cfg_rx[0] && !usb_cfg_rx[0] && spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),.tick(1'b1),.sck(uart_line_sync[1]^spi_cfg_rx[2]),.data(i2c_line_sync[1]^spi_cfg_rx[2]),
   .cpol(spi_cfg_rx[3]),.cpha(spi_cfg_rx[4]),.msb(spi_cfg_rx[5]),.gap_ticks(protocol_ticks_rx),
-  .pattern(protocol_pattern_rx[31:0]),.pattern_len(`NATIVE_LEN(spi_cfg_rx[8:6])),.match(spi_match),
+  .pattern(protocol_pattern_rx[31:0]),.pattern_len((NATIVE ? spi_cfg_rx[8:6] : 1'b0)),.match(spi_match),
   .event_valid(spi_event_valid),.event_kind(spi_event_kind),.event_data(spi_event_data));
 `endif
 `else
@@ -623,14 +643,14 @@ module acq_sram_top(
 `ifdef TRIG_SENT
  sent_trigger sent(.clk(halfclk),.reset(protocol_receiver_reset),.enable(!man_cfg_rx[0] && !usb_cfg_rx[0] && sent_cfg_rx[0] && !mil_cfg_rx[0]),.tick(1'b1),
   .line(uart_line_sync[1]),.inverted(sent_cfg_rx[2]),.pause_pulse(sent_cfg_rx[3]),
-  .tick_ticks(protocol_ticks_rx),.nibbles(sent_nibbles_rx),.pattern(protocol_pattern_rx[31:0]),.pattern_len(`NATIVE_LEN(sent_cfg_rx[6:4])),
+  .tick_ticks(protocol_ticks_rx),.nibbles(sent_nibbles_rx),.pattern(protocol_pattern_rx[31:0]),.pattern_len((NATIVE ? sent_cfg_rx[6:4] : 1'b0)),
   .match(sent_match),.event_valid(sent_event_valid),.event_kind(sent_event_kind),.event_data(sent_event_data),.event_index(sent_event_index));
 `else
  assign sent_match=0,sent_event_valid=0,sent_event_kind=0,sent_event_data=0,sent_event_index=0;
 `endif
 `ifdef TRIG_MIL
  mil1553_trigger mil(.clk(halfclk),.reset(protocol_receiver_reset),.enable(!man_cfg_rx[0] && !usb_cfg_rx[0] && mil_cfg_rx[0]),.tick(1'b1),
-  .line(uart_line_sync[1]),.inverted(mil_cfg_rx[2]),.bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx[15:0]),.match_any(`NATIVE_ANY(mil_cfg_rx[3])),
+  .line(uart_line_sync[1]),.inverted(mil_cfg_rx[2]),.bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx[15:0]),.match_any((NATIVE ? mil_cfg_rx[3] : 1'b1)),
   .match(mil_match),.event_valid(mil_event_valid),.event_kind(mil_event_kind),.event_data(mil_event_data),.event_command(mil_event_command));
 `else
  assign mil_match=0,mil_event_valid=0,mil_event_kind=0,mil_event_data=0,mil_event_command=0;
@@ -638,7 +658,7 @@ module acq_sram_top(
 `ifdef TRIG_USB
  usbls_trigger #(.EXTERNAL_RAM(1)) usb(.clk(halfclk),.reset(protocol_receiver_reset),.enable(!man_cfg_rx[0] && usb_cfg_rx[0]),.tick(1'b1),
   .line(uart_line_sync[1]),.inverted(usb_cfg_rx[2]),.bit_ticks_q8(protocol_ticks_rx),
-  .pattern(protocol_pattern_rx[31:0]),.pattern_len(`NATIVE_LEN(usb_cfg_rx[5:3])),.sample(recent_sample),
+  .pattern(protocol_pattern_rx[31:0]),.pattern_len((NATIVE ? usb_cfg_rx[5:3] : 1'b0)),.sample(recent_sample),
   .match(usb_match),.event_valid(usb_event_valid),.event_kind(usb_event_kind),.event_data(usb_event_data),
   .event_count(usb_event_count),.event_sample(usb_event_sample),
   .scratch_write(usb_scratch_write),.scratch_wr(usb_scratch_wr),.scratch_rd(usb_scratch_rd),
@@ -654,7 +674,7 @@ module acq_sram_top(
  always @(posedge halfclk)man_line<=uart_line_sync[1];
  manchester_trigger #(.EXTERNAL_RAM(1)) man(.clk(halfclk),.reset(protocol_receiver_reset),.enable(man_cfg_rx[0]),.tick(1'b1),
   .line(man_line),.inverted(man_cfg_rx[2]),.ieee(man_cfg_rx[3]),.msb(man_cfg_rx[4]),
-  .word_bits(man_cfg_rx[9:5]),.bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx),.pattern_len(`NATIVE_LEN(man_cfg_rx[12:10])),
+  .word_bits(man_cfg_rx[9:5]),.bit_ticks(protocol_ticks_rx),.pattern(protocol_pattern_rx),.pattern_len((NATIVE ? man_cfg_rx[12:10] : 1'b0)),
   .sample(recent_sample),.match(man_match),.event_valid(man_event_valid),.event_kind(man_event_kind),
   .event_data(man_event_data),.event_sample(man_event_sample),.overflow(man_overflow),
   .scratch_write(man_scratch_write),.scratch_wr_a(man_scratch_wr_a),.scratch_wr_b(man_scratch_wr_b),.scratch_rd(man_scratch_rd),
@@ -681,7 +701,7 @@ module acq_sram_top(
 `ifdef TRIG_CAN
  can_trigger #(.STAMP(32)) can(.clk(halfclk),.reset(packet_receiver_reset),.enable(can_cfg_rx[0] && !flex_cfg_rx[0]),.tick(1'b1),
   .line(uart_line_sync[1]),.inverted(can_cfg_rx[2]),.bit_ticks_q8(protocol_ticks_rx),.data_ticks_q8(protocol_aux_rx[23:0]),
-  .pattern(protocol_pattern_rx),.pattern_len(`NATIVE_LEN(can_cfg_rx[6:3])),.sample(recent_sample),
+  .pattern(protocol_pattern_rx),.pattern_len((NATIVE ? can_cfg_rx[6:3] : 1'b0)),.sample(recent_sample),
   .match(can_match),.event_valid(can_event_valid),.event_kind(can_event_kind),.event_data(can_event_data),
   .event_count(can_event_count),.event_sample(can_event_sample));
 `else
@@ -690,7 +710,7 @@ module acq_sram_top(
 `ifdef TRIG_FLEXRAY
  flexray_trigger #(.STAMP(32)) flex(.clk(halfclk),.reset(packet_receiver_reset),.enable(flex_cfg_rx[0]),.tick(1'b1),
   .line(uart_line_sync[1]),.inverted(flex_cfg_rx[2]),.bit_ticks_q8(protocol_ticks_rx),
-  .pattern(protocol_pattern_rx),.pattern_len(`NATIVE_LEN(flex_cfg_rx[6:3])),.sample(recent_sample),
+  .pattern(protocol_pattern_rx),.pattern_len((NATIVE ? flex_cfg_rx[6:3] : 1'b0)),.sample(recent_sample),
   .match(flex_match),.event_valid(flex_event_valid),.event_kind(flex_event_kind),.event_data(flex_event_data),
   .event_count(flex_event_count),.event_sample(flex_event_sample));
 `else
@@ -704,7 +724,7 @@ module acq_sram_top(
 `else
  assign usb_scratch_q=0,man_scratch_q_a=0,man_scratch_q_b=0;
 `endif
- wire packet_selected=flex_cfg_rx[0] || can_cfg_rx[0] || arinc_cfg_rx[0];
+ assign packet_selected=flex_cfg_rx[0] || can_cfg_rx[0] || arinc_cfg_rx[0];
  // The packet decoders stamp events with the low 32 sample bits; one
  // registered stage selects the decoder and restores the upper bits from the
  // live ordinal (an event is at most milliseconds old).
@@ -712,7 +732,7 @@ module acq_sram_top(
  // bits; restore the upper bits from the live ordinal of that clock.
  reg packet_valid_s=0,packet_valid_t=0,packet_event_valid=0;reg [7:0] packet_kind_s=0,packet_kind_t=0,packet_event_kind=0;
  reg [31:0] packet_data_s=0,packet_data_t=0,packet_event_data=0,packet_stamp=0,packet_stamp_t=0,packet_upper=0;
- reg [15:0] packet_count_s=0,packet_count_t=0,packet_event_count=0;reg [63:0] packet_event_sample=0;reg packet_borrow=0;
+ reg [15:0] packet_count_s=0,packet_count_t=0,packet_event_count=0;reg packet_borrow=0;
  always @(posedge halfclk)begin
   packet_valid_s<=flex_cfg_rx[0] ? flex_event_valid : can_cfg_rx[0] ? can_event_valid : arinc_event_valid;
   packet_kind_s<=flex_cfg_rx[0] ? flex_event_kind : can_cfg_rx[0] ? can_event_kind : arinc_event_kind;
@@ -727,22 +747,22 @@ module acq_sram_top(
  wire packet_channel=flex_cfg_rx[0] ? flex_cfg_rx[1] : can_cfg_rx[0] ? can_cfg_rx[1] : arinc_cfg_rx[1];
  wire selected_event_valid=packet_selected ? packet_event_valid : man_cfg_rx[0] ? man_event_valid : usb_cfg_rx[0] ? usb_event_valid : mil_cfg_rx[0] ? mil_event_valid : sent_cfg_rx[0] ? sent_event_valid : spi_cfg_rx[0] ? spi_event_valid : (i2c_cfg_rx[0] ? i2c_event_valid : (uart_byte_valid || uart_frame_error));
  wire [7:0] selected_event_kind=packet_selected ? packet_event_kind : man_cfg_rx[0] ? man_event_kind : usb_cfg_rx[0] ? usb_event_kind : mil_cfg_rx[0] ? mil_event_kind : sent_cfg_rx[0] ? sent_event_kind : spi_cfg_rx[0] ? spi_event_kind : (i2c_cfg_rx[0] ? i2c_event_kind : (uart_frame_error ? 8'd4 : 8'd2));
- wire [31:0] selected_event_data=packet_selected ? packet_event_data : man_cfg_rx[0] ? {16'd0,man_event_data} : usb_cfg_rx[0] ? {24'd0,usb_event_data} : mil_cfg_rx[0] ? {16'd0,mil_event_data} : sent_cfg_rx[0] ? {24'd0,sent_event_data} : spi_cfg_rx[0] ? {24'd0,spi_event_data} : (i2c_cfg_rx[0] ? {24'd0,i2c_event_data} : `UART_VALUE);
+ wire [31:0] selected_event_data=packet_selected ? packet_event_data : man_cfg_rx[0] ? {16'd0,man_event_data} : usb_cfg_rx[0] ? {24'd0,usb_event_data} : mil_cfg_rx[0] ? {16'd0,mil_event_data} : sent_cfg_rx[0] ? {24'd0,sent_event_data} : spi_cfg_rx[0] ? {24'd0,spi_event_data} : (i2c_cfg_rx[0] ? {24'd0,i2c_event_data} : uart_value);
  wire [7:0] selected_event_protocol=flex_cfg_rx[0] ? 8'd10 : can_cfg_rx[0] ? 8'd6 : arinc_cfg_rx[0] ? 8'd8 : man_cfg_rx[0] ? 8'd4 : usb_cfg_rx[0] ? 8'd9 : mil_cfg_rx[0] ? 8'd7 : sent_cfg_rx[0] ? 8'd5 : spi_cfg_rx[0] ? 8'd3 : (i2c_cfg_rx[0] ? 8'd2 : 8'd1);
  wire [7:0] selected_event_flags=((selected_event_kind==4 || selected_event_kind==5 || (man_cfg_rx[0] && selected_event_kind==3 && man_event_data!=0)) ? 8'd0 : 8'd4) |
   (packet_selected ? (packet_channel ? 8'd2 : 8'd1) : man_cfg_rx[0] ? (man_cfg_rx[1] ? 8'd2 : 8'd1) : usb_cfg_rx[0] ? (usb_cfg_rx[1] ? 8'd2 : 8'd1) : mil_cfg_rx[0] ? (mil_cfg_rx[1] ? 8'd2 : 8'd1) : sent_cfg_rx[0] ? (sent_cfg_rx[1] ? 8'd2 : 8'd1) : (spi_cfg_rx[0] || i2c_cfg_rx[0]) ? 8'd3 : (uart_cfg_rx[1] ? 8'd2 : 8'd1));
+ wire [15:0] event_host_count;
  decoded_event_port event_port(
   .clk(clk),.reset(!locked),.write(wc),.read_pop(rp),.write_sel(ws),.read_sel(rs),.write_data(wd),
   .available(event_available),.error(event_error),.cursor(event_cursor),.data(event_data),
   .enabled(event_enabled),.epoch(event_epoch),.pop(event_pop),.rewind(event_rewind),.clear_error(event_clear),
   .read_hit(event_read_hit),.read_data(event_read_data),.complete_count(event_host_count));
  // Buffer host scheduling gaps without consuming the retained sample SRAM.
- wire [15:0] event_host_count;
  // Preserve full-width protocol values/counts. Both FIFO stages reconstruct
  // invariant epoch/sequence fields rather than duplicating them in RAM.
 `ifdef DL_BOARD
  // Shallower queues: the on-chip record takes the M9Ks.
- decoded_event_transport #(.AW(`DL_EVENT_AW),.HOST_AW(`DL_EVENT_HOST_AW)) events(
+ decoded_event_transport #(.AW(8),.HOST_AW(0)) events(
 `else
  decoded_event_transport #(.AW(10),.HOST_AW(9)) events(
 `endif
@@ -775,7 +795,7 @@ module acq_sram_top(
  i2c_trigger i2c(.clk(halfclk),.reset(protocol_receiver_reset),.enable(!man_cfg_rx[0] && !usb_cfg_rx[0] && i2c_cfg_rx[0] && !spi_cfg_rx[0] && !sent_cfg_rx[0] && !mil_cfg_rx[0]),.tick(1'b1),
   .scl(uart_line_sync[1]^i2c_cfg_rx[2]),.sda(i2c_line_sync[1]^i2c_cfg_rx[2]),
   .address(i2c_address_rx),.any_address(i2c_cfg_rx[5]),.direction(i2c_cfg_rx[4:3]),
-  .pattern(protocol_pattern_rx[31:0]),.pattern_len(`NATIVE_LEN(i2c_cfg_rx[8:6])),.match(i2c_match),
+  .pattern(protocol_pattern_rx[31:0]),.pattern_len((NATIVE ? i2c_cfg_rx[8:6] : 1'b0)),.match(i2c_match),
   .event_valid(i2c_event_valid),.event_kind(i2c_event_kind),.event_data(i2c_event_data),.event_meta(i2c_event_meta),.selected(i2c_selected));
 `else
  assign i2c_match=0,i2c_event_valid=0,i2c_event_kind=0,i2c_event_data=0,i2c_event_meta=0,i2c_selected=0;
@@ -1049,8 +1069,11 @@ module acq_sram_top(
 `endif
   if(!frontend_run)begin il_valid1<=0;il_valid<=0;end
  end
- reg snap_request=0,snap_busy=0,snap_capture=0;wire snap_ack;
  reg [9:0] encode_enable=10'h3ff;
+`ifdef DL_BOARD
+ // Register 15 bit 10: the one-channel 500 MS/s mode (dl_frontend.v).
+ reg quad_mode=0;
+`endif
  wire frontend_consume=frontend_run && (write_ready
 `ifdef UART_TRIGGER
   || event_core_sync[2]
@@ -1067,7 +1090,8 @@ module acq_sram_top(
  // CML+ bytes of the snapshot (4..7); the others read 0.
  wire [31:0] dual_snapshot;
  assign cores={16'd0,dual_snapshot,32'd0};assign adc_locked=locked;
- adc_dual frontend(.core(core),.enc180(enc180),.locked(locked),.enable(frontend_run),.lane(lane),.encode_enable(encode_enable[7:4]),
+ wire enc4;dl_encsel encsel(.enc180(enc180),.enc90(enc90),.quad(quad_mode),.enc(enc4));
+ adc_dual frontend(.core(core),.enc(enc4),.locked(locked),.enable(frontend_run),.quad(quad_mode),.lane(lane),.encode_enable(encode_enable[7:4]),
  .snapshot_request(snap_request),.snapshot_ack(snap_ack),.word_data(il_raw_word),.valid(il_raw_valid),.fault(il_fault),.snapshot(dual_snapshot),.enc_p(enc_p),.enc_n(enc_n));
 `else
  adc_interleave frontend(.refclk(mclk_in),.memclk(core),.packclk(halfclk),.enable(frontend_run),.lane(lane),.encode_enable(encode_enable),
@@ -1084,7 +1108,6 @@ module acq_sram_top(
  lane_in #(.N(80)) adc_inputs(.clk(sample_clk),.pad(lane),.q(lane_q));
  adc_unpack unpack(lane_q,cores);
 `endif
- wire wc,rp,drive;wire [7:0] ws,rs;wire [15:0] wd;wire [1:0] aux;reg [15:0] rd;
 `ifdef HOST_READ_FIX
  gpmc_slave #(.QUALIFIED_READ(1)) busif(clk,nCS1,nOE,nWE,{sel,gpmc_a2,gpmc_b1},gpmc_d,wc,ws,wd,aux,rp,rs,rd,drive);
 `else
@@ -1229,7 +1252,11 @@ module acq_sram_top(
 `endif
   8:count_cfg[15:0]<=wd;9:count_cfg[19:16]<=wd[3:0];
 `ifdef INTERLEAVE
+`ifdef DL_BOARD
+  15:begin encode_enable<=wd[9:0];quad_mode<=wd[10];end
+`else
   15:encode_enable<=wd[9:0];
+`endif
 `endif
 `ifdef PRECISION
   18:begin
@@ -1284,19 +1311,11 @@ module acq_sram_top(
  reg [2:0] req_s=0;reg ack=0;
  wire pending=req_s[2]!=ack;
  always @(posedge core) req_s<={req_s[1:0],request};
- wire ready,write_ready,transport_done,read_valid;
 `ifdef INTERLEAVE
  wire host_ready=ready && !snap_busy;
 `else
  wire host_ready=ready;
 `endif
- wire [31:0] read_data;wire [REC_AW-1:0] position;
- reg command=0,command_read=0,command_discard=0,command_continue=0,prefetch_valid=0;
- reg [19:0] command_count=0;
- reg arm=0,halt=0,force_trigger=0,command_error=0;
- reg dispatch=0,dispatch_arm_ok=0,dispatch_read_ok=0,config_idle=0;reg [3:0] dispatch_opcode=0;
- reg dispatch_discard=0,dispatch_continue=0;
- reg priming=0;
  reg prime_ready=0;always @(posedge core)prime_ready<=priming && write_ready;
 `ifdef INTERLEAVE
  reg [3:0] prime_left=0;
@@ -1307,13 +1326,9 @@ module acq_sram_top(
 `ifdef STREAM_RING
  reg [1:0] origin_step=2;
 `endif
- wire running,record_done,triggered,config_error;
- wire [REC_AW-1:0] write_addr,record_start;
- wire [REC_AW:0] record_length,trigger_index,filled;
  // The host's registers keep the CML+ widths (20-bit counts, 19-bit addresses).
  wire [19:0] record_length20=record_length,trigger_index20=trigger_index;
  wire [18:0] record_start19=record_start,position19=position,origin19=origin;
- reg [15:0] cfg=0;
  reg [31:0] ramp=0,packed_word=0;reg ramp_carry=0;
  reg [15:0] selected=0,first_sample=0;reg half=0,packed_valid=0;
  reg [7:0] previous=0;
@@ -1334,9 +1349,9 @@ module acq_sram_top(
  wire fire=!cfg[4] || force_trigger || crossing;
 `endif
 `ifdef INTERLEAVE
- wire step=write_offer;
+ assign step=write_offer;
 `else
- wire step=packed_valid && write_ready;
+ assign step=packed_valid && write_ready;
 `endif
 `ifdef INTERLEAVE
  wire dummy_write=priming || arm;
@@ -2038,11 +2053,13 @@ module acq_sram_top(
 `else
    13:rd=16'h0005;
 `endif
-   14:rd=`LANEMAP_SEED_ID;
+   14:rd=16'he192; // lanemap_seed.vh's LANEMAP_SEED_ID, the map the host qualifies (QualifiedMapID)
 `ifdef INTERLEAVE
 `ifdef DL_BOARD
-   // MS/s a channel: two cores at the encode clock.
-   15:rd=2*`ENC_MHZ;
+   // MS/s a channel: two cores at the encode clock, or in the one-channel
+   // mode (register 15 bit 10) the one channel's four cores, whose raw
+   // words hold four samples of it.
+   15:rd=quad_mode ? 4*ENC_MHZ : 2*ENC_MHZ;
 `else
    15:rd=16'd500;
 `endif
@@ -2075,7 +2092,6 @@ module sram_edge_pair #(parameter PIPELINED=0,parameter RUN=5)(input clk,enable,
  // cancels the run and leaves the edge armed.
  // Local copies keep configuration fanout off the 250 MHz sample comparison.
  (* preserve, dont_merge *) reg [7:0] local_level=128,local_low=124,local_high=132;
- // TRLC-LINKS: REQ-SDS-039, REQ-SDS-042
  function [6:0] compare_parts(input [7:0] a,b);begin
   compare_parts={a[7:6]>b[7:6],a[7:6]==b[7:6],a[5:4]>b[5:4],a[5:4]==b[5:4],a[3:2]>b[3:2],a[3:2]==b[3:2],a[1:0]>=b[1:0]};
  end endfunction
@@ -2101,6 +2117,20 @@ module sram_edge_pair #(parameter PIPELINED=0,parameter RUN=5)(input clk,enable,
  reg valid_d=0,first_low=0,first_high=0,second_low=0,second_high=0;
  reg first_far_low=0,first_far_high=0,second_far_low=0,second_far_high=0;
  reg rising_armed=0,falling_armed=0;
+ // The sustained runs: the streak counts the samples at or past the level
+ // since the last one short of it (saturating past RUN, so it reaches RUN
+ // once a run); armed from the far band to a fire, which a streak reaching
+ // RUN makes. Within a run nothing arms (only a sample short of the level arms).
+ reg sustain_l=0;
+ always @(posedge clk)sustain_l<=sustain;
+ reg up_armed=0,dn_armed=0;reg [2:0] up_streak=0,dn_streak=0;
+ function [2:0] streak_next(input [2:0] streak,input short_first,short_second);
+  if(short_second)streak_next=0;
+  else if(short_first)streak_next=1;
+  else streak_next=streak>=3'd5 ? 3'd7 : streak+3'd2;
+ endfunction
+ wire up_fire=up_armed && !first_low && (up_streak==RUN-1 || (!second_low && up_streak==RUN-2));
+ wire dn_fire=dn_armed && !first_high && (dn_streak==RUN-1 || (!second_high && dn_streak==RUN-2));
  wire rise_after_first=(rising_armed || first_far_low) && first_low;
  wire fall_after_first=(falling_armed || first_far_high) && first_high;
  always @(posedge clk)begin
@@ -2126,19 +2156,4 @@ module sram_edge_pair #(parameter PIPELINED=0,parameter RUN=5)(input clk,enable,
   end
   if(!enable)begin valid_d<=0;rising_armed<=0;falling_armed<=0;rise<=0;fall<=0;up_armed<=0;dn_armed<=0;up_streak<=0;dn_streak<=0;end
  end
- // The sustained runs: the streak counts the samples at or past the level
- // since the last one short of it (saturating past RUN, so it reaches RUN
- // once a run); armed from the far band to a fire, which a streak reaching
- // RUN makes. Within a run nothing arms (only a sample short of the level arms).
- reg sustain_l=0;
- always @(posedge clk)sustain_l<=sustain;
- reg up_armed=0,dn_armed=0;reg [2:0] up_streak=0,dn_streak=0;
- // TRLC-LINKS: REQ-SDS-039, REQ-SDS-042
- function [2:0] streak_next(input [2:0] streak,input short_first,short_second);
-  if(short_second)streak_next=0;
-  else if(short_first)streak_next=1;
-  else streak_next=streak>=3'd5 ? 3'd7 : streak+3'd2;
- endfunction
- wire up_fire=up_armed && !first_low && (up_streak==RUN-1 || (!second_low && up_streak==RUN-2));
- wire dn_fire=dn_armed && !first_high && (dn_streak==RUN-1 || (!second_high && dn_streak==RUN-2));
 endmodule

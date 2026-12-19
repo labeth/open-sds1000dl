@@ -15,7 +15,6 @@ import (
 
 // linesWords packs two lines of levels (0 or 1, a period each) into
 // digital words: a on CH1, b on CH2.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func linesWords(a, b []byte) []byte {
 	n := min(len(a), len(b)) / 16
 	raw := make([]byte, 4*n)
@@ -33,7 +32,6 @@ func linesWords(a, b []byte) []byte {
 // burstLevels is n periods of a line that rests at idle and now and then
 // carries a burst of edges a few periods apart: what a decoder makes of it
 // is beside the point, only that both paths make the same.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func burstLevels(rng *rand.Rand, n int, idle byte, run int) []byte {
 	out := make([]byte, 0, n)
 	for len(out) < n {
@@ -54,7 +52,6 @@ func burstLevels(rng *rand.Rand, n int, idle byte, run int) []byte {
 // softEdgeRun streams raw through a soft stream of proto as feedBitsQuiet
 // takes it, in pieces of any size, over the edges or the samples, and
 // returns its events.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func softEdgeRun(t *testing.T, proto int, p SerialParams, raw []byte, edges bool) []sramcapture.DecodedEvent {
 	t.Helper()
 	name, _ := softProtoName(proto)

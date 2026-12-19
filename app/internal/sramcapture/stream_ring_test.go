@@ -11,13 +11,11 @@ import (
 )
 
 // ringFake serves the history ring's registers beside the stream's.
-// TRLC-LINKS: REQ-SDS-035, REQ-SDS-240
 type ringFake struct {
 	*streamFake
 	regs map[uint16]uint16
 }
 
-// TRLC-LINKS: REQ-SDS-035, REQ-SDS-240
 func (r *ringFake) Read(p uint8, s uint16) (uint16, error) {
 	if s >= 61 && s <= 63 {
 		return r.regs[s], nil

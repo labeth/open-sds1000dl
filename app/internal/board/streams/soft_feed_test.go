@@ -16,7 +16,6 @@ import (
 
 // feedPeakRef is feedPeak's pair ordering a sample at a time with branches,
 // as it was: the reference the branch-free loop must match.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func feedPeakRef(s *softStream, raw []byte, cal *InterleaveCalibration) {
 	n := len(raw) / 4
 	lines := 1
@@ -80,7 +79,6 @@ func feedPeakRef(s *softStream, raw []byte, cal *InterleaveCalibration) {
 
 // softPeakWords is n peak words of two lines that switch between two
 // levels now and then, with converter noise, and some words at the rails.
-// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func softPeakWords(rng *rand.Rand, n int) []byte {
 	raw := make([]byte, 4*n)
 	lv := [2]int{56, 200}
@@ -193,7 +191,6 @@ func TestSoftFeedCPU(t *testing.T) {
 }
 
 // btoi is 1 for true.
-// TRLC-LINKS: REQ-SDS-018
 func btoi(b bool) int {
 	if b {
 		return 1

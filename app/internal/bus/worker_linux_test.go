@@ -22,7 +22,6 @@ type workerFake struct {
 	sequence                  uint32
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *workerFake) Read(plane uint8, sel uint16) (uint16, error) {
 	if plane == 3 {
 		return sel ^ 0x55, nil
@@ -52,7 +51,6 @@ func (f *workerFake) Read(plane uint8, sel uint16) (uint16, error) {
 	return 0, fmt.Errorf("unexpected fake read %d", sel)
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *workerFake) RawWrite(sel, value uint16) error {
 	f.writes.Add(1)
 	if sel == 57 {
@@ -61,13 +59,10 @@ func (f *workerFake) RawWrite(sel, value uint16) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *workerFake) Write(_ uint8, sel, value uint16) error { return f.RawWrite(sel, value) }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *workerFake) FastDrain() bool { return true }
 
-// TRLC-LINKS: REQ-SDS-013
 func (f *workerFake) PopBytesChecked(sel uint16, dst []byte) error {
 	if sel == 25 {
 		for i := range dst {
@@ -89,7 +84,6 @@ func (f *workerFake) PopBytesChecked(sel uint16, dst []byte) error {
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-001, REQ-SDS-013
 func workerFixture(tb testing.TB) (*Dev, *workerFake) {
 	tb.Helper()
 	f := &workerFake{}

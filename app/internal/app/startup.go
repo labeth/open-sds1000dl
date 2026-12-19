@@ -57,14 +57,15 @@ func loadGeneralImage(fd int) error {
 
 // imageSwitcher reloads the acquisition FPGA without LCD takeover; the
 // engine owner calls it between acquisitions only. The SDS1000DL+ has the
-// general image only: every other image is absent (Has* false), so the board
-// never chooses one and refuses the features that need it, and a load of one
-// is refused.
+// general image and the protocol and qualifier images (packet, line, frame,
+// qualify, fast); the images that need the CML+'s external SRAM (stacking,
+// stream, bits) are absent (Has* false), so the board never chooses one and
+// refuses the features that need it, and a load of one is refused.
 // TRLC-LINKS: REQ-SDS-005, REQ-SDS-141
 type imageSwitcher struct{ fd int }
 
 // errNoImage is a load of an image the SDS1000DL+ does not have.
-var errNoImage = errors.New("not on the SDS1000DL+: the general FPGA image is its only image")
+var errNoImage = errors.New("not on the SDS1000DL+: the image needs the external SRAM")
 
 // TRLC-LINKS: REQ-SDS-005, REQ-SDS-141
 func (s imageSwitcher) load(rbf []byte) error {
@@ -78,40 +79,40 @@ func (s imageSwitcher) LoadGeneral() error { return s.load(fpgaload.General()) }
 func (imageSwitcher) LoadStack() error { return errNoImage }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) LoadPacket() error { return errNoImage }
+func (s imageSwitcher) LoadPacket() error { return s.load(fpgaload.Packet()) }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) LoadLine() error { return errNoImage }
+func (s imageSwitcher) LoadLine() error { return s.load(fpgaload.Line()) }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) LoadFrame() error { return errNoImage }
+func (s imageSwitcher) LoadFrame() error { return s.load(fpgaload.Frame()) }
 
 // TRLC-LINKS: REQ-SDS-035
 func (imageSwitcher) LoadStream() error { return errNoImage }
 
 // TRLC-LINKS: REQ-SDS-011
-func (imageSwitcher) LoadQualify() error { return errNoImage }
+func (s imageSwitcher) LoadQualify() error { return s.load(fpgaload.Qualify()) }
 
 // TRLC-LINKS: REQ-SDS-229
-func (imageSwitcher) LoadFast() error { return errNoImage }
+func (s imageSwitcher) LoadFast() error { return s.load(fpgaload.Fast()) }
 
 // TRLC-LINKS: REQ-SDS-141
 func (imageSwitcher) HasStack() bool { return false }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) HasPacket() bool { return false }
+func (imageSwitcher) HasPacket() bool { return len(fpgaload.Packet()) != 0 }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) HasLine() bool { return false }
+func (imageSwitcher) HasLine() bool { return len(fpgaload.Line()) != 0 }
 
 // TRLC-LINKS: REQ-SDS-013
-func (imageSwitcher) HasFrame() bool { return false }
+func (imageSwitcher) HasFrame() bool { return len(fpgaload.Frame()) != 0 }
 
 // TRLC-LINKS: REQ-SDS-035
 func (imageSwitcher) HasStream() bool { return false }
 
 // TRLC-LINKS: REQ-SDS-011
-func (imageSwitcher) HasQualify() bool { return false }
+func (imageSwitcher) HasQualify() bool { return len(fpgaload.Qualify()) != 0 }
 
 // TRLC-LINKS: REQ-SDS-229
-func (imageSwitcher) HasFast() bool { return false }
+func (imageSwitcher) HasFast() bool { return len(fpgaload.Fast()) != 0 }

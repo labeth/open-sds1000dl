@@ -19,7 +19,6 @@ type symWave struct {
 	marks []int
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (w *symWave) hold(a, b bool, s float64) {
 	from := int(math.Round(w.t / 8e-9))
 	w.t += s
@@ -30,11 +29,9 @@ func (w *symWave) hold(a, b bool, s float64) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (w *symWave) mark() { w.marks = append(w.marks, len(w.a)) }
 
 // runs holds line A through alternating levels (line B high).
-// TRLC-LINKS: REQ-SDS-013
 func (w *symWave) runs(first bool, d ...float64) {
 	l := first
 	for _, s := range d {
@@ -44,7 +41,6 @@ func (w *symWave) runs(first bool, d ...float64) {
 }
 
 // uart holds one character: start, data LSB first, parity, stops.
-// TRLC-LINKS: REQ-SDS-013
 func (w *symWave) uart(v, bits int, parity string, stops int, bitT float64) {
 	w.hold(false, true, bitT)
 	ones := 0
@@ -66,7 +62,6 @@ func (w *symWave) uart(v, bits int, parity string, stops int, bitT float64) {
 
 // halves holds Manchester half bits: each bit's two levels from one (the
 // levels of a 1), MSB first.
-// TRLC-LINKS: REQ-SDS-013
 func (w *symWave) halves(v, n int, one [2]bool, half float64) {
 	for i := n - 1; i >= 0; i-- {
 		f := one[0]
@@ -81,7 +76,6 @@ func (w *symWave) halves(v, n int, one [2]bool, half float64) {
 // symCheck is a CRC of width bits over bytes, from all ones and inverted:
 // reflected (poly given reflected, as USB PD's CRC-32) or MSB first (as
 // J1850's CRC-8), so the bench frames carry the checks real buses do.
-// TRLC-LINKS: REQ-SDS-013
 func symCheck(b []int, width int, poly, init uint64, reflected bool) int {
 	top, all := uint64(1)<<(width-1), uint64(1)<<width-1
 	c := init
@@ -108,7 +102,6 @@ func symCheck(b []int, width int, poly, init uint64, reflected bool) int {
 }
 
 // symMatches runs the planned trigger's Go model over the wave.
-// TRLC-LINKS: REQ-SDS-013
 func symMatches(t *testing.T, p core.SerialParams, w *symWave) []int {
 	t.Helper()
 	c := PlanHardwareSymbol(&p)
@@ -142,19 +135,16 @@ var (
 	symAny   = core.PatternElem{Kind: core.PatternData}
 )
 
-// TRLC-LINKS: REQ-SDS-013
 func symData(v, m int) core.PatternElem {
 	return core.PatternElem{Kind: core.PatternData, Value: v, Mask: m}
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func symParams(proto, baud int) core.SerialParams {
 	return core.SerialParams{Proto: proto, ChA: 0, ChB: 1, Baud: baud, Threshold: 128, HaveThr: true, ThresholdB: 128, HaveThrB: true}
 }
 
 // symbolCases are synthetic buses of every symbol-trigger protocol with
 // requests and the frames each must match.
-// TRLC-LINKS: REQ-SDS-013
 func symbolCases() []symCase {
 	us, ms := 1e-6, 1e-3
 	return append([]symCase{

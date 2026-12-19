@@ -107,6 +107,10 @@ type FrontEnd struct {
 	emitted bool    // seed-don't-emit: leave the inherited analog range alone
 	dirty   bool    // a relay or gain write waits for Flush
 	vdivDue [2]bool // a channel's detent changed since the last Flush
+	// quad is the one-channel 500 MS/s mode on channel quadCh (SetQuad);
+	// quadDue: it changed since the last Flush.
+	quad, quadDue bool
+	quadCh        int
 
 	stage     func(ch int, code uint16)              // offset-DAC stager (engine.SetOffsetDAC)
 	onOffV    func(ch int, offV float64)             // applied-offset-volts hook (engine trigger reference)
@@ -267,9 +271,18 @@ func (f *FrontEnd) SetOffset(ch int, volts float64) uint16 {
 	code := f.OffsetCode(ch, volts)
 	f.mu.Lock()
 	f.offReqV[ch], f.offSet[ch] = volts, true
+	quad, qch := f.quad, f.quadCh
 	f.mu.Unlock()
+	if quad && ch != qch {
+		// the one-channel mode holds this path at the shown channel's: the
+		// request takes effect when the mode ends (Flush)
+		return code
+	}
 	if f.stage != nil {
 		f.stage(ch, code)
+		if quad {
+			f.stage(1-ch, f.mirrorCode(ch, volts))
+		}
 	}
 	if f.onOffV != nil {
 		f.onOffV(ch, f.OffsetVolts(ch, code)) // keep the trigger reference current
@@ -369,12 +382,82 @@ func (f *FrontEnd) DCVolts(ch int, meanCode float64) float64 {
 	return f.tab.DCVolts(ch&1, vd, meanCode)
 }
 
-// TRLC-LINKS: REQ-SDS-015
+// TRLC-LINKS: REQ-SDS-015, REQ-SDS-293
 func (f *FrontEnd) relayWord() uint32 {
-	b0 := channelByte(f.idx[0], false, f.bwl[0])
-	b1 := channelByte(f.idx[1], true, f.bwl[1])
+	idx, bwl := f.pathDetents()
+	b0 := channelByte(idx[0], false, bwl[0])
+	b1 := channelByte(idx[1], true, bwl[1])
+	if f.quad {
+		// spec 06 section 5: C1's mode sets C1's bit 7, C2's clears C2's
+		if f.quadCh == 0 {
+			b0 |= 0x80
+		} else {
+			b1 &^= 0x80
+		}
+	}
 	b2 := uint8((0x70 | (f.trigSrc&3)<<2) & 0xff) // DC trigger-coupling nibble
 	return uint32(b0) | uint32(b1)<<8 | uint32(b2)<<16
+}
+
+// pathDetents is the detent and bandwidth limit each channel's converter
+// path is set to: its own, but in the one-channel mode the other path takes
+// the one channel's, as its converters sample that channel. Caller holds
+// f.mu.
+// TRLC-LINKS: REQ-SDS-015, REQ-SDS-293
+func (f *FrontEnd) pathDetents() (idx [2]int, bwl [2]bool) {
+	idx, bwl = f.idx, f.bwl
+	if f.quad {
+		c := f.quadCh & 1
+		idx[1-c], bwl[1-c] = f.idx[c], f.bwl[c]
+	}
+	return idx, bwl
+}
+
+// SetQuad sets the one-channel 500 MS/s mode (spec 03 section 1) on channel
+// ch, or off: the relay word routes ch to the other channel's converters
+// (spec 06 section 5), whose path then takes ch's detent, bandwidth limit,
+// gain and input-referred offset. A change goes to the hardware at the
+// owner's next Flush, which re-stages the other channel's offset.
+// TRLC-LINKS: REQ-SDS-293
+func (f *FrontEnd) SetQuad(on bool, ch int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	ch &= 1
+	if on == f.quad && (!on || ch == f.quadCh) {
+		return
+	}
+	f.quad, f.quadCh = on, ch
+	f.dirty, f.quadDue, f.emitted = true, true, true
+}
+
+// Quad reports the one-channel mode and its channel.
+// TRLC-LINKS: REQ-SDS-293
+func (f *FrontEnd) Quad() (on bool, ch int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.quad, f.quadCh
+}
+
+// mirrorCode is the other channel's offset DAC code that puts its path at
+// channel c's detent and offset volts: its own calibrated zero at c's
+// detent.
+// TRLC-LINKS: REQ-SDS-293, REQ-SDS-095
+func (f *FrontEnd) mirrorCode(c int, volts float64) uint16 {
+	o := 1 - c&1
+	f.mu.Lock()
+	vd := f.idx[c&1]
+	trim := f.zeroTrimV[o][vd]
+	f.mu.Unlock()
+	return offsetCode(float64(f.tab.Rec[o][analogDetent(vd)].Zero)+offsetSlope(vd)*trim, vd, volts)
+}
+
+// stageOther stages, in the one-channel mode on channel c, the other
+// channel's offset DAC as the mirror of c's requested volts req[c].
+// TRLC-LINKS: REQ-SDS-293, REQ-SDS-095
+func (f *FrontEnd) stageOther(c int, req [2]float64) {
+	if f.stage != nil {
+		f.stage(1-c&1, f.mirrorCode(c, req[c&1]))
+	}
 }
 
 // apply emits the exact spec 06 §4.4 sequence: the FULL absolute relay word
@@ -386,7 +469,8 @@ func (f *FrontEnd) applyLocked() error {
 		return err
 	}
 	f.sleep(400 * time.Microsecond)
-	if err := f.tr.WriteGain(f.gainFor(1, f.idx[1]), f.gainFor(0, f.idx[0])); err != nil {
+	idx, _ := f.pathDetents()
+	if err := f.tr.WriteGain(f.gainFor(1, idx[1]), f.gainFor(0, idx[0])); err != nil {
 		return err
 	}
 	if f.onApply != nil {
@@ -482,15 +566,25 @@ func (f *FrontEnd) Flush() (wrote bool, err error) {
 	due := f.vdivDue
 	f.vdivDue = [2]bool{}
 	idx, reReq := f.idx, f.offReqV // unset requests 0 V
+	quad, qch, quadDue := f.quad, f.quadCh, f.quadDue
+	f.quadDue = false
 	err = f.applyLocked()
 	f.mu.Unlock()
 	if err != nil {
 		return true, err
 	}
 	for ch := range due {
-		if due[ch] {
+		if due[ch] && (!quad || ch == qch) {
 			f.vdivApplied(ch, idx[ch], reReq[ch])
 		}
+	}
+	// the other path follows the shown channel's detent and offset, and
+	// takes its own back when the mode ends
+	switch o := 1 - qch; {
+	case quad && (quadDue || due[0] || due[1]):
+		f.stageOther(qch, reReq)
+	case quadDue:
+		f.vdivApplied(o, idx[o], reReq[o])
 	}
 	return true, nil
 }

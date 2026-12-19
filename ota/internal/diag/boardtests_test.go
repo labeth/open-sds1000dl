@@ -63,7 +63,6 @@ func TestCodeLevelsFindsTheSquare(t *testing.T) {
 // the square's size follows V/div with the gain DAC, without it does not
 // (and the offset's code step 50/(K·V/div), K 4392 per volt sensitive and
 // 100 attenuated).
-// TRLC-LINKS: REQ-SDS-290
 func ladder(gain bool, square float64) FrontEndResult {
 	var r FrontEndResult
 	for _, d := range detents {
@@ -93,7 +92,6 @@ func ladder(gain bool, square float64) FrontEndResult {
 }
 
 // verdictIn is part's verdict in vs.
-// TRLC-LINKS: REQ-SDS-290
 func verdictIn(t *testing.T, vs []Verdict, part string) Verdict {
 	t.Helper()
 	for _, v := range vs {
@@ -255,7 +253,8 @@ func TestBoardTestsOfTheSDS1102CMLPlus(t *testing.T) {
 	}
 }
 
-// TestFullRunOfTheSDS1102CMLPlus: the census and board tests of a complete
+// TestFullRunOfTheSDS1102CMLPlus: the census (converted to the DL+ probe's
+// layout, as TestCensusOfTheSDS1102CMLPlus's) and board tests of a complete
 // run of the stick (the 136-step sweep, then the takeover) on an SDS1102CML+
 // with the 1 kHz square on C1 judge every part present but those C2's
 // missing square leaves untested; its SRAM read one word wrong once, and
@@ -283,6 +282,10 @@ func TestFullRunOfTheSDS1102CMLPlus(t *testing.T) {
 		case v.Part == "channel 2 1 kHz input", strings.HasSuffix(v.Part, " bandwidth"):
 		case strings.HasPrefix(v.Part, "channel 2 ") && v.Verdict == vOther && strings.Contains(v.Detail, "not tested"):
 		case strings.HasPrefix(v.Part, "ARM gpio113") || strings.HasPrefix(v.Part, "ARM eHRPWM"):
+		case unfittedCore(v.Part):
+			if v.Verdict != vAbsent {
+				t.Errorf("%s: %s %s", v.Part, v.Verdict, v.Detail)
+			}
 		case v.Verdict != vPresent:
 			t.Errorf("%s: %s %s", v.Part, v.Verdict, v.Detail)
 		}

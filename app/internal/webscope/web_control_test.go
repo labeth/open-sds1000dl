@@ -287,12 +287,10 @@ func TestBodeEndpoint(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) TrigVolts(code uint16, srcCh int) float64 {
 	return (31437 - float64(code)) / 911 * f.ProbeFactor(srcCh) // fold probe like the real front end
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) TrigCalActive(_ int) (float64, float64) { return 31437, 911 }
 
 // TRLC-LINKS: REQ-SDS-204
@@ -314,7 +312,6 @@ func TestRunToggleAfterSingleCapture(t *testing.T) {
 // fakeRefs is a panel with references (the web's /api/refs).
 type fakeRefs struct{ fuzzPanel }
 
-// TRLC-LINKS: REQ-SDS-204
 func (*fakeRefs) RefsExport() [2]panel.RefExport {
 	return [2]panel.RefExport{{Has: true, Show: true, Cols: 3, C1: []int{1, 2, 3}, Vdiv: panel.ChanValues{1, 1}, TdivS: 1e-3, PosFrac: .5}}
 }
@@ -351,7 +348,6 @@ type actingRefs struct {
 	got []string
 }
 
-// TRLC-LINKS: REQ-SDS-227
 func (p *actingRefs) RefAction(slot int, op string) panel.SetResult {
 	p.got = append(p.got, fmt.Sprint(slot, op))
 	return panel.SetResult{OK: op != "clear", Error: map[bool]string{true: "reference A is empty"}[op == "clear"]}
@@ -393,13 +389,11 @@ type autoPanel struct {
 	button []string
 }
 
-// TRLC-LINKS: REQ-SDS-226
 func (p *autoPanel) InjectAutoFor(ws string) bool {
 	p.forWs = append(p.forWs, ws)
 	return ws != "nowhere"
 }
 
-// TRLC-LINKS: REQ-SDS-226
 func (p *autoPanel) InjectButton(name string) bool { p.button = append(p.button, name); return true }
 
 // AUTO with the page's workspace runs that workspace's AUTO on the scope;

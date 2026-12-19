@@ -1,5 +1,6 @@
 # Build products
 /dist/
+/build/
 /app/dist/
 /ota/dist/
 /fpga/out/

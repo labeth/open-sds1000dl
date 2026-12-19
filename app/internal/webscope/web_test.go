@@ -25,7 +25,6 @@ import (
 // controls whenever the focus guard doesn't cover them — a whole class of
 // e2e flakes (trig type/source, RUN/STOP label, level readout). Every method
 // holds mu: the browser suites' handlers run on concurrent goroutines.
-// TRLC-LINKS: REQ-SDS-162
 type fakeScope struct {
 	mu       sync.Mutex
 	stats    engine.Stats
@@ -68,14 +67,12 @@ type fakeScope struct {
 	cmdLog   []engine.CmdNote
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetOffsetDAC(ch int, code uint16) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.offCh, f.offCode = ch, &code
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetETS(on bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -83,7 +80,6 @@ func (f *fakeScope) SetETS(on bool) {
 	f.stats.ETS = on
 }
 
-// TRLC-LINKS: REQ-SDS-162
 // SetSingle arms NORM like the engine (Engine.SetSingle calls SetNorm(true)),
 // which the page also shows at once.
 func (f *fakeScope) SetSingle() {
@@ -93,19 +89,14 @@ func (f *fakeScope) SetSingle() {
 	f.single, f.stats.Single, f.norm, f.stats.Norm = true, true, &on, true
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (f *fakeScope) QuietRLock() {}
 
-// TRLC-LINKS: REQ-SDS-163
 func (f *fakeScope) QuietRUnlock() {}
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) Tune(t engine.TuneVals) engine.TuneVals { return t }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) TuneSnapshot() engine.TuneVals { return engine.TuneVals{} }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTrigPosFrac(frac float64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -113,7 +104,6 @@ func (f *fakeScope) SetTrigPosFrac(frac float64) {
 	f.stats.TrigPosFrac = frac
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetMemDepth(n int) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -122,10 +112,8 @@ func (f *fakeScope) SetMemDepth(n int) int {
 	return n
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetFramePeriod(ms int) int { return ms }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetStreamMode(on bool) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -133,7 +121,6 @@ func (f *fakeScope) SetStreamMode(on bool) bool {
 	return on
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetHoldoff(sec float64) float64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -142,14 +129,12 @@ func (f *fakeScope) SetHoldoff(sec float64) float64 {
 	return sec
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetZones(z []engine.Zone) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.zones = z
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetZoneMode(m int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -157,7 +142,6 @@ func (f *fakeScope) SetZoneMode(m int) {
 	f.stats.ZoneMode = m
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetMask(m *engine.Mask) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -169,7 +153,6 @@ func (f *fakeScope) SetMask(m *engine.Mask) {
 	f.stats.MaskGen++
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetMaskMode(m int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -177,35 +160,30 @@ func (f *fakeScope) SetMaskMode(m int) {
 	f.stats.MaskMode = m
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) ClearMaskFails() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.maskCleared = true
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) MaskFails() []engine.MaskFail {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.maskRing
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetSerialParams(p engine.SerialParams) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.serialParams = p
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SerialConfig() engine.SerialParams {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.serialParams
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetSerialMode(m int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -213,7 +191,6 @@ func (f *fakeScope) SetSerialMode(m int) {
 	f.stats.SerialMode = m
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetBodeMode(on bool, ref, dut int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -224,42 +201,36 @@ func (f *fakeScope) SetBodeMode(on bool, ref, dut int) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) ClearBode() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.bodeCleared = true
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) BodePoints() []engine.BodePoint {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.bodePts
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) AcqLog(_ int) ([]engine.AcqSample, float64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.acqLog, f.halfRate
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) CmdLog(_ int) []engine.CmdNote {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.cmdLog
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) NoteCmd(name string, val float64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cmdLog = append(f.cmdLog, engine.CmdNote{Name: name, Val: val})
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTrigType(t int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -267,7 +238,6 @@ func (f *fakeScope) SetTrigType(t int) {
 	f.stats.TrigType = t
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetAcqMode(m int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -275,7 +245,6 @@ func (f *fakeScope) SetAcqMode(m int) {
 	f.stats.AcqMode = m
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetAvgCount(n int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -283,7 +252,6 @@ func (f *fakeScope) SetAvgCount(n int) {
 	f.stats.AvgCount = n
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetEresLen(l int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -291,28 +259,24 @@ func (f *fakeScope) SetEresLen(l int) {
 	f.stats.EresLen = l
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetPulseParams(lvl, wMin, wMax float64, cond int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, [2]any{"pulse", []any{lvl, wMin, wMax, cond}})
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetSlopeParams(lo, hi, tMin, tMax float64, cond int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, [2]any{"slope", []any{lo, hi, tMin, tMax, cond}})
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetVideoParams(std, line int, neg bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, [2]any{"video", []any{std, line, neg}})
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) lastCall() [2]any {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -323,7 +287,6 @@ func (f *fakeScope) lastCall() [2]any {
 }
 
 // fakeAnalog records SetVdiv calls.
-// TRLC-LINKS: REQ-SDS-162
 type fakeAnalog struct {
 	ch, idx  int
 	set      bool
@@ -333,37 +296,29 @@ type fakeAnalog struct {
 	cpl      [2]int
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) SetVdiv(ch, idx int) error {
 	f.ch, f.idx, f.set = ch, idx, true
 	return nil
 }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeAnalog) Snapshot() ([2]int, bool) { return [2]int{f.idx, f.idx}, f.set }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) SetOffset(ch int, volts float64) uint16 {
 	c := uint16(10223 - int(volts*100))
 	f.offCh, f.offVolts = ch, volts
 	return c
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) OffsetVolts(_ int, code uint16) float64 {
 	return float64(10223-int(code)) / 100
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) CalSource() string { return "defaults" }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) DCVolts(_ int, _ float64) float64 { return 0 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) SetProbe(ch int, x float64) { f.probe[ch&1] = x }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) ProbeFactor(ch int) float64 {
 	if p := f.probe[ch&1]; p >= 1 {
 		return p
@@ -371,13 +326,10 @@ func (f *fakeAnalog) ProbeFactor(ch int) float64 {
 	return 1
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) SetCoupling(ch, mode int) error { f.cpl[ch&1] = mode; return nil }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) Coupling(ch int) int { return f.cpl[ch&1] }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeScope) Snapshot() engine.Stats {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -388,7 +340,6 @@ func (f *fakeScope) Snapshot() engine.Stats {
 	return s
 }
 
-// TRLC-LINKS: REQ-SDS-163
 func (f *fakeScope) WithFrame(fn func(*sample.Frame)) {
 	f.mu.Lock()
 	fr := f.frame
@@ -399,7 +350,6 @@ func (f *fakeScope) WithFrame(fn func(*sample.Frame)) {
 	fn(fr)
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetRunning(on bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -407,7 +357,6 @@ func (f *fakeScope) SetRunning(on bool) {
 	f.stats.Running = on
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetNorm(on bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -415,7 +364,6 @@ func (f *fakeScope) SetNorm(on bool) {
 	f.stats.Norm = on
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTrigSlope(r bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -423,7 +371,6 @@ func (f *fakeScope) SetTrigSlope(r bool) {
 	f.stats.TrigRising = r
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTrigSource(ch int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -431,7 +378,6 @@ func (f *fakeScope) SetTrigSource(ch int) {
 	f.stats.TrigSource = ch
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTrigLevelCode(c uint16) uint16 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -442,7 +388,6 @@ func (f *fakeScope) SetTrigLevelCode(c uint16) uint16 {
 	return c
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeScope) SetTdiv(s float64) (instrument.Timebase, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -454,7 +399,6 @@ func (f *fakeScope) SetTdiv(s float64) (instrument.Timebase, bool) {
 	return b.Timebase(), ok
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func post(t *testing.T, s *Server, control string, value float64) map[string]any {
 	t.Helper()
 	body, _ := json.Marshal(map[string]any{"control": control, "value": value})
@@ -468,7 +412,6 @@ func post(t *testing.T, s *Server, control string, value float64) map[string]any
 	return out
 }
 
-// TRLC-LINKS: REQ-SDS-164
 func getStatus(t *testing.T, s *Server) map[string]any {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/status", nil)
@@ -515,7 +458,6 @@ func TestRootServesUI(t *testing.T) {
 	}
 }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) SetVdivV(ch int, v float64) error {
 	idx, ok := analog.PlanVdiv(v)
 	if !ok {
@@ -524,26 +466,20 @@ func (f *fakeAnalog) SetVdivV(ch int, v float64) error {
 	return f.SetVdiv(ch, idx)
 }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeAnalog) VdivV(int) float64 { return analog.Detents[f.idx].VdivV }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeAnalog) RangeV(int) float64 { return analog.Vdiv(f.idx) }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeAnalog) Zoom(int) int { return analog.Detents[f.idx].Zoom }
 
-// TRLC-LINKS: REQ-SDS-164
 func (f *fakeAnalog) Emitted() bool { return f.set }
 
-// TRLC-LINKS: REQ-SDS-162
 func (f *fakeAnalog) TrigCode(v float64, srcCh int) float64 {
 	return 31437 - 911*v/f.ProbeFactor(srcCh)
 }
 
 // levelsFor is the board's levels over a test scope and front end, as the
 // app wires them.
-// TRLC-LINKS: REQ-SDS-161
 func levelsFor(sc Engine, fe Analog) Levels {
 	be, ok := sc.(board.Engine)
 	if !ok {

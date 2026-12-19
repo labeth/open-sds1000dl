@@ -12,7 +12,6 @@ type usbBus struct {
 	capability uint16
 }
 
-// TRLC-LINKS: REQ-SDS-013
 func (b usbBus) Read(p uint8, s uint16) (uint16, error) {
 	if p == 1 && s == 97 {
 		return b.capability, nil
