@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/labeth/open-dso-core/dsp"
 	core "github.com/labeth/open-dso-core/engine"
 	"github.com/labeth/open-dso-core/hal"
 	"github.com/labeth/open-dso-core/sample"
@@ -173,6 +174,49 @@ func (q *quadEstimator) apply(x []uint8, out []uint16) {
 	}
 }
 
+// mergeQuadEnvelope merges an envelope frame f of the one-channel mode on
+// channel ch, whose traces hold each converter's (min, max) pairs
+// (writeQuad): once the cores' offsets are measured, a converter's minima
+// lose the lower offset of its two cores (positions p and p+2 of a word)
+// and its maxima the higher, as a two-channel envelope loses its
+// converters'; the shown trace takes the lower minimum and the higher
+// maximum, its precision words with it, in time order; the other trace
+// reads quadIdle.
+// TRLC-LINKS: REQ-SDS-010, REQ-SDS-016, REQ-SDS-293
+func (b *Board) mergeQuadEnvelope(ch int, f *sample.Frame) {
+	c := &b.cond
+	ch &= 1
+	n := f.Len()
+	p := [2][]uint8{f.Codes8(0)[:n], f.Codes8(1)[:n]}
+	var off [2][2]int // a converter's lowest and highest core offset, Q8.8
+	if c.quad.ready {
+		for path := range 2 {
+			lo, hi := min(c.quad.off[path], c.quad.off[path+2]), max(c.quad.off[path], c.quad.off[path+2])
+			off[path] = [2]int{int(math.Round(lo * 256)), int(math.Round(hi * 256))}
+		}
+	}
+	shown := core.QBuffer(f.Precision(ch), n)
+	idle := core.QBuffer(f.Precision(1-ch), n)
+	at := func(path, k int) uint16 {
+		return uint16(DebiasQ(int(p[path][k])<<8, off[path][k&1])) //nolint:gosec // G115: DebiasQ keeps a Q8.8 code in 0..255*256
+	}
+	for k := 0; k+1 < n; k += 2 {
+		shown[k], shown[k+1] = min(at(0, k), at(1, k)), max(at(0, k+1), at(1, k+1))
+	}
+	if n&1 == 1 {
+		shown[n-1] = at(ch, n-1)
+	}
+	dsp.RoundQ8(p[ch], shown)
+	for k := range idle {
+		idle[k] = quadIdle << 8
+		p[1-ch][k] = quadIdle
+	}
+	f.Traces[ch].Precision, f.Traces[1-ch].Precision = shown, idle
+	OrderEnvelopeHead(p[ch], shown)
+	OrderEnvelope(p[ch], shown)
+	f.Flags.Set(sample.Ordered, true)
+}
+
 // conditionQuad conditions a frame of the one-channel mode: an envelope's
 // shown trace put in time order, a full-rate window's cores corrected into
 // precision words (the screen's window measures them first), the idle
@@ -183,13 +227,13 @@ func (b *Board) conditionQuad(role sample.Role, bucket uint32, f *sample.Frame) 
 	ch := b.armedQuadCh()
 	n := f.Len()
 	if bucket != 0 {
-		f.Traces[0].Precision, f.Traces[1].Precision = nil, nil
-		OrderEnvelopeHead(f.Codes8(ch)[:n], nil)
-		OrderEnvelope(f.Codes8(ch)[:n], nil)
-		f.Flags.Set(sample.Ordered, true)
+		b.mergeQuadEnvelope(ch, f)
 		if role == sample.Main {
 			f.Content = sample.PeakPairs
 			f.Cond.Filter = fmt.Sprintf("peak-detect display readout, %d words per bucket; one channel on four cores", bucket)
+			if c.quad.ready {
+				f.Cond.Filter += "; core offsets removed from the extremes"
+			}
 		}
 		return
 	}
@@ -204,6 +248,10 @@ func (b *Board) conditionQuad(role sample.Role, bucket uint32, f *sample.Frame) 
 	shown := core.QBuffer(f.Precision(ch), n)
 	idle := core.QBuffer(f.Precision(1-ch), n)
 	c.quad.apply(f.Codes8(ch)[:n], shown)
+	// the codes the screen, measurements and readout take are the
+	// corrected words rounded, as a two-channel record's calibration
+	// leaves them
+	dsp.RoundQ8(f.Codes8(ch)[:n], shown)
 	for k := range idle {
 		idle[k] = quadIdle << 8
 	}

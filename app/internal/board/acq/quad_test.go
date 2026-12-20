@@ -91,8 +91,43 @@ func TestQuadFrameWriter(t *testing.T) {
 	if _, err := w.Write([]byte{10, 12, 200, 190, 30, 20, 90, 95}); err != nil || w.N != 4 {
 		t.Fatal(err, w.N)
 	}
-	if got := f.Codes8(0); got[0] != 10 || got[1] != 200 || got[2] != 20 || got[3] != 95 {
-		t.Fatalf("envelope %v, want 10 200 20 95", got)
+	if p0, p1 := f.Codes8(0), f.Codes8(1); p0[0] != 10 || p0[1] != 200 || p0[2] != 30 || p0[3] != 90 ||
+		p1[0] != 12 || p1[1] != 190 || p1[2] != 20 || p1[3] != 95 {
+		t.Fatalf("envelope converters %v %v, want 10 200 30 90 and 12 190 20 95", p0, p1)
+	}
+}
+
+// An envelope of the one-channel mode reads the signal's own extremes once
+// the cores' offsets are measured: a converter's minima lose the lower
+// offset of its two cores and its maxima the higher, and the shown trace
+// takes the lower minimum and the higher maximum; the idle trace reads
+// mid-scale. On either channel.
+// TRLC-LINKS: REQ-SDS-293, REQ-SDS-016
+func TestQuadEnvelopeMerge(t *testing.T) {
+	const top, base = 200, 48
+	off := [4]float64{3, -2, -4, 1} // converter 0: cores 0 and 2, converter 1: cores 1 and 3
+	for _, ch := range []int{0, 1} {
+		b, _, _ := newTestBoard()
+		b.cond.quad = quadEstimator{off: off, ready: true}
+		var payload []byte
+		for range 4 {
+			payload = append(payload, base-4, base-2, top+3, top+1)
+		}
+		f := quadFrame(8)
+		w := FrameWriter{F: f, M: sramcapture.Metadata{Quad: true, SamplesPerWord: 4}, Ch: ch, Envelope: true}
+		if _, err := w.Write(payload); err != nil {
+			t.Fatal(err)
+		}
+		b.mergeQuadEnvelope(ch, f)
+		c, q := f.Codes8(ch), f.Precision(ch)
+		for k := 0; k < 8; k += 2 {
+			if min(c[k], c[k+1]) != base || max(c[k], c[k+1]) != top || min(q[k], q[k+1]) != base<<8 || max(q[k], q[k+1]) != top<<8 {
+				t.Fatalf("C%d pair %d: codes %d %d, words %d %d", ch+1, k/2, c[k], c[k+1], q[k], q[k+1])
+			}
+			if f.Codes8(1 - ch)[k] != quadIdle {
+				t.Fatalf("C%d: idle trace %d", ch+1, f.Codes8(1 - ch)[k])
+			}
+		}
 	}
 }
 
@@ -128,14 +163,18 @@ func TestQuadOffsets(t *testing.T) {
 	b.cond.quad = q
 	b.cond.scale = [2]float64{1, 1}
 	f := quadFrame(16384)
-	copy(f.Codes8(0), record(0))
+	raw := record(0)
+	copy(f.Codes8(0), raw)
 	b.conditionQuad(sample.Main, 0, f)
 	if len(f.Precision(0)) != f.Len() || len(f.Precision(1)) != f.Len() {
 		t.Fatal("no precision words")
 	}
 	var mean [4]float64
 	for k, v := range f.Precision(0) {
-		mean[k&3] += (float64(v)/256 - float64(f.Codes8(0)[k])) / float64(f.Len()/4)
+		mean[k&3] += (float64(v)/256 - float64(raw[k])) / float64(f.Len()/4)
+		if c := f.Codes8(0)[k]; c != uint8((v+128)>>8) {
+			t.Fatalf("sample %d: code %d, the corrected word %d rounded is not it", k, c, v)
+		}
 	}
 	for p := range 4 {
 		if math.Abs(mean[p]+q.off[p]) > 1e-2 {

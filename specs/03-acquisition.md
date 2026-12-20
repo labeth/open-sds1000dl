@@ -29,6 +29,12 @@ carried the full level at 0.5, 1 and 2 V/div as in the sensitive range (an early
 came from a 0.33 V signal and a marginal trigger level). The core order and the sample packing in this mode are
 confirmed in bring-up check B4.
 
+In the mode the four cores' offsets are measured live from the records and taken off the samples;
+the codes the screen, the measurements and SCPI read are the corrected samples rounded, as a
+two-channel record's. An envelope (peak-detect) read of a mode record takes each converter's
+extremes less the lower or higher offset of its two cores, as the CML+'s two-channel envelope
+does, before the shown trace takes the lower minimum and the higher maximum.
+
 Per-core offset and gain mismatch is corrected the CML+ way (the interleave calibration of
 open-sds1000cml), with 2 or 4 lanes instead of 5 or 10.
 
