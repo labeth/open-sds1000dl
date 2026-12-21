@@ -94,9 +94,10 @@ its own leg (`dl_frontend.v`, SPLIT_CAPTURE), and register 15 bits 11 and 12 tak
 half a period after the CH1 one (`fpga/common/sim/tb_adc_dual_split.v`: the one alignment that
 keeps both modes in order for every output delay from half a period to a period). On the bench
 board: no wrong sample in 70,000 with both channels or one, and with one channel no rising edge
-steps back. Faster clocks (local test images; the fabric meets timing to 231 MHz): at 140 MHz the
-two-channel records are clean but one-channel records show wrong samples (0.2 %), at 150 MHz
-both do (0.04 to 0.2 %), at 160 MHz 12 % of the one-channel samples are wrong, at 175 MHz only the
+steps back. Faster clocks (local test images; the fabric meets timing to 231 MHz): at 140 MHz C2's
+two-channel records have no stray samples but one-channel records do (0.2 %); at 150 MHz C1's two
+cores disagree by up to 1.6 V on a flat input (every other sample: the screen reads it as a
+149 MHz signal), at 160 MHz 12 % of the one-channel samples are wrong, at 175 MHz only the
 top three bits change and at 200 MHz the converters return one code: these AD9288s (rated
 100 MS/s) leave no margin above 125 MHz on this board. The SDS1000CML+ cannot run its converters faster: at 1 GS/s its record already takes
 a 32-bit word every 4 ns, the SRAM's 250 MHz maximum.
