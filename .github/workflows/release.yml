@@ -165,8 +165,10 @@ jobs:
             offset slope (about 16 minutes, a progress bar on the screen, a table against the factory at
             the end). With a DC voltage you have measured on a meter,
             `curl -X POST 'http://<scope-ip>:8080/api/usercal/point?ch=both&volts=1.493'` adds it as a
-            gain point. `specs/10-calibration.md` §1.2 has the details. On the SDS1102CML+ bench unit
-            the zero job took an offset of three divisions from 7–9 codes off to within 0.15.
+            gain point. Step-by-step instructions (what you need, the order, the voltages, the tables,
+            undoing it): https://github.com/labeth/open-sds1000dl/blob/${{ github.ref_name }}/docs/calibration.md.
+            On the SDS1102CML+ bench unit the zero job took an offset of three divisions from 7–9 codes
+            off to within 0.15.
 
             The 1 and 2 keys switch their channel on and off; the channel's settings are the V/DIV knob's push.
 

@@ -34,6 +34,9 @@ Proven on the SDS1000CML+, and taken over unchanged or with the board difference
 - **The diagnostics stick:** a passive-then-active recorder of what the vendor firmware does, with
   board checks against the SDS1102CML+ reference.
 
+**Calibrate your own scope:** on top of the factory calibration, the scope measures its own zeros,
+offset slopes and gains; [docs/calibration.md](docs/calibration.md) says how, step by step.
+
 **Absent on the DL+:** everything that needs the CML+'s external SRAM: the gap-free roll stream,
 the BUS stream view, SOUND and the deep record. The firmware refuses these with the reason.
 
