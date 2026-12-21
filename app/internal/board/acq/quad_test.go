@@ -370,3 +370,54 @@ func TestQuadInBothRanges(t *testing.T) {
 		}
 	}
 }
+
+// The four cores' gains differ (by up to 2.5 % on the bench unit, as in
+// the two-channel mode): fitted with the offsets, neither of a square
+// wave's levels shows the cores apart after the correction.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadGains(t *testing.T) {
+	gain := [4]float64{.015, -.01, .005, -.01}
+	off := [4]float64{.8, -.4, .2, -.6}
+	rng := rand.New(rand.NewPCG(3, 4))
+	level := func(k int) float64 {
+		if (k/200)&1 == 0 {
+			return 80
+		}
+		return 175
+	}
+	record := func(start int) []uint8 {
+		x := make([]uint8, 16384)
+		for k := range x {
+			v := 128 + (level(k+start)-128)*(1+gain[k&3]) + off[k&3] + rng.NormFloat64()*.7
+			x[k] = uint8(math.Round(math.Max(1, math.Min(254, v))))
+		}
+		return x
+	}
+	var q quadEstimator
+	for i := range 40 {
+		q.observe(0, 1, record(4*i))
+	}
+	if !q.ready {
+		t.Fatal("no estimate after 40 records")
+	}
+	x := record(0)
+	out := make([]uint16, len(x))
+	q.apply(x, out)
+	for lv, want := range [2]float64{80, 175} {
+		var sum [4]float64
+		var n [4]int
+		for k, v := range out {
+			if p := k % 400; p%200 < 10 || p%200 >= 190 || (p >= 200) != (lv == 1) {
+				continue
+			}
+			sum[k&3] += float64(v) / 256
+			n[k&3]++
+		}
+		ref := (sum[0]/float64(n[0]) + sum[2]/float64(n[2])) / 2 // C1's own cores
+		for p := range 4 {
+			if d := sum[p]/float64(n[p]) - ref; math.Abs(d) > .15 {
+				t.Errorf("level %g: core %d %.2f codes from the own cores after the correction (slopes %v)", want, p, d, q.slope)
+			}
+		}
+	}
+}

@@ -239,3 +239,146 @@ func TestLiveOffsetFilterText(t *testing.T) {
 		t.Fatalf("measured: %q", got)
 	}
 }
+
+// gainRecord is a record of n samples a channel of square wave sig whose
+// core 0 has gain 1+g and core 1 gain 1-g about code 128, and offsets
+// off[ch][core], with Gaussian noise of sigma codes.
+func gainRecord(rng *rand.Rand, n int, sigma float64, g [2]float64, off [2][lanes]float64, sig func(ch, i int) float64) (c1, c2 []uint8) {
+	out := [2][]uint8{make([]uint8, n), make([]uint8, n)}
+	for ch := range 2 {
+		for i := range n {
+			gain := 1 + g[ch]
+			if i&1 == 1 {
+				gain = 1 - g[ch]
+			}
+			v := 128 + (sig(ch, i)-128)*gain + off[ch][i&1] + sigma*rng.NormFloat64()
+			out[ch][i] = uint8(min(255, max(0, math.Round(v))))
+		}
+	}
+	return out[0], out[1]
+}
+
+// levelDiffs is each level's mean core 0 less core 1 in q (Q8.8), on the
+// flat parts of square: [ch][low, high].
+func levelDiffs(q [2][]uint16) (d [2][2]float64) {
+	for ch := range 2 {
+		var sum, cnt [2][2]float64
+		for i, v := range q[ch] {
+			p := (i + 37*ch) % 200
+			if p%100 < 10 || p%100 >= 90 {
+				continue
+			}
+			lv := 0
+			if p >= 100 {
+				lv = 1
+			}
+			sum[lv][i&1] += float64(v) / 256
+			cnt[lv][i&1]++
+		}
+		for lv := range 2 {
+			d[ch][lv] = sum[lv][0]/cnt[lv][0] - sum[lv][1]/cnt[lv][1]
+		}
+	}
+	return d
+}
+
+// The cores' gain difference (the bench unit's C1: a code at each of a
+// square wave's levels, in opposite directions) is fitted with the offset:
+// after the correction neither level shows the cores apart, and the
+// channel's scale is kept.
+// TRLC-LINKS: REQ-SDS-016
+func TestLiveGainDifference(t *testing.T) {
+	rng := rand.New(rand.NewSource(5))
+	g := [2]float64{.012, -.006}
+	off := [2][lanes]float64{{.3, -.3}, {-.5, .5}}
+	c := LiveInterleaveCalibration()
+	for range 40 {
+		a, b := gainRecord(rng, 20000, .8, g, off, square)
+		c.Observe(a, b)
+	}
+	for ch := range 2 {
+		s, ok := c.GainDifference(ch)
+		if !ok || math.Abs(s-2*g[ch]) > .003 {
+			t.Errorf("C%d gain difference %.4f (in use %v), want %.3f", ch+1, s, ok, 2*g[ch])
+		}
+	}
+	n := 100000
+	c1, c2 := gainRecord(rng, n, .8, g, off, square)
+	var raw [2][]uint16
+	for ch, x := range [2][]uint8{c1, c2} {
+		raw[ch] = make([]uint16, n)
+		for i, v := range x {
+			raw[ch][i] = uint16(v) << 8
+		}
+	}
+	before := levelDiffs(raw)
+	q1, q2 := make([]uint16, n), make([]uint16, n)
+	if !c.Apply(c1, c2, q1, q2, [2]float64{1, 1}, sramcapture.SampleS) {
+		t.Fatal("the measured calibration was not applied")
+	}
+	after := levelDiffs([2][]uint16{q1, q2})
+	for ch := range 2 {
+		for lv := range 2 {
+			if math.Abs(after[ch][lv]) > .12 {
+				t.Errorf("C%d level %d: cores %.2f codes apart after the correction (%.2f before)", ch+1, lv, after[ch][lv], before[ch][lv])
+			}
+		}
+	}
+	if math.Abs(before[0][1]-before[0][0]) < 1.5 {
+		t.Fatalf("the test signal's C1 levels differ by %.2f codes only: no gain to fit", before[0][1]-before[0][0])
+	}
+}
+
+// A signal on one level shows the offset there and nothing of the gain:
+// the slope stays 0 and the offset is the one at that level.
+// TRLC-LINKS: REQ-SDS-016
+func TestLiveGainNeedsLevels(t *testing.T) {
+	rng := rand.New(rand.NewSource(6))
+	flat := func(_, _ int) float64 { return 100 }
+	c := LiveInterleaveCalibration()
+	for range 40 {
+		a, b := gainRecord(rng, 20000, .8, [2]float64{.02, .02}, [2][lanes]float64{{.4, -.4}, {.4, -.4}}, flat)
+		c.Observe(a, b)
+	}
+	for ch := range 2 {
+		s, ok := c.GainDifference(ch)
+		d, _ := c.OffsetDifference(ch)
+		// at code 100 the cores differ by .8 + .04·(100-128) = -.32
+		if !ok || s != 0 || math.Abs(d+.32) > .06 {
+			t.Errorf("C%d: slope %.4f, difference at 128 %.3f (in use %v), want 0 and -0.32", ch+1, s, d, ok)
+		}
+	}
+}
+
+// A trace held on one level long enough to forget the others keeps the
+// gain difference fitted before (rather than falling to 0, which left a
+// jump to the other side of the screen a code apart until the levels
+// spread again), and the offset follows the level the records show.
+// TRLC-LINKS: REQ-SDS-016
+func TestLiveGainHeldOnAStillLevel(t *testing.T) {
+	rng := rand.New(rand.NewSource(7))
+	g := [2]float64{.012, -.006}
+	off := [2][lanes]float64{{.3, -.3}, {-.5, .5}}
+	c := LiveInterleaveCalibration()
+	for range 40 {
+		a, b := gainRecord(rng, 20000, .8, g, off, square)
+		c.Observe(a, b)
+	}
+	flat := func(_, _ int) float64 { return 60 }
+	for range 2000 {
+		a, b := gainRecord(rng, 20000, .8, g, off, flat)
+		c.Observe(a, b)
+	}
+	for ch := range 2 {
+		s, ok := c.GainDifference(ch)
+		if !ok || math.Abs(s-2*g[ch]) > .003 {
+			t.Errorf("C%d after a still level: gain difference %.4f (in use %v), want %.3f", ch+1, s, ok, 2*g[ch])
+		}
+		// at code 60 the cores differ by 2·off + 2g·(60-128)
+		d, _ := c.OffsetDifference(ch)
+		at60 := d + s*(60-128)
+		if want := 2*off[ch][0] + 2*g[ch]*(60-128); math.Abs(at60-want) > .08 {
+			t.Errorf("C%d at code 60: cores %.3f apart, want %.3f", ch+1, at60, want)
+		}
+	}
+}

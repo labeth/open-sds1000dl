@@ -47,8 +47,20 @@ two-channel record's. An envelope (peak-detect) read of a mode record takes each
 extremes less the lower or higher offset of its two cores, as the CML+'s two-channel envelope
 does, before the shown trace takes the lower minimum and the higher maximum.
 
-Per-core offset and gain mismatch is corrected the CML+ way (the interleave calibration of
-open-sds1000cml), with 2 or 4 lanes instead of 5 or 10.
+The cores differ in gain as well as offset: on the CML+ bench board at 125 MHz C1's two cores were
+1.73 codes apart at mid-scale with 1.93 % different gains, C2's 0.83 codes and 0.90 %; at 100 MHz the
+gains differed alike. An offset alone leaves the difference changing with the level, ±0.7 codes
+across a 3.3 V square, which the screen showed as a zigzag on the square's top. So both modes fit
+each core's difference as a line in the level, from windows where the cores agree: in two-channel
+records the two cores of a channel, offset at mid-scale and slope (the gain difference), once the
+records have spread over at least 32 codes; in the one-channel mode each core against the window's
+mean the same way. Each core's correction is a table of 256 codes, built when the estimate changes
+and logged (`acq: converter cores apart: C1 +1.85 codes at mid-scale, gain -1.73 %; …`).
+
+The corrected samples carry a fraction of a code (the precision words); the LCD and web traces are
+drawn from them, not from the rounded codes, as a rounded code would bring the ±0.7-code zigzag back
+(one code is about two pixels). With both, the 50 ns screen of the bench board's 3.3 V square is flat
+on both levels.
 
 ## 2. Record length
 

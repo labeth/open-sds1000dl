@@ -123,7 +123,9 @@ func (b *Board) conditionMain(m sramcapture.Metadata, bucket uint32, f *sample.F
 		}
 		if c.cal != nil && !m.PeakPairs && phaseKnown(m) {
 			// the raw codes, before the calibration corrects them in place
-			c.cal.Observe(f.Codes8(0)[:n], f.Codes8(1)[:n])
+			if c.cal.Observe(f.Codes8(0)[:n], f.Codes8(1)[:n]) {
+				b.logCoreDifferences()
+			}
 		}
 	}
 	caps := b.trig.caps

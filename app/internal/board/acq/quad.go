@@ -188,13 +188,21 @@ const (
 	quadMaxOffset = 24
 )
 
-// quadEstimator is the one-channel mode's running core offsets.
+// quadEstimator is the one-channel mode's running core offsets, each a line
+// in the level (the cores' gains differ by a few percent, as in the
+// two-channel mode: interleave_live.go): forgetting-weighted sums of the
+// windows' core offsets t, levels l, l² and l·t.
 type quadEstimator struct {
 	sum   [4]float64
+	lsum  float64
+	l2sum float64
+	ltsum [4]float64
 	n     float64
 	ch    int
 	scale float64
-	off   [4]float64
+	off   [4]float64 // at code 128
+	slope [4]float64 // codes a code
+	tbl   [4][256]uint16
 	ready bool
 }
 
@@ -207,6 +215,8 @@ func (q *quadEstimator) observe(ch int, scale float64, x []uint8) {
 	}
 	// integer sums in eighths of a code: the scope's floating point is slow
 	var sum [4]int
+	var lsum, l2sum int64
+	var ltsum [4]int64
 	n := 0
 windows:
 	for k := 0; k+8 <= len(x) && k < liveScan; k += 4 {
@@ -228,41 +238,59 @@ windows:
 		}
 		for p := range 4 {
 			sum[p] += t[p]
+			ltsum[p] += int64(total * t[p])
 		}
+		lsum += int64(total)
+		l2sum += int64(total * total)
 		n++
 	}
 	if n < quadMinWindows {
 		return
 	}
 	q.n = q.n*quadKeep + float64(n)
+	q.lsum = q.lsum*quadKeep + float64(lsum)/8
+	q.l2sum = q.l2sum*quadKeep + float64(l2sum)/64
 	for p := range 4 {
 		q.sum[p] = q.sum[p]*quadKeep + float64(sum[p])/8
+		q.ltsum[p] = q.ltsum[p]*quadKeep + float64(ltsum[p])/64
 	}
 	if q.n < quadReady {
 		return
 	}
+	// each core's offset from the window mean, a line in the level; the
+	// slope only once the levels spread (interleave_live.go's bounds)
+	ml := q.lsum / q.n
+	vl := q.l2sum/q.n - ml*ml
 	for p := range 4 {
-		q.off[p] = q.sum[p] / q.n
+		mt := q.sum[p] / q.n
+		q.slope[p] = 0
+		if vl >= liveMinLevelVar/4 {
+			q.slope[p] = max(-liveMaxSlope, min(liveMaxSlope, (q.ltsum[p]/q.n-ml*mt)/vl))
+		}
+		q.off[p] = mt + q.slope[p]*(128-ml)
 	}
 	// the shown channel's own cores (its bytes of a two-channel word, cores
-	// ch and ch+2) keep their level: the other path's mean offset is not
-	// the shown channel's DC
+	// ch and ch+2) keep their level and scale: the other path's mean offset
+	// is not the shown channel's DC
 	own := (q.off[ch&1] + q.off[ch&1+2]) / 2
+	ownSlope := (q.slope[ch&1] + q.slope[ch&1+2]) / 2
 	for p := range 4 {
 		q.off[p] -= own
+		q.slope[p] -= ownSlope
+		for v := range 256 {
+			c := math.Round((float64(v) - q.off[p] - q.slope[p]*(float64(v)-128)) * 256)
+			q.tbl[p][v] = uint16(math.Max(0, math.Min(0xffff, c)))
+		}
 	}
 	q.ready = true
 }
 
-// apply writes x's samples less their cores' offsets into Q8.8 words q.
+// apply writes x's samples less their cores' offsets (at their levels) into
+// Q8.8 words out.
 // TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
 func (q *quadEstimator) apply(x []uint8, out []uint16) {
-	var d [4]float64
-	for p := range 4 {
-		d[p] = math.Round(q.off[p] * 256)
-	}
 	for k, v := range x {
-		out[k] = uint16(math.Max(0, math.Min(0xffff, float64(v)*256-d[k&3])))
+		out[k] = q.tbl[k&3][v]
 	}
 }
 

@@ -36,6 +36,9 @@ type InterleaveCalibration struct {
 	// live measures the offsets from the records (interleave_live.go); nil:
 	// a fixed table, matched to each record by its fingerprint.
 	live *offsetEstimator
+	// slope is a live calibration's per-core gain correction about code
+	// 128 (codes a code; the two cores' opposite, the channel's scale kept).
+	slope [2][lanes]float64
 }
 
 // TRLC-LINKS: REQ-SDS-016
@@ -197,7 +200,7 @@ func (c *InterleaveCalibration) buildTables() {
 			for mode := range 2 {
 				for phase := range lanes {
 					for v := range 256 {
-						corrected := float64(v) - c.Offset[ch][phase]
+						corrected := float64(v) - c.Offset[ch][phase] - c.slope[ch][phase]*(float64(v)-128)
 						if mode == 1 && c.GainVdiv[ch] > 0 {
 							corrected = 128 + (corrected-128-c.GainOffset[ch][phase])/c.Gain[ch][phase]
 						}
