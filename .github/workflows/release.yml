@@ -21,9 +21,9 @@ jobs:
       # core from ../../open-dso-core (their go.mod replaces), and a fixed
       # commit keeps a tag's rebuild identical to its SHA256SUMS. Set it to the
       # core's main before tagging.
-      DSO_CORE_REF: 524cb7af6ef9ea9f1b622cab1bd49b6f7c194bd0
+      DSO_CORE_REF: cd8f753013cd3e1daabbe82a073deb90d722c163
       # The open-sds1000-board commit, likewise (../../open-sds1000-board).
-      SDS1000_BOARD_REF: 0f935decbdab7c676340d2c2e2b17f7ca368c9bb
+      SDS1000_BOARD_REF: 5e20572136578841cf499ec6e4e235111f7bd9e9
     steps:
       - uses: actions/checkout@v4
         with:
@@ -153,6 +153,20 @@ jobs:
             - the 125 MHz clock: a square wave's edges in a one-channel record at 25 ns/div should
               rise without single samples jumping off them, and a known frequency should read right
               at 50 ns/div and 1 ms/div.
+
+            The converter cores' gains are now measured live as well as their offsets, which takes
+            out the last code of ripple on a square wave's levels.
+
+            ## Your own calibration
+            The factory calibration on a DL+ was made at its own encode clock; this release adds a
+            calibration of your own over it, kept in `ota/user-cal-dl.json` on the stick (delete it to
+            go back to the factory's). With both probes' tips on their ground clips,
+            `curl -X POST http://<scope-ip>:8080/api/usercal/zero` measures every V/div step's zero and
+            offset slope (about 16 minutes, a progress bar on the screen, a table against the factory at
+            the end). With a DC voltage you have measured on a meter,
+            `curl -X POST 'http://<scope-ip>:8080/api/usercal/point?ch=both&volts=1.493'` adds it as a
+            gain point. `specs/10-calibration.md` §1.2 has the details. On the SDS1102CML+ bench unit
+            the zero job took an offset of three divisions from 7–9 codes off to within 0.15.
 
             The 1 and 2 keys switch their channel on and off; the channel's settings are the V/DIV knob's push.
 
