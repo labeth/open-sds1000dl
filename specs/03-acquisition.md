@@ -22,14 +22,23 @@ vendor app feeds that channel to all four cores:
 - the relay word routes the channel's input to both converter inputs (spec 06 §5);
 - the second encode clock moves from 180° to 90° (spec 02 §2.4).
 
-The four cores then sample a quarter period apart: 2 ns at 125 MHz, 500 MS/s. Outside that mode
+The four cores then sample a quarter period apart: 2 ns at 125 MHz, 500 MS/s; 2.5 ns at the
+100 MHz the release builds take (the build tag `dl125` takes 125 MHz). The first DL+ that ran
+the firmware (a unit that names itself SDS1202F+) measured a 10.29 MHz square as 10.3 MHz at
+2.5 ns a sample, as its factory app did: its encode clock is 100 MHz. Outside that mode
 each channel has its own two cores. The mode runs in both ranges: the shared front end gives both
 channel bytes the shown channel's range, and on the SDS1000CML+ bench (its spec 06 §3) that routing
 carried the full level at 0.5, 1 and 2 V/div as in the sensitive range (an early reading 25× low
 came from a 0.33 V signal and a marginal trigger level). The core order and the sample packing in this mode are
 confirmed in bring-up check B4.
 
-In the mode the four cores' offsets are measured live from the records and taken off the samples;
+In the mode the four cores' offsets are measured live from the records and taken off the samples:
+over two words where each core's two samples agree within a code, each core's mean less the
+window's mean. Each core is compared only with itself, so the estimate starts at any offsets (that
+first DL+ showed 10 codes peak to peak on an open input, which an estimate comparing a core with
+its neighbours, two other cores, never measured; the DL+ app on the CML+ bench board showed the
+same, 6.8 codes peak to peak between the four phases, and 0.5 with this estimate). The offsets are
+taken relative to the shown channel's own two cores, which its offset DAC sets;
 the codes the screen, the measurements and SCPI read are the corrected samples rounded, as a
 two-channel record's. An envelope (peak-detect) read of a mode record takes each converter's
 extremes less the lower or higher offset of its two cores, as the CML+'s two-channel envelope

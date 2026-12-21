@@ -81,37 +81,42 @@ func (b *Board) armedQuadCh() int {
 }
 
 // The four cores' offsets in the one-channel mode, measured from its own
-// records as the two-channel live calibration measures two (interleave_live):
-// at a sample whose neighbours (other cores) agree within a code, the doubled
-// term 2x[k] - x[k-1] - x[k+1] is 2(d[p] - (d[p-1] + d[p+1])/2) plus noise,
-// p = k mod 4 the sample's core (a frame starts on a word: sample 0 is core
-// E3.CH1). The four mean terms E[p] fix the offsets up to their mean, which
-// the shown channel's own offset DAC sets: d = C+ E, C+ the pseudo-inverse of
-// the circulant (1, -1/2, 0, -1/2), circulant again with first column
-// quadInverse. The offsets of the other channel's path, at the shown
-// channel's settings, are not the two-channel calibration's, so the mode
-// measures its own; a change of channel or range starts afresh.
+// records: a frame starts on a word, so sample k is core k mod 4 (sample 0
+// core E3.CH1). Over two words where each core's two samples agree within
+// a code (the input flat there, whatever the cores' offsets), each core's
+// mean less the eight samples' mean is its offset less the four offsets'
+// mean, plus noise; the offsets are then taken relative to the shown
+// channel's own two cores (cores ch and ch+2), which its offset DAC and
+// the two-channel calibration set: the other path's mean is no DC of it.
+// Comparing a core only with itself, the estimate starts at any offsets:
+// a sample's neighbours are two other cores, which a few codes apart are
+// never flat together (the tester's first DL+ run, 10 codes peak to peak,
+// never measured). A tone coherent with the encode clock at a quarter or
+// half the rate is periodic in the cores, so the estimate takes it for
+// offsets: the mode's limit, as a spur of the clock is not a signal. The
+// offsets of the other channel's path, at the shown channel's settings,
+// are not the two-channel calibration's, so the mode measures its own; a
+// change of channel or range starts afresh.
 const (
-	// quadMinTerms is the flat terms a frame needs to count, quadReady the
-	// terms before the estimate is used.
-	quadMinTerms = 256
-	quadReady    = 4096
+	// quadMinWindows is the flat two-word windows a frame needs to count,
+	// quadReady the windows before the estimate is used.
+	quadMinWindows = 64
+	quadReady      = 1024
 	// quadKeep is the share of the past each counted frame keeps.
 	quadKeep = .9
-	// quadMaxOffset bounds a believed offset, codes.
-	quadMaxOffset = 12
+	// quadMaxOffset bounds a believed offset, codes: a window with a core
+	// further from the mean is a glitch.
+	quadMaxOffset = 24
 )
-
-// quadInverse is the first column of the pseudo-inverse above.
-var quadInverse = [4]float64{.625, -.125, -.375, -.125}
 
 // quadEstimator is the one-channel mode's running core offsets.
 type quadEstimator struct {
-	sum, n [4]float64
-	ch     int
-	scale  float64
-	off    [4]float64
-	ready  bool
+	sum   [4]float64
+	n     float64
+	ch    int
+	scale float64
+	off   [4]float64
+	ready bool
 }
 
 // observe adds frame codes x of channel ch at range scale (V/div) to the
@@ -121,43 +126,51 @@ func (q *quadEstimator) observe(ch int, scale float64, x []uint8) {
 	if ch != q.ch || scale != q.scale {
 		*q = quadEstimator{ch: ch, scale: scale}
 	}
-	var sum, n [4]float64
-	terms := 0
-	for k := 1; k+1 < len(x) && k < liveScan; k++ {
-		a, c := int(x[k-1]), int(x[k+1])
-		if a-c > 1 || c-a > 1 || a == 0 || a == 255 || c == 0 || c == 255 {
-			continue
+	// integer sums in eighths of a code: the scope's floating point is slow
+	var sum [4]int
+	n := 0
+windows:
+	for k := 0; k+8 <= len(x) && k < liveScan; k += 4 {
+		w := x[k : k+8 : k+8]
+		total := 0
+		for p := range 4 {
+			a, c := int(w[p]), int(w[p+4])
+			if a-c > 1 || c-a > 1 || a == 0 || a == 255 || c == 0 || c == 255 {
+				continue windows
+			}
+			total += a + c
 		}
-		t := 2*int(x[k]) - a - c
-		if t > liveOutlier || t < -liveOutlier {
-			continue
+		var t [4]int
+		for p := range 4 {
+			t[p] = 4*(int(w[p])+int(w[p+4])) - total // 8(core mean - window mean)
+			if t[p] > 8*quadMaxOffset || t[p] < -8*quadMaxOffset {
+				continue windows
+			}
 		}
-		sum[k&3] += float64(t)
-		n[k&3]++
-		terms++
+		for p := range 4 {
+			sum[p] += t[p]
+		}
+		n++
 	}
-	if terms < quadMinTerms || n[0] == 0 || n[1] == 0 || n[2] == 0 || n[3] == 0 {
+	if n < quadMinWindows {
 		return
 	}
-	total := 0.
+	q.n = q.n*quadKeep + float64(n)
 	for p := range 4 {
-		q.sum[p] = q.sum[p]*quadKeep + sum[p]
-		q.n[p] = q.n[p]*quadKeep + n[p]
-		total += q.n[p]
+		q.sum[p] = q.sum[p]*quadKeep + float64(sum[p])/8
 	}
-	if total < quadReady {
+	if q.n < quadReady {
 		return
 	}
-	var e [4]float64
 	for p := range 4 {
-		e[p] = q.sum[p] / q.n[p] / 2
+		q.off[p] = q.sum[p] / q.n
 	}
+	// the shown channel's own cores (its bytes of a two-channel word, cores
+	// ch and ch+2) keep their level: the other path's mean offset is not
+	// the shown channel's DC
+	own := (q.off[ch&1] + q.off[ch&1+2]) / 2
 	for p := range 4 {
-		d := 0.
-		for r := range 4 {
-			d += quadInverse[(p-r+4)&3] * e[r]
-		}
-		q.off[p] = math.Max(-quadMaxOffset, math.Min(quadMaxOffset, d))
+		q.off[p] -= own
 	}
 	q.ready = true
 }

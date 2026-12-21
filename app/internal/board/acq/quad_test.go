@@ -3,6 +3,7 @@
 package acq
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -154,9 +155,10 @@ func TestQuadOffsets(t *testing.T) {
 	if !q.ready {
 		t.Fatal("no estimate after 40 records")
 	}
+	own := (want[0] + want[2]) / 2 // C1's own cores keep their level
 	for p := range 4 {
-		if math.Abs(q.off[p]-want[p]) > .1 {
-			t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p], q.off)
+		if math.Abs(q.off[p]-(want[p]-own)) > .1 {
+			t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
 		}
 	}
 	b, _, _ := newTestBoard()
@@ -182,8 +184,45 @@ func TestQuadOffsets(t *testing.T) {
 		}
 	}
 	q.observe(0, 2, record(0))
-	if terms := q.n[0] + q.n[1] + q.n[2] + q.n[3]; q.scale != 2 || terms > 16384 {
-		t.Fatalf("another range kept the past: scale %g, %g terms", q.scale, terms)
+	if q.scale != 2 || q.n > 16384/4 {
+		t.Fatalf("another range kept the past: scale %g, %g windows", q.scale, q.n)
+	}
+}
+
+// TestQuadOffsetsAtAnyStart: cores whose offsets are codes apart (a DL+
+// tester's first run: 10 codes peak to peak on an open input) are measured
+// on an open input and on a 10 MHz square at 2.5 ns a sample, relative to
+// the shown channel's own two cores.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadOffsetsAtAnyStart(t *testing.T) {
+	want := [4]float64{-4.5, .5, 5.5, -1.5}
+	for name, signal := range map[string]func(k int) float64{
+		"open input": func(int) float64 { return 128 },
+		"square":     func(k int) float64 { return 100 + 56*float64(k/20&1) },
+	} {
+		for ch := range 2 {
+			t.Run(fmt.Sprintf("%s C%d", name, ch+1), func(t *testing.T) {
+				rng := rand.New(rand.NewPCG(3, 4))
+				var q quadEstimator
+				for range 20 {
+					x := make([]uint8, 16384)
+					for k := range x {
+						x[k] = uint8(math.Round(signal(k) + want[k&3] + rng.NormFloat64()*.7))
+					}
+					q.observe(ch, 1, x)
+				}
+				if !q.ready {
+					t.Fatalf("no estimate after 20 records (%g windows)", q.n)
+				}
+				// the shown channel's own cores, ch and ch+2, keep its level
+				own := (want[ch] + want[ch+2]) / 2
+				for p := range 4 {
+					if math.Abs(q.off[p]-(want[p]-own)) > .1 {
+						t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
+					}
+				}
+			})
+		}
 	}
 }
 
