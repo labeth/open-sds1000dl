@@ -30,7 +30,10 @@ each channel has its own two cores. The mode runs in both ranges: the shared fro
 channel bytes the shown channel's range, and on the SDS1000CML+ bench (its spec 06 §3) that routing
 carried the full level at 0.5, 1 and 2 V/div as in the sensitive range (an early reading 25× low
 came from a 0.33 V signal and a marginal trigger level). The core order and the sample packing in this mode are
-confirmed in bring-up check B4.
+confirmed in bring-up check B4. The mode runs only with the trigger on the shown channel, or free
+running: under the routing a trigger on the other channel reads the routed signal (on the CML+
+board, C2 to both with the trigger on C1 never triggered), so with the trigger there the channel
+samples at the two-channel rate, as on the CML+.
 
 In the mode the four cores' offsets are measured live from the records and taken off the samples:
 over two words where each core's two samples agree within a code, each core's mean less the
@@ -75,6 +78,16 @@ Class `0x80` counts 10 ns, as on the CML+. The encode clock is selected before t
 written, with the clock-selection sequence of spec 02 §2.4: the fast clock in real-time sampling
 at ≤ 1 µs/div, the reference clock at ≥ 2 µs/div. The two frequencies are derived from the vendor
 rate tables and the PLL configuration, and are confirmed in bring-up check B5.
+
+The 125 MHz build (`make app ENCODE=125`, the images of `fpga/build.ts --encode=125`) was run on
+the SDS1102CML+ bench board, whose E3 and E4 are the same AD9288 positions: the time axis is right
+(a 200 kHz square's half period read 2499.6 ns), but 0.26 % of the samples, all on edges, read
+wrong (`114, 2, 138`: bits dropped mid-transition), where the 100 MHz build reads none in 45,600.
+The captures latch the converters' outputs half an encode period after the edge (`dl_frontend.v`),
+4 ns at 125 MHz: too close to the outputs' change. The release builds stay at 100 MHz until a
+capture phase that holds at 125 MHz is found (a PLL output for the captures, swept on a board).
+The SDS1000CML+ cannot run its converters faster: at 1 GS/s its record already takes a 32-bit
+word every 4 ns, the SRAM's 250 MHz maximum.
 
 ## 4. No deep memory
 

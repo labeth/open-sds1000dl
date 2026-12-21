@@ -18,14 +18,27 @@ func quadFrame(n int) *sample.Frame {
 	return &sample.Frame{Traces: []sample.Trace{{Codes8: make([]uint8, n), Valid: n}, {Ch: 1, Codes8: make([]uint8, n), Valid: n}}}
 }
 
+// edgeOn is an edge trigger on channel ch.
+func edgeOn(ch int) hal.TriggerSpec {
+	return hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodeEdge, Source: hal.Source{Kind: hal.Analog, Index: ch}}}}
+}
+
+// quadBoard is a test board at 100 mV/div whose trigger reads channel ch
+// (quadAnyTrigger: a free-running one).
+func quadBoard(ch int) (*Board, *fakeMem) {
+	b, m, _ := newTestBoard()
+	b.SetFrontEnd(&vdivFE{vdiv: .1, probe: 1})
+	b.trig.reads = ch
+	return b, m
+}
+
 // One channel on at 50 ns/div or faster plans the one-channel mode: half
 // the sample interval, twice the samples, four a word in the capture
 // configuration; two channels, a slower timebase, equivalent time or the
 // mode off plan the two-channel rate.
 // TRLC-LINKS: REQ-SDS-293
 func TestQuadPlan(t *testing.T) {
-	b, m, _ := newTestBoard()
-	b.SetFrontEnd(&vdivFE{vdiv: .1, probe: 1})
+	b, m := quadBoard(quadAnyTrigger)
 	two, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 50e-9})
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +202,65 @@ func TestQuadOffsets(t *testing.T) {
 	}
 }
 
+// The mode shows only the channel the trigger reads: an edge, pulse or
+// video trigger on one channel reads it, a free-running one none, and a
+// gate, pattern, protocol, a second channel or another source leave the
+// mode off. A trigger programmed onto the other channel after a one-channel
+// plan configures that plan again at the two-channel rate; the trigger the
+// state being committed asks for decides before it is programmed.
+// TRLC-LINKS: REQ-SDS-293
+func TestQuadFollowsTheTrigger(t *testing.T) {
+	two := hal.TriggerSpec{Stages: []hal.TrigStage{edgeOn(0).Stages[0], edgeOn(1).Stages[0]}}
+	gated := edgeOn(0)
+	gated.Stages[0].Gate = &hal.Gate{}
+	ext := edgeOn(0)
+	ext.Stages[0].Source.Kind = hal.External
+	for _, c := range []struct {
+		name string
+		s    hal.TriggerSpec
+		want int
+	}{
+		{"edge C1", edgeOn(0), 0},
+		{"edge C2", edgeOn(1), 1},
+		{"pulse C2", hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodePulse, Source: hal.Source{Kind: hal.Analog, Index: 1}}}}, 1},
+		{"free run", hal.TriggerSpec{FreeRun: true}, quadAnyTrigger},
+		{"two channels", two, -1},
+		{"gated", gated, -1},
+		{"external", ext, -1},
+		{"pattern", hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodePattern}}}, -1},
+	} {
+		if got := triggerReads(c.s); got != c.want {
+			t.Errorf("%s: reads %d, want %d", c.name, got, c.want)
+		}
+	}
+	b, _ := quadBoard(0)
+	r := hal.Request{Channels: []int{0}, TimePerDivS: 50e-9}
+	one, err := b.Planner().Plan(r)
+	if err != nil || !quadPlan(one) {
+		t.Fatalf("C1 shown, trigger on C1: %+v %v", one, err)
+	}
+	if err := b.Acquirer().Configure(one); err != nil {
+		t.Fatal(err)
+	}
+	b.trig.reads = 1
+	b.keepQuadTrigger()
+	if quadPlan(b.plan) || b.planned.quad || b.plan.SampleS != 2*one.SampleS || b.planned.perWord != 2 {
+		t.Fatalf("a trigger on C2 kept the one-channel plan: %+v", b.plan)
+	}
+	if p, _ := b.Planner().Plan(r); quadPlan(p) {
+		t.Fatal("the next plan ignores the trigger on C2")
+	}
+	// the state being committed asks for its trigger before it is programmed
+	b.trig.reads = 0
+	b.SetWantedTrigger(func() hal.TriggerSpec { return edgeOn(1) })
+	if p, _ := b.Planner().Plan(r); quadPlan(p) {
+		t.Fatal("C1 planned the one-channel mode with the wanted trigger on C2")
+	}
+	if p, _ := b.Planner().Plan(hal.Request{Channels: []int{1}, TimePerDivS: 50e-9}); !quadPlan(p) {
+		t.Fatal("C2 did not plan the one-channel mode with the wanted trigger on it")
+	}
+}
+
 // TestQuadOffsetsAtAnyStart: cores whose offsets are codes apart (a DL+
 // tester's first run: 10 codes peak to peak on an open input) are measured
 // on an open input and on a 10 MHz square at 2.5 ns a sample, relative to
@@ -286,6 +358,7 @@ func TestQuadInBothRanges(t *testing.T) {
 	b, _, _ := newTestBoard()
 	fe := &vdivFE{}
 	b.SetFrontEnd(fe)
+	b.trig.reads = 0
 	for _, vdiv := range []float64{.01, .2, .5, 2, 10} {
 		fe.vdiv, fe.probe = vdiv, 1
 		p, err := b.Planner().Plan(hal.Request{Channels: []int{0}, TimePerDivS: 50e-9})

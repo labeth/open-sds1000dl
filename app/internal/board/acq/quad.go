@@ -5,6 +5,7 @@ package acq
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/labeth/open-dso-core/dsp"
 	core "github.com/labeth/open-dso-core/engine"
@@ -43,13 +44,91 @@ func (b *Board) OneChannelMode() bool { return !b.quadOff.Load() }
 // quadFor reports whether request r runs in the one-channel mode: one
 // channel, real time, at QuadMaxTdiv or faster, in either range (the
 // routing is measured in both on the CML+ board, spec 03 section 1), the
-// mode on.
+// trigger reading that channel alone (a trigger on the other channel reads
+// the routed signal: on the CML+ board, C2 to both with the trigger on C1
+// never triggered), the mode on.
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) quadFor(r hal.Request) bool {
 	if b.quadOff.Load() || len(r.Channels) != 1 || r.ETS || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return false
 	}
-	return r.Channels[0] == 0 || r.Channels[0] == 1
+	ch := r.Channels[0]
+	if ch < 0 || ch > 1 {
+		return false
+	}
+	reads := b.trig.reads
+	if b.wantTrig != nil {
+		reads = triggerReads(b.wantTrig())
+	}
+	return reads == ch || reads == quadAnyTrigger
+}
+
+// SetWantedTrigger attaches the trigger the state being committed asks for:
+// the engine plans before it programs the trigger, so the plan asks it
+// which channel the trigger will read (nil: the trigger programmed last).
+// OWNER.
+// TRLC-LINKS: REQ-SDS-293
+func (b *Board) SetWantedTrigger(fn func() hal.TriggerSpec) { b.wantTrig = fn }
+
+// triggerReads is the one channel trigger s reads, or -1 when it reads
+// none or more than one, or one the mode cannot vouch for: a free-running
+// trigger reads none, so any channel may be shown; otherwise every stage is
+// an edge, pulse, slope, runt, timeout or video node on one analog channel,
+// with no gate, pattern, protocol or zone.
+// TRLC-LINKS: REQ-SDS-293
+func triggerReads(s hal.TriggerSpec) int {
+	if s.FreeRun {
+		return quadAnyTrigger
+	}
+	ch := -1
+	stages := s.Stages
+	if s.Reset != nil {
+		stages = append(slices.Clip(stages), *s.Reset)
+	}
+	for _, g := range stages {
+		switch g.Node { //nolint:exhaustive // the other nodes read more than one line, or lines the mode cannot vouch for
+		case hal.NodeEdge, hal.NodePulse, hal.NodeSlope, hal.NodeRunt, hal.NodeTimeout, hal.NodeVideo:
+		default:
+			return -1
+		}
+		if g.Gate != nil || g.Pattern != nil || g.Proto != nil || len(g.Zones) != 0 ||
+			g.Source.Kind != hal.Analog || g.Source.Index < 0 || g.Source.Index > 1 || ch >= 0 && g.Source.Index != ch {
+			return -1
+		}
+		ch = g.Source.Index
+	}
+	return ch
+}
+
+// quadAnyTrigger is triggerReads' answer for a trigger that reads no
+// channel.
+const quadAnyTrigger = -2
+
+// twoChannelPlan is one-channel plan p at the two-channel rate: the same
+// time span in half the samples.
+// TRLC-LINKS: REQ-SDS-293
+func twoChannelPlan(p hal.Plan) hal.Plan {
+	p.SampleS, p.Depth, p.WinSamples, p.Note = 2*p.SampleS, p.Depth/2, p.WinSamples/2, ""
+	p.Request.Depth = min(p.Request.Depth, p.Depth)
+	return p
+}
+
+// keepQuadTrigger falls back from a configured one-channel plan whose
+// trigger, programmed after it, reads a channel the plan does not show (a
+// plan made without SetWantedTrigger, or from another state): the plan is
+// configured again at the two-channel rate, so the record is never
+// triggered on the wrong signal, and the next plan sees the trigger.
+// TRLC-LINKS: REQ-SDS-293
+func (b *Board) keepQuadTrigger() {
+	if !quadPlan(b.plan) {
+		return
+	}
+	if r := b.trig.reads; r == quadAnyTrigger || r == b.plan.Request.Channels[0] {
+		return
+	}
+	if err := (*acquirerFacet)(b).Configure(twoChannelPlan(b.plan)); err != nil {
+		b.logf("acq: one-channel fallback: %v", err)
+	}
 }
 
 // quadPlan reports whether plan p is the one-channel mode's: a full-rate

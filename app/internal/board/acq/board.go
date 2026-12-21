@@ -70,9 +70,10 @@ type Board struct {
 	cond       condState
 	stream     streamState
 	roll       rollState
-	peak       peakState   // the roll stream on the stream image (roll_stream.go)
-	rollStream atomic.Bool // roll streams peak pairs on the stream image (SetRollStream)
-	quadOff    atomic.Bool // the one-channel 500 MS/s mode is off (SetOneChannelMode)
+	peak       peakState              // the roll stream on the stream image (roll_stream.go)
+	rollStream atomic.Bool            // roll streams peak pairs on the stream image (SetRollStream)
+	quadOff    atomic.Bool            // the one-channel 500 MS/s mode is off (SetOneChannelMode)
+	wantTrig   func() hal.TriggerSpec // the trigger the state being committed asks for (SetWantedTrigger)
 	scan       panelScanState
 	adc        adcHealth
 	tune       Tuning // the live tuning knobs (tuning.go)
@@ -126,6 +127,7 @@ type Config struct {
 // TRLC-LINKS: REQ-SDS-001
 func New(cfg Config) *Board {
 	b := &Board{mem: cfg.Memory}
+	b.trig.reads = -1 // no trigger programmed: the one-channel mode waits for one
 	b.panel.bus, b.panel.lampLag, b.panel.writeErr = cfg.Panel, cfg.LampLag, cfg.WriteErr
 	b.tune.Defaults(DefaultArmSettle, cfg.Memory != nil, true)
 	return b

@@ -8,8 +8,9 @@ two of its five converters, no external SRAM and a vendor application that has n
 before version 6.02.01.10R2.
 
 **Stage: release candidates (v0.x prereleases) for testing on a DL+.** The board-support package is
-ported from open-sds1000cml. **It has not run on a DL+ yet**: testers with a DL+ are wanted. What this page says works has been shown on
-the SDS1102CML+ bench, not on this board; the DL+ differences are written down in
+ported from open-sds1000cml. **It has run on one DL+ so far** (v0.0.3: it starts, shows the screen,
+takes the keys and captures); more testers with a DL+ are wanted. The rest of what this page says
+works has been shown on the SDS1102CML+ bench, not on this board; the DL+ differences are written down in
 [`specs/`](specs/) from the vendor DL+ application and are confirmed one by one by the bring-up
 checks of [`specs/14-bring-up.md`](specs/14-bring-up.md). The build order is in
 [`specs/13-port-plan.md`](specs/13-port-plan.md).

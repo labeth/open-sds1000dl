@@ -107,7 +107,7 @@ jobs:
         with:
           name: "open-sds1000dl ${{ github.ref_name }}"
           generate_release_notes: true
-          # v0.x tags are release candidates: not yet validated on a DL+.
+          # v0.x tags are release candidates: not yet validated on a DL+ (first runs on one).
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           files: |
             dist/open-sds1000dl-*-usb.zip
@@ -118,7 +118,7 @@ jobs:
             dist/SAFETY.txt
             dist/THIRD_PARTY_LICENSES.txt
           body: |
-            Clean-room replacement firmware for the Siglent SDS1000DL+, under development (ported from open-sds1000cml; not yet validated on a DL+).
+            Clean-room replacement firmware for the Siglent SDS1000DL+, under development (ported from open-sds1000cml; first runs on a DL+ under way).
 
             ## Install (no build needed)
             1. Download `open-sds1000dl-${{ github.ref_name }}-usb.zip`.
@@ -134,16 +134,19 @@ jobs:
             `open-sds1000dl-${{ github.ref_name }}-diagnostics.zip` is a stick that runs alongside the factory firmware and records what the project needs to support a unit, with board checks against the SDS1102CML+ reference; its `README.txt` says how to use it and what to send.
 
             ## Testing this release candidate
-            It has not run on a DL+ yet. It runs on an SDS1102CML+ bench unit, whose board the DL+ shares:
-            the bench sessions pass there, and the one-channel 500 MS/s mode's core order, the calibration
-            file's gain trims (amplitude within about 1 % across 50–200 mV/div) and its trigger calibration
-            were checked on that unit. Not yet known on a DL+:
-            - whether the DL+ starts the stick and the image loads (the LCD shows the web address);
+            It has run on one DL+ so far (v0.0.3, on a tester's unit): the stick starts, the image loads,
+            the screen and keys work and it captures, at the 100 MHz encode clock these builds take
+            (2.5 ns a sample with one channel on). That run showed the one-channel mode's four converter
+            cores' offsets as a four-sample zigzag (10 codes peak to peak on an open input). This release
+            measures those offsets at any size (6.8 codes peak to peak down to 0.5 with this firmware on an
+            SDS1102CML+ bench unit), and runs the mode only with the trigger on the shown channel, or free
+            running: a trigger on the other channel keeps the two-channel rate, as on the CML+. Still to
+            check on a DL+:
+            - the one-channel mode (one channel off, 50 ns/div or faster) against two channels on, on an
+              open input and on a signal, in the sensitive range and at 500 mV/div and up;
             - vertical accuracy and the open-input zero: the zero trim built in was measured on the CML+
               (`specs/10-calibration.md` §1.1);
-            - the trigger level against the signal at a few V/div settings;
-            - the one-channel mode (one channel off, 50 ns/div or faster) against two channels on, in the
-              sensitive range and at 500 mV/div and up, where the routing was measured on the CML+ only.
+            - the trigger level against the signal at a few V/div settings.
 
             The 1 and 2 keys switch their channel on and off; the channel's settings are the V/DIV knob's push.
 
