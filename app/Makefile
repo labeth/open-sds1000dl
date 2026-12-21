@@ -19,10 +19,11 @@ LDFLAGS := -s -w \
   -X github.com/labeth/open-sds1000dl/app/internal/buildinfo.Built=$(BUILT)
 
 DIST := dist
-# The converters' encode clock (sramcapture.EncodeHz): 100 MHz by default (the
-# bench build); ENCODE=125 builds for a DL+ unit's 125 MHz, with the images
-# built for it (fpga/build.ts --encode=125 installs them as <name>125.rbf).
-ENCODE ?= 100
+# The converters' encode clock (sramcapture.EncodeHz): 125 MHz by default, the
+# DL+'s fast clock at every timebase, with the images built for it
+# (fpga/build.ts --encode=125 installs them as <name>125.rbf); ENCODE=100
+# builds the bench's 100 MHz (the bench100 tag, the <name>.rbf images).
+ENCODE ?= 125
 ifeq ($(ENCODE),125)
 CLOCK := 125
 else ifeq ($(ENCODE),100)
@@ -45,8 +46,8 @@ FAST_RBF    ?= ../fpga/bitstreams/fast$(CLOCK).rbf
 IMAGES := general:$(RBF) packet:$(PACKET_RBF) line:$(LINE_RBF) frame:$(FRAME_RBF) \
   qualify:$(QUALIFY_RBF) fast:$(FAST_RBF)
 TAGS := $(foreach i,$(IMAGES),with$(firstword $(subst :, ,$(i)))bitstream)
-ifeq ($(CLOCK),125)
-TAGS += dl125
+ifeq ($(CLOCK),)
+TAGS += bench100
 endif
 
 .PHONY: all app app-release test vet clean

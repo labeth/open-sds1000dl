@@ -1081,10 +1081,13 @@ func (c *Capture) RestartEncode() error {
 // TRLC-LINKS: REQ-SDS-293
 func quadRate(rate uint16) bool { return rate == 2*SampleRateMHz }
 
-// Register 15: one encode enable a core (bits 0..9), and bit 10 the
-// one-channel mode's E4 clock at 90 degrees (Config.Quad).
+// Register 15: one encode enable a core (bits 0..9), bit 10 the
+// one-channel mode's E4 clock at 90 degrees (Config.Quad), and bits 11 and
+// 12 which CH2 capture E3's and E4's words take in the images that capture
+// each core on its own leg (ch2Late: the 125 MHz images'). encodeAll is
+// every encode enable with the build's alignment.
 const (
-	encodeAll = 0x3ff
+	encodeAll = 0x3ff | ch2Late
 	quadMode  = 1 << 10
 )
 

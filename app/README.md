@@ -10,7 +10,7 @@ alternative capture modes, environment switches or diagnostic pages (ADR-ONE-APP
 [model](../model/)).
 
 ```sh
-make app                   # dist/app-arm with the six ../fpga/bitstreams images embedded (ENCODE=125: a DL+ unit's 125 MHz encode clock, its <name>125.rbf images)
+make app                   # dist/app-arm with the six ../fpga/bitstreams images embedded (the DL+'s 125 MHz encode clock and its <name>125.rbf images; ENCODE=100: the bench's 100 MHz)
 make test                  # go test -timeout 60m ./...: unit, RTL (iverilog), browser (node + Playwright) and parity tests
 GOARCH=386 go test ./...   # the device is 32-bit
 ```

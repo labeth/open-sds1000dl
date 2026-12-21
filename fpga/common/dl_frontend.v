@@ -100,7 +100,7 @@ endmodule
 // quad: register 15 bit 10, the one-channel mode (static during a run).
 // TRLC-LINKS: REQ-SDS-039, REQ-SDS-058, REQ-SDS-293
 module adc_dual(
- input core,enc,locked,enable,quad,input [31:0] lane,input [3:0] encode_enable,
+ input core,enc,locked,enable,quad,input [31:0] lane,input [3:0] encode_enable,input [1:0] ch2_late,
  input snapshot_request,output reg snapshot_ack=0,
  output reg [31:0] word_data=0,output reg valid=0,output fault,
  output reg [31:0] snapshot=0,output [1:0] enc_p,enc_n
@@ -121,10 +121,33 @@ module adc_dual(
  ddio_out1 e4p(.outclock(enc),.dh(locked && e4_en[0]),.dl(1'b0),.pad(enc_p[1]));
  ddio_out1 e4n(.outclock(enc),.dh(1'b0),.dl(locked && e4_en[1]),.pad(enc_n[1]));
  wire capture3=~core,capture4=~enc;
+`ifdef SPLIT_CAPTURE
+ // Each core on the inverse of its own leg (SPLIT_CAPTURE, the 125 MHz
+ // images): a pair's CH2 core samples half a period after its CH1 core, so
+ // its outputs change half a period later, and one capture at the pair's
+ // inverse clock lands where the CH2 outputs change once the round trip is
+ // near a whole period (the CML+ bench board at 125 MHz: 0.26 % of the CH2
+ // samples wrong on edges, the CH1 ones right). The CH2 lanes are captured
+ // on the pair's base edge instead, half a period from either change; the
+ // capture half a period before the CH1 capture or the one half a period
+ // after it holds the CH2 sample of the word, ch2_late picking (bit 0 E3,
+ // bit 1 E4; register 15 bits 11 and 12): which is the converter's latency's,
+ // measured on a board as the order of a one-channel record's edges.
+ (* useioff=1 *) reg [7:0] e3_ioe_lo=0,e3_ioe_hi=0;
+ (* useioff=1 *) reg [7:0] e4_ioe_lo=0,e4_ioe_hi=0;
+ always @(posedge capture3)e3_ioe_lo<=lane[7:0];
+ always @(posedge core)e3_ioe_hi<=lane[15:8];
+ always @(posedge capture4)e4_ioe_lo<=lane[23:16];
+ always @(posedge enc)e4_ioe_hi<=lane[31:24];
+ (* async_reg="true",preserve *) reg [1:0] late_meta=0,late_s=0;
+ always @(posedge core)begin late_meta<=ch2_late;late_s<=late_meta;end
+ wire [15:0] e3_ioe={e3_ioe_hi,e3_ioe_lo},e4_ioe={e4_ioe_hi,e4_ioe_lo};
+`else
  (* useioff=1 *) reg [15:0] e3_ioe=0;
  (* useioff=1 *) reg [15:0] e4_ioe=0;
  always @(posedge capture3)e3_ioe<=lane[15:0];
  always @(posedge capture4)e4_ioe<=lane[31:16];
+`endif
  // E4's capture passes a stage on enc's rising edge, half a period after
  // it, then the core clock: at 180 degrees the capture at kT reaches e4_mid
  // at kT+T/2 and e4_q at (k+1)T, at 90 degrees the capture at kT+3T/4
@@ -137,7 +160,22 @@ module adc_dual(
  reg [15:0] e4_mid=0;
  always @(posedge enc)e4_mid<=e4_ioe;
  reg [15:0] e3_q=0,e3_d=0,e4_q=0,e4_prev=0;
+`ifdef SPLIT_CAPTURE
+ // E3: at core edge (k+1)T e3_ioe_hi still holds the capture at kT (half a
+ // period before the CH1 capture at kT+T/2): early; the capture at (k+1)T
+ // reaches e3_d straight from the IOE one clock later: late. E4: e4_mid's
+ // high byte holds the capture at the base edge before the CH1 capture
+ // (early); the one after it reaches e4_q straight from the IOE (late),
+ // crossing as e4_mid does.
+ always @(posedge core)begin
+  e3_q<=~e3_ioe;
+  e3_d<={late_s[0] ? ~e3_ioe_hi : e3_q[15:8],e3_q[7:0]};
+  e4_q<={late_s[1] ? ~e4_ioe_hi : ~e4_mid[15:8],~e4_mid[7:0]};
+  e4_prev<=e4_q;
+ end
+`else
  always @(posedge core)begin e3_q<=~e3_ioe;e3_d<=e3_q;e4_q<=~e4_mid;e4_prev<=e4_q;end
+`endif
  wire [31:0] frame=quad_s ? {e4_q[15:8],e3_d[15:8],e4_q[7:0],e3_d[7:0]} : {e3_d[15:8],e4_q[7:0],e4_prev[15:8],e3_d[7:0]};
  // Warm-up: the encode legs, converter pipeline and the capture stages
  // settle before the first word counts. Disable ends an epoch at once.

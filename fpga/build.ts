@@ -146,7 +146,7 @@ if(image.probe){
  project('bench.sdc',(image.precision ? sdc : sdc.split('\n').filter(l=>!/precision/i.test(l)).join('\n')));
  // A bare image (stream) leaves out the protocol baseline (sequence trigger,
  // protocol scratch): it triggers on nothing and needs the room at 250 MHz.
- defines=[...(image.bare ? [] : ['UART_TRIGGER','PROTOCOL_SET']),...image.defines,...dlDefines,...(encode===125 ? ['ENC_125'] : []),'INTERLEAVE','BURST_RECALL',...(image.precision || image.box || image.pick ? ['PRECISION'] : []),...(image.box ? ['BOX_DECIM'] : []),...(image.pick ? ['PICK_DECIM','PEAK_DECIM'] : []),...(image.pickAlt ? ['PICK_ALT'] : []),'HOST_READ_FIX'];
+ defines=[...(image.bare ? [] : ['UART_TRIGGER','PROTOCOL_SET']),...image.defines,...dlDefines,...(encode===125 ? ['ENC_125','SPLIT_CAPTURE'] : []),'INTERLEAVE','BURST_RECALL',...(image.precision || image.box || image.pick ? ['PRECISION'] : []),...(image.box ? ['BOX_DECIM'] : []),...(image.pick ? ['PICK_DECIM','PEAK_DECIM'] : []),...(image.pickAlt ? ['PICK_ALT'] : []),'HOST_READ_FIX'];
 }else throw Error('every image here has the trigger set');
 if(image.probe)writeFileSync(join(out,'bench.v'),'`define DL_BOARD\n'+readFileSync(join(root,image.dir,'probe_top.v'),'utf8'));
 else writeFileSync(join(out,'bench.v'),defines.map(d=>'`define '+d+'\n').join('')+readFileSync(join(root,'common','top.v'),'utf8'));

@@ -1071,8 +1071,11 @@ module acq_sram_top(
  end
  reg [9:0] encode_enable=10'h3ff;
 `ifdef DL_BOARD
- // Register 15 bit 10: the one-channel 500 MS/s mode (dl_frontend.v).
+ // Register 15 bit 10: the one-channel 500 MS/s mode (dl_frontend.v);
+ // bits 11 and 12: which CH2 capture E3's and E4's words take, in the
+ // images that capture each core on its own leg (SPLIT_CAPTURE).
  reg quad_mode=0;
+ reg [1:0] ch2_late=0;
 `endif
  wire frontend_consume=frontend_run && (write_ready
 `ifdef UART_TRIGGER
@@ -1091,7 +1094,7 @@ module acq_sram_top(
  wire [31:0] dual_snapshot;
  assign cores={16'd0,dual_snapshot,32'd0};assign adc_locked=locked;
  wire enc4;dl_encsel encsel(.enc180(enc180),.enc90(enc90),.quad(quad_mode),.enc(enc4));
- adc_dual frontend(.core(core),.enc(enc4),.locked(locked),.enable(frontend_run),.quad(quad_mode),.lane(lane),.encode_enable(encode_enable[7:4]),
+ adc_dual frontend(.core(core),.enc(enc4),.locked(locked),.enable(frontend_run),.quad(quad_mode),.lane(lane),.encode_enable(encode_enable[7:4]),.ch2_late(ch2_late),
  .snapshot_request(snap_request),.snapshot_ack(snap_ack),.word_data(il_raw_word),.valid(il_raw_valid),.fault(il_fault),.snapshot(dual_snapshot),.enc_p(enc_p),.enc_n(enc_n));
 `else
  adc_interleave frontend(.refclk(mclk_in),.memclk(core),.packclk(halfclk),.enable(frontend_run),.lane(lane),.encode_enable(encode_enable),
@@ -1253,7 +1256,7 @@ module acq_sram_top(
   8:count_cfg[15:0]<=wd;9:count_cfg[19:16]<=wd[3:0];
 `ifdef INTERLEAVE
 `ifdef DL_BOARD
-  15:begin encode_enable<=wd[9:0];quad_mode<=wd[10];end
+  15:begin encode_enable<=wd[9:0];quad_mode<=wd[10];ch2_late<=wd[12:11];end
 `else
   15:encode_enable<=wd[9:0];
 `endif

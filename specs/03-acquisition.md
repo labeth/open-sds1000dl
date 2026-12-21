@@ -63,8 +63,9 @@ every per-record table take their size from the board's record length; nothing i
 
 ## 3. Sample clock per timebase step
 
-The class and divisor written to `0x19`/`0x1a`/`0x1b` are **CML spec 02 §4.4's table, with one
-change: 10 µs/div uses divisor `2`** (CML+: `1`). The write order is CML spec 04 §1's.
+The vendor DL+ app's sample clocks: the class and divisor written to `0x19`/`0x1a`/`0x1b` are
+**CML spec 02 §4.4's table, with one change: 10 µs/div uses divisor `2`** (CML+: `1`). The write
+order is CML spec 04 §1's. Our images keep 125 MHz throughout (below).
 
 | tdiv | Class (`0x19`) | Encode clock | Rate per channel |
 |---|---|---|---|
@@ -79,15 +80,26 @@ written, with the clock-selection sequence of spec 02 §2.4: the fast clock in r
 at ≤ 1 µs/div, the reference clock at ≥ 2 µs/div. The two frequencies are derived from the vendor
 rate tables and the PLL configuration, and are confirmed in bring-up check B5.
 
-The 125 MHz build (`make app ENCODE=125`, the images of `fpga/build.ts --encode=125`) was run on
-the SDS1102CML+ bench board, whose E3 and E4 are the same AD9288 positions: the time axis is right
-(a 200 kHz square's half period read 2499.6 ns), but 0.26 % of the samples, all on edges, read
-wrong (`114, 2, 138`: bits dropped mid-transition), where the 100 MHz build reads none in 45,600.
-The captures latch the converters' outputs half an encode period after the edge (`dl_frontend.v`),
-4 ns at 125 MHz: too close to the outputs' change. The release builds stay at 100 MHz until a
-capture phase that holds at 125 MHz is found (a PLL output for the captures, swept on a board).
-The SDS1000CML+ cannot run its converters faster: at 1 GS/s its record already takes a 32-bit
-word every 4 ns, the SRAM's 250 MHz maximum.
+**Our images run the converters at 125 MHz at every timebase** (the default build; `make app
+ENCODE=100`, the `bench100` tag, builds the bench's 100 MHz). Decimated records do not need the
+vendor's switch to its 100 MHz reference: every count in words keeps its meaning, a word being
+8 ns, and the decimated intervals are 8 ns × 2^n. On the SDS1102CML+ bench board, whose E3 and E4
+are the same AD9288 positions, a 200 kHz square's half period reads 2499.9 ns from 1 µs/div to
+50 ns/div, and the pattern on C1 keeps its 5, 10 and 20 µs at 10 µs, 100 µs and 1 ms/div.
+
+A first 125 MHz image latched each pair's two cores at once, half a period after the pair's edge
+(4 ns): 0.26 % of the samples, all of the CH2 cores and all on edges, read wrong (`114, 2, 138`),
+the CH2 outputs changing at that instant. The 125 MHz images latch each core on the inverse of
+its own leg (`dl_frontend.v`, SPLIT_CAPTURE), and register 15 bits 11 and 12 take the CH2 capture
+half a period after the CH1 one (`fpga/common/sim/tb_adc_dual_split.v`: the one alignment that
+keeps both modes in order for every output delay from half a period to a period). On the bench
+board: no wrong sample in 70,000 with both channels or one, and with one channel no rising edge
+steps back. Faster clocks (local test images; the fabric meets timing to 231 MHz): at 140 MHz the
+two-channel records are clean but one-channel records show wrong samples (0.2 %), at 150 MHz
+both do (0.04 to 0.2 %), at 160 MHz 12 % of the one-channel samples are wrong, at 175 MHz only the
+top three bits change and at 200 MHz the converters return one code: these AD9288s (rated
+100 MS/s) leave no margin above 125 MHz on this board. The SDS1000CML+ cannot run its converters faster: at 1 GS/s its record already takes
+a 32-bit word every 4 ns, the SRAM's 250 MHz maximum.
 
 ## 4. No deep memory
 

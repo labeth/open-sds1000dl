@@ -29,13 +29,16 @@ and never the SRAM's balls or `G2`.
 
 - **Clocks** (`common/dl_frontend.v`, `dl_pll`): one PLL from M2 (100 MHz).
   The core clock is the encode clock (100 MHz by default, 125 MHz with
-  `--encode=125`), E3's pair runs on it at 0° and E4's on a 180° copy, or a
+  `--encode=125`: the app's default build takes the 125 MHz images), E3's pair runs on it at 0° and E4's on a 180° copy, or a
   90° one in the one-channel mode (`dl_encsel`, a global clock control block;
   the SDC declares the two copies logically exclusive); the half clock
   (protocol receivers, envelope recall, host-buffer writes) is half of it. Every count in words keeps its meaning; a word is 10 ns at 100 MHz
   and 8 ns at 125 MHz.
 - **Front end** (`adc_dual`): each converter's lanes are registered in the IOE
-  on the inverse of its pair's encode clock and inverted (`~code`). One 32-bit
+  on the inverse of its pair's encode clock and inverted (`~code`); the 125 MHz
+  images (`SPLIT_CAPTURE`) register each core's lanes on the inverse of its own
+  leg, the CH2 cores' on the pair's base edge, register 15 bits 11 and 12
+  choosing which of those captures a word's CH2 bytes take. One 32-bit
   word a clock, the CML+ general image's layout: bytes 0 and 2 C1, 1 and 3 C2,
   the earlier sample in the low byte. C1 is E3.CH1 then E4.CH1, C2 is E4.CH2
   then E3.CH2, both channels at the same two instants half an encode period

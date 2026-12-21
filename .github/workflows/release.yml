@@ -135,8 +135,11 @@ jobs:
 
             ## Testing this release candidate
             It has run on one DL+ so far (v0.0.3, on a tester's unit): the stick starts, the image loads,
-            the screen and keys work and it captures, at the 100 MHz encode clock these builds take
-            (2.5 ns a sample with one channel on). That run showed the one-channel mode's four converter
+            the screen and keys work and it captures, at the 100 MHz encode clock those builds took
+            (2.5 ns a sample with one channel on). This release runs the converters at 125 MHz, the DL+'s
+            fast clock, at every timebase: 4 ns a sample with both channels on and 2 ns with one, the factory
+            firmware's rates (on the SDS1102CML+ bench unit: no wrong sample in 70,000, the time axis
+            right from 50 ns/div to 1 ms/div). That run showed the one-channel mode's four converter
             cores' offsets as a four-sample zigzag (10 codes peak to peak on an open input). This release
             measures those offsets at any size (6.8 codes peak to peak down to 0.5 with this firmware on an
             SDS1102CML+ bench unit), and runs the mode only with the trigger on the shown channel, or free
@@ -146,7 +149,10 @@ jobs:
               open input and on a signal, in the sensitive range and at 500 mV/div and up;
             - vertical accuracy and the open-input zero: the zero trim built in was measured on the CML+
               (`specs/10-calibration.md` §1.1);
-            - the trigger level against the signal at a few V/div settings.
+            - the trigger level against the signal at a few V/div settings;
+            - the 125 MHz clock: a square wave's edges in a one-channel record at 25 ns/div should
+              rise without single samples jumping off them, and a known frequency should read right
+              at 50 ns/div and 1 ms/div.
 
             The 1 and 2 keys switch their channel on and off; the channel's settings are the V/DIV knob's push.
 
