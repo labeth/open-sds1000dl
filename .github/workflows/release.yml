@@ -157,6 +157,11 @@ jobs:
             The converter cores' gains are now measured live as well as their offsets, which takes
             out the last code of ripple on a square wave's levels.
 
+            The probe-compensation terminal carries its 1 kHz square again: on the DL+ it comes from the
+            FPGA (ball A11, found by wuwbobo's boundary scan), which the open images held high. Every
+            acquisition image now drives it at 1 kHz, 50 %, as the factory image does. Please check it:
+            a probe on the terminal at 1 V/div and 200 µs/div should show a 1 kHz square of about 3 V.
+
             ## Your own calibration
             The factory calibration on a DL+ was made at its own encode clock; this release adds a
             calibration of your own over it, kept in `ota/user-cal-dl.json` on the stick (delete it to
