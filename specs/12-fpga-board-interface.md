@@ -92,7 +92,8 @@ As CML spec 12 §7: `J2`, `F2`, `F1` outputs, `J1` input.
 |---|---|---|
 | `A12` | trigger input | same |
 | `B11`, `P6` | inputs | same |
-| `D1`, `A11` | outputs | same |
+| `D1` | output | same |
+| `A11` | the 1 kHz probe-compensation square (CML spec 12 §8) | same; it feeds the probe-comp terminal |
 | `D2` | as CML+ | same |
 | `C1` | input | reserved |
 | **`F16`** | E2 lane (input) | **output, function unknown** |

@@ -84,6 +84,7 @@ learned on its own channel.
 | `images/probe/` | the diagnostics stick's census image (`DL_BOARD`: pairs E3 and E4) |
 | `images/stream/`, `images/stacking/` | the CML+'s SRAM images' sources, kept for their testbenches; not built here |
 | `*/sim/` | testbenches for the sources beside them |
+| `comp_square.tcl` | the 1 kHz probe-compensation square on A11, added after the fit |
 | `bitstreams/` | the installed images and `images.json` (seed and sha256 of each) |
 
 ## Build
@@ -99,6 +100,15 @@ publishes only if timing passes. Each build writes `image.json` beside its
 `--install` copies a passing build into `bitstreams/` and updates
 `images.json`. One Quartus flow runs at a time (a lock in `/tmp`). The image
 ships compressed.
+
+After the fit, `comp_square.tcl` adds the 1 kHz probe-compensation square on
+ball A11 to the acquisition images as an edit of the fitted netlist (46 cells in
+free places). The images are nearly full and meet 250 MHz on
+few placements; the edit leaves theirs as it is, where the same counter in
+`common/top.v` would draw a new one. The build then times the image again and
+simulates the added cells from the final netlist with iverilog, and publishes
+only an exact 1 kHz at 50 %. The installed 100 MHz images, which no release ships,
+predate it.
 
 ## Simulate
 
