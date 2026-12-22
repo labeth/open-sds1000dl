@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -220,12 +221,12 @@ func newBoard(ctx context.Context) (*composition, bool) {
 	// The trigger level and the offsets in volts over the codes: the
 	// controllers' side of the board's levels. The controllers drive the
 	// front end through the model's projection of it; the board's staging
-	// and the owner's writes take it as it is.
+	// and the owner's writes take it with the newest wanted settings.
 	var bfe board.FrontEnd
 	if c.fe != nil {
 		c.afe = &modelAnalog{FrontEnd: c.fe}
 		bfe = c.afe
-		acqBoard.SetFrontEnd(c.fe)
+		acqBoard.SetFrontEnd(&ownerAnalog{FrontEnd: c.fe, a: c.afe})
 	}
 	c.levels = board.New(c.codes, bfe)
 	acqBoard.SetLevelGrid(c.levels.TrigLevelGrid)
@@ -277,8 +278,8 @@ func (c *composition) attach(m *instrument.Model) {
 	c.levels.Project(m)
 	if c.afe != nil {
 		c.afe.m, c.afe.levels = m, c.levels
-		c.afe.project(0)
-		c.afe.project(1)
+		c.afe.change(0, func() {})
+		c.afe.change(1, func() {})
 	}
 	m.OnTrigType(board.ShareTrigger)
 	m.OnTrigSlope(board.KeepSlope)
@@ -392,11 +393,13 @@ func (c *composition) ui(env *scopeapp.Env) (*panel.Controller, error) {
 	if c.afe != nil {
 		pfe = c.afe
 	}
-	pc := panel.New(env.HALScope.Engine(), pfe, c.levels, cmlpanel.Hardware{}, engine.SupportedTdivs(), uiStartTdiv, logf)
-	pc.SetDecodeStream(streamview.New(c.streams.StreamSource(), logf))
+	pc := panel.New(env.HALScope.Engine(), pfe, c.levels, cmlpanel.Hardware{Absent: c.acq.Profile().Absent}, engine.SupportedTdivs(), uiStartTdiv, logf)
+	if c.acq.HasImage(acq.ImageStream) { // without the stream images the panel says why there is no Stream
+		pc.SetDecodeStream(streamview.New(c.streams.StreamSource(), logf))
+	}
 	pc.SetHardcopy(func() (string, error) {
 		if !mountedAt(uDisk) { // the bare directory would be the internal flash
-			return "", fmt.Errorf("no U-disk mounted at %s", uDisk)
+			return "", errors.New("no USB drive is mounted")
 		}
 		return saveHardcopy(uDisk, env.ScreenPNG())
 	})
