@@ -19,7 +19,7 @@ import (
 // no decoded or audio stream is wired, and the profile gives the panel the
 // reason for each feature that needs it. Nothing gives one for the packets,
 // which this scope decodes.
-// TRLC-LINKS: REQ-SDS-010, REQ-DSO-313
+// TRLC-LINKS: REQ-SDS-010
 func TestStreamFeaturesAbsentWithReasons(t *testing.T) {
 	data, err := os.ReadFile("../../profile.yaml")
 	if err != nil {
