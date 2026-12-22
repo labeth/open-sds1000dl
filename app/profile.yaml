@@ -79,6 +79,10 @@ absent:
   stacker: "not on the SDS1000DL+: FPGA stacking needs the stacking image and the external SRAM"
   segments: "the SDS1000DL+ record memory keeps one record"
   counter: "the SDS1000DL+ has no hardware frequency counter"
+  # Features, not optional parts: the panel and the sheets say why.
+  deep-memory: "the FPGA leaves the external SRAM unconnected, records use the on-chip memory"
+  sound: "the gap-free audio stream needs the external SRAM, which the SDS1000DL+ leaves unconnected"
+  bus-stream: "a gap-free stream needs the external SRAM, which the SDS1000DL+ leaves unconnected"
 
 budget:
   cores: 1
