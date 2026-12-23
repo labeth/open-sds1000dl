@@ -13,3 +13,9 @@ changes.
 
 An image of our own keeps the panel scan of the vendor bitstream: the same selectors, the same
 decode. The panel balls are in spec 12 §7.
+
+**Workspaces and screen.** What the keys and knobs do, the workspaces, the settings sheets and the key
+names are CML spec 08 §7, the screen is CML spec 07: the firmware uses the same UI model and renderer.
+What the DL+ has no hardware for is said where it would be found and never replaced by something else:
+the views BUS Stream and Sound, which need the external SRAM, state the reason in their place, and BUS
+decodes packets from the captured records.
