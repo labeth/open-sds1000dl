@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/labeth/open-dso-core/hal"
+	"github.com/labeth/open-dso-core/sample"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
@@ -233,6 +234,8 @@ func (a *acquirerFacet) Arm() error {
 	}
 	b.followACLevel()
 	commit := b.stopped || b.stageGen != b.armedGen
+	b.scaleBuf = [2]sample.Scale{b.levelScale(0), b.levelScale(1)}
+	b.armedScale = b.scaleBuf[:]
 	if b.frontEnd != nil {
 		b.quadFrontEnd(b.planned.quad, int(b.planned.quadCh))
 		applied, err := b.writeFrontEnd()

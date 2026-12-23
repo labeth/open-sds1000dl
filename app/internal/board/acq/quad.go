@@ -27,6 +27,10 @@ import (
 // QuadMaxTdiv is the slowest timebase of the one-channel mode, s/div.
 const QuadMaxTdiv = 50e-9
 
+// quadIndexStep is the samples of a one-channel record word, which the
+// trigger's index names.
+const quadIndexStep = 4
+
 // quadSetter is a front end with the one-channel mode's relay routing
 // (*analog.FrontEnd).
 type quadSetter interface {
@@ -47,9 +51,10 @@ func (b *Board) OneChannelMode() bool { return !b.quadOff.Load() }
 // routing is measured in both on the CML+ board, spec 03 section 1), the
 // trigger reading that channel alone (a trigger on the other channel reads
 // the routed signal: on the CML+ board, C2 to both with the trigger on C1
-// never triggered), the mode on.
+// never triggered), the mode on. trig is the trigger committed with the plan,
+// nil when none is: then the one wanted now decides (SetWantedTrigger).
 // TRLC-LINKS: REQ-SDS-293
-func (b *Board) quadFor(r hal.Request) bool {
+func (b *Board) quadFor(r hal.Request, trig *hal.TriggerSpec) bool {
 	if b.quadOff.Load() || len(r.Channels) != 1 || r.ETS || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return false
 	}
@@ -58,15 +63,18 @@ func (b *Board) quadFor(r hal.Request) bool {
 		return false
 	}
 	reads := b.trig.reads
-	if b.wantTrig != nil {
+	switch {
+	case trig != nil: // the one committed with this plan
+		reads = triggerReads(*trig)
+	case b.wantTrig != nil:
 		reads = triggerReads(b.wantTrig())
 	}
 	return reads == ch || reads == quadAnyTrigger
 }
 
-// SetWantedTrigger attaches the trigger the state being committed asks for:
-// the engine plans before it programs the trigger, so the plan asks it
-// which channel the trigger will read (nil: the trigger programmed last).
+// SetWantedTrigger attaches the trigger the instrument is asked for now, which
+// a plan nobody commits (a look ahead) is made for; a committed plan names its
+// own (hal.Request.Trigger). nil: the trigger programmed last.
 // OWNER.
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) SetWantedTrigger(fn func() hal.TriggerSpec) { b.wantTrig = fn }

@@ -53,6 +53,8 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 			return hal.Plan{}, hal.Refuse("channel", "the record holds C1 and C2")
 		}
 	}
+	trig := r.Trigger
+	r.Trigger = nil
 	p := PlanSRAM(r.TimePerDivS)
 	if live, ok := LiveSRAMPlan(p, r.ScreenSamples); r.ScreenSamples > 0 && ok {
 		// a reader of about ScreenSamples a screen: a record of a screen
@@ -71,9 +73,10 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		ETSFactor: 1, Segments: 1, WinSamples: p.Screen,
 		Content: sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs),
 	}
-	if p.Log == 0 && b.quadFor(r) {
+	if p.Log == 0 && b.quadFor(r, trig) {
 		// all four cores on the one channel: twice the rate and the samples
 		plan.SampleS, plan.Depth, plan.WinSamples = p.SampleS/2, 2*p.Samples, 2*p.Screen
+		plan.IndexStep = quadIndexStep
 		plan.Note = "one channel on: all four converter cores sample it, 500 MS/s"
 	}
 	if p.Log != 0 {
