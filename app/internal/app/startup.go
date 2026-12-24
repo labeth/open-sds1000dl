@@ -4,6 +4,7 @@ package app
 
 import (
 	"errors"
+	"time"
 
 	"github.com/labeth/open-dso-core/render"
 	"github.com/labeth/open-sds1000-board/lcd"
@@ -62,14 +63,33 @@ func loadGeneralImage(fd int) error {
 // stream, bits) are absent (Has* false), so the board never chooses one and
 // refuses the features that need it, and a load of one is refused.
 // TRLC-LINKS: REQ-SDS-005, REQ-SDS-141
-type imageSwitcher struct{ fd int }
+type imageSwitcher struct {
+	fd   int
+	beat func() // the owner's heartbeat; nil: none
+}
+
+// options are a reload's: the owner's heartbeat beats with every piece of the
+// image shifted and every wait for the FPGA. The shift takes under a second
+// alone and was 4.2 s beside a bus search, more than the supervisor waits.
+// TRLC-LINKS: REQ-SDS-005, REQ-SDS-141
+func (s imageSwitcher) options() fpgaload.Options {
+	beat := s.beat
+	if beat == nil {
+		beat = func() {}
+	}
+	return fpgaload.Options{
+		BitOrder: fpgaload.BitOrderReverse, Force: true, Attempts: 1, Logf: logf,
+		Progress: func(int, int) { beat() },
+		Sleep:    func(d time.Duration) { time.Sleep(d); beat() },
+	}
+}
 
 // errNoImage is a load of an image the SDS1000DL+ does not have.
 var errNoImage = errors.New("not on the SDS1000DL+: the image needs the external SRAM")
 
 // TRLC-LINKS: REQ-SDS-005, REQ-SDS-141
 func (s imageSwitcher) load(rbf []byte) error {
-	return fpgaload.ConfigureVolatile(s.fd, rbf, fpgaload.Options{BitOrder: fpgaload.BitOrderReverse, Force: true, Attempts: 1, Logf: logf})
+	return fpgaload.ConfigureVolatile(s.fd, rbf, s.options())
 }
 
 // TRLC-LINKS: REQ-SDS-005
