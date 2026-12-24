@@ -55,7 +55,7 @@ func (b *Board) OneChannelMode() bool { return !b.quadOff.Load() }
 // nil when none is: then the one wanted now decides (SetWantedTrigger).
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) quadFor(r hal.Request, trig *hal.TriggerSpec) bool {
-	if b.quadOff.Load() || len(r.Channels) != 1 || r.ETS || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
+	if b.quadOff.Load() || len(r.Channels) != 1 || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return false
 	}
 	ch := r.Channels[0]
@@ -169,7 +169,7 @@ func (b *Board) keepQuadTrigger() {
 func (a *acquirerFacet) RateNote() string {
 	b := (*Board)(a)
 	r := b.plan.Request
-	if len(r.Channels) != 1 || quadPlan(b.plan) || b.plan.AcqDecim != 1 || r.ETS || r.Mode == hal.RollMode || r.Mode == hal.Stream || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
+	if len(r.Channels) != 1 || quadPlan(b.plan) || b.plan.AcqDecim != 1 || r.Mode == hal.RollMode || r.Mode == hal.Stream || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return ""
 	}
 	switch reads := b.trig.reads; {

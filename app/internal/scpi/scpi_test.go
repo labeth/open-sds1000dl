@@ -905,8 +905,6 @@ func (unusedControls) SetVideoParams(_, _ int, _ bool) {}
 
 func (unusedControls) SetEresLen(int) {}
 
-func (unusedControls) SetETS(bool) {}
-
 // A channel that is off is not sampled: it has no waveform, no descriptor and
 // no measurement to give, and the one that is on keeps its own.
 // TRLC-LINKS: REQ-SDS-024

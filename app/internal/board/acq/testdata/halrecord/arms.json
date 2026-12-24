@@ -21,7 +21,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -71,7 +70,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -121,7 +119,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -163,7 +160,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -213,7 +209,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -263,7 +258,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -305,7 +299,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -355,7 +348,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -395,7 +387,6 @@
           "SampleS": 5e-09,
           "Depth": 16384,
           "AcqDecim": 1,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 2000
         },
@@ -444,7 +435,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -484,7 +474,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -535,7 +524,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -575,7 +563,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -626,7 +613,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -676,7 +662,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -716,7 +701,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -767,7 +751,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -809,7 +792,6 @@
           "SampleS": 1.28e-06,
           "Depth": 8192,
           "AcqDecim": 256,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -860,7 +842,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -900,7 +881,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -940,7 +920,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1002,7 +981,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1052,7 +1030,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1092,7 +1069,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1143,7 +1119,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1183,7 +1158,6 @@
           "SampleS": 1.024e-05,
           "Depth": 8192,
           "AcqDecim": 2048,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 4883
         },
@@ -1233,7 +1207,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1286,7 +1259,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1327,7 +1299,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1403,7 +1374,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1443,7 +1413,6 @@
           "SampleS": 1.28e-06,
           "Depth": 8192,
           "AcqDecim": 256,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1494,7 +1463,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },
@@ -1534,7 +1502,6 @@
           "SampleS": 6.4e-07,
           "Depth": 8192,
           "AcqDecim": 128,
-          "ETSFactor": 1,
           "Segments": 1,
           "WinSamples": 7813
         },

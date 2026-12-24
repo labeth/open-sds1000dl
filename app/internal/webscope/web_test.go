@@ -40,7 +40,6 @@ type fakeScope struct {
 	source   *int
 	offCh    int
 	offCode  *uint16
-	ets      *bool
 	single   bool
 	trigPos  float64
 	memDepth int
@@ -71,13 +70,6 @@ func (f *fakeScope) SetOffsetDAC(ch int, code uint16) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.offCh, f.offCode = ch, &code
-}
-
-func (f *fakeScope) SetETS(on bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.ets = &on
-	f.stats.ETS = on
 }
 
 // SetSingle arms NORM like the engine (Engine.SetSingle calls SetNorm(true)),

@@ -126,8 +126,6 @@ func (e *remoteEngine) SetAvgCount(n int) { e.lock(func() { e.fakeScope.SetAvgCo
 
 func (e *remoteEngine) SetEresLen(l int) { e.lock(func() { e.fakeScope.SetEresLen(l) }) }
 
-func (e *remoteEngine) SetETS(on bool) { e.lock(func() { e.fakeScope.SetETS(on) }) }
-
 func (e *remoteEngine) SetTrigPosFrac(f float64) { e.lock(func() { e.fakeScope.SetTrigPosFrac(f) }) }
 
 func (e *remoteEngine) SetHoldoff(s float64) (out float64) {

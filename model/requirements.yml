@@ -3847,7 +3847,7 @@ requirements:
   - test
   verificationCriteria: the front end's simulation against four modelled converters gives each word four samples a
     quarter period apart in the mode and the two channels' samples outside it; one channel at 50 ns/div plans half
-    the sample interval and twice the record at every V/div, a slower timebase, two channels or equivalent time do
+    the sample interval and twice the record at every V/div, a slower timebase or two channels do
     not; the arm
     sets register 15 bit 10 only on a change and a record of the mode reads four samples a word; the relay word sets
     spec 06 section 5's bits and the other path mirrors the shown channel's detent, gain and offset, restored at the
