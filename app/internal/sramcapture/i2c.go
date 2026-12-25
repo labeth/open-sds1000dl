@@ -22,7 +22,7 @@ type I2CTriggerConfig struct {
 	Delay   int8 `json:"delay,omitempty"`
 }
 
-// I2C receiver capabilities (register 53): on the 125 MHz line levels, or
+// I2C receiver capabilities (register 53): on the line levels a receiver clock apart, or
 // on the converters' samples with interpolated edges.
 const (
 	i2cLevels  = 0x4901

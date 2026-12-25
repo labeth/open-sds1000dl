@@ -44,7 +44,7 @@ func TestDecodedStreamOnErrorPlansTheErrorToken(t *testing.T) {
 		{"packet", SerialParams{Proto: core.SerMIL1553, Baud: 1000000}},
 		{"packet", SerialParams{Proto: core.SerSENT, TickNs: 3000, Nibbles: 6}},
 		{"line", SerialParams{Proto: core.SerManchester, Baud: 1000000, Bits: 16}},
-		{"line", SerialParams{Proto: core.SerUSB, Baud: 12000000}},
+		{"line", SerialParams{Proto: core.SerUSB, Baud: 1500000}},
 	} {
 		e := images[c.image]
 		e.h = arincHost{e.h, 0x8d72a15c}

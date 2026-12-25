@@ -186,6 +186,13 @@ module acq_sram_top(
 `else
  bench_pll pll(mclk_in,core,sample_clk,locked);
 `endif
+ // The core clock in MHz, for what counts microseconds (the video trigger's
+ // sync widths). Without DL_BOARD the PLL is the sds1000cml's, core 250 MHz.
+`ifdef DL_BOARD
+ localparam CORE_MHZ=ENC_MHZ;
+`else
+ localparam CORE_MHZ=250;
+`endif
  // The host interface's state and the record's outputs, declared before
  // the acquisition paths that use them.
  wire ready,write_ready,transport_done,read_valid;
@@ -889,7 +896,7 @@ module acq_sram_top(
  // closing edge would (the copies, and qual_trigger's edge and fire
  // registers); a slope six (and its sums' two samples of delay).
  wire qual_fire;
- qual_trigger #(.CLK_MHZ(250)) qualify(.clk(core),.enable(qual_run),
+ qual_trigger #(.CLK_MHZ(CORE_MHZ)) qualify(.clk(core),.enable(qual_run),
   .rise(rise_q),.fall(fall_q),.rise_a(rise_a),.fall_a(fall_a),.rise_b(rise_b),.fall_b(fall_b),
   .kind(qual_cfg_l[2:1]),.negative(qual_cfg_l[3]),.cond(qual_cfg_l[5:4]),.min_zero(qual_cfg_l[7]),
   .min_m1(qual_min_l),.max_t(qual_max_l),.prescale_m1(qual_pre_l),.line(qual_line_l),.fire(qual_fire));

@@ -9,7 +9,7 @@ import (
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// PlanHardwareI2C plans the image's I2C receiver: on the 125 MHz line
+// PlanHardwareI2C plans the image's I2C receiver: on the line
 // levels, or on the samples (sample), SDA read at SCL's interpolated
 // crossing plus the channels' sampling phase.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
@@ -20,10 +20,7 @@ func PlanHardwareI2C(p *core.SerialParams, sample bool) sramcapture.I2CTriggerCo
 	}
 	c := sramcapture.I2CTriggerConfig{Enabled: true, ClockChannel: uint8(p.ChA), Inverted: p.Inverted, Address: p.Addr, Direction: uint8(p.RW), Length: uint8(len(p.Bytes))} //nolint:gosec // G115: the checks above bound each field
 	if sample {
-		c.Samples, c.Delay = true, spiPhase16
-		if p.ChA == 0 {
-			c.Delay = -spiPhase16
-		}
+		c.Samples, c.Delay = true, int8(phaseUnits(p.ChA))
 	}
 	for _, b := range p.Bytes {
 		if b < 0 || b > 255 {

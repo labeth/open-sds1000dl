@@ -66,7 +66,7 @@ func TestHardwareSampleUARTProgramming(t *testing.T) {
 	if ok, err := c.SupportsSampleUART(); !ok || err != nil {
 		t.Fatalf("sample UART %v %v", ok, err)
 	}
-	cfg := Config{Normal: true, PostWords: 16, UART: UARTTriggerConfig{Enabled: true, Channel: 1, Period16: 320, Bits: 9, Parity: 2, Resync: true, Pattern: 0x55, Length: 1}}
+	cfg := Config{Normal: true, PostWords: 16, UART: UARTTriggerConfig{Enabled: true, Channel: 1, PeriodUnits: 320, Bits: 9, Parity: 2, Resync: true, Pattern: 0x55, Length: 1}}
 	if err := c.Arm(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -76,10 +76,10 @@ func TestHardwareSampleUARTProgramming(t *testing.T) {
 		}
 	}
 	for _, bad := range []UARTTriggerConfig{
-		{Enabled: true, Period16: 255},
-		{Enabled: true, Period16: 1 << 24},
-		{Enabled: true, Period16: 320, Bits: 4},
-		{Enabled: true, Period16: 320, Parity: 3},
+		{Enabled: true, PeriodUnits: 255},
+		{Enabled: true, PeriodUnits: 1 << 24},
+		{Enabled: true, PeriodUnits: 320, Bits: 4},
+		{Enabled: true, PeriodUnits: 320, Parity: 3},
 		{Enabled: true, BitTicks: 100, Parity: 1},
 	} {
 		f.flags = 4 | 16 | 32 | 64

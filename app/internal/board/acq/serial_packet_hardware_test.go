@@ -3,6 +3,7 @@
 package acq
 
 import (
+	"math"
 	"testing"
 
 	"github.com/labeth/open-dso-core/decode"
@@ -12,6 +13,8 @@ import (
 
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func TestPlanHardwarePacket(t *testing.T) {
+	q8 := func(clocksPerBit float64) uint32 { return uint32(math.Round(clocksPerBit * 256)) }
+	const mbit = sramcapture.ReceiverHz / 1e6 // receiver clocks a bit at 1 Mbit/s
 	const all = 1<<6 | 1<<8 | 1<<10
 	base := core.SerialParams{HaveThr: true, Threshold: 128, ChA: 1}
 	with := func(f func(*core.SerialParams)) core.SerialParams { p := base; f(&p); return p }
@@ -24,29 +27,29 @@ func TestPlanHardwarePacket(t *testing.T) {
 	}{
 		{"can-fd", with(func(p *core.SerialParams) {
 			p.Proto, p.Baud, p.DataBaud, p.Bytes = core.SerCAN, 1000000, 5000000, []int{1, 2, 3, 4, 5, 6, 7, 8}
-		}), all, 0, sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 6, Channel: 1, Ticks: 32000, Aux: 6400, Pattern: 0x0102030405060708, Length: 8}},
+		}), all, 0, sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 6, Channel: 1, Ticks: q8(mbit), Aux: q8(mbit / 5), Pattern: 0x0102030405060708, Length: 8}},
 		{"can-too-long", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Bytes = core.SerCAN, 1000000, make([]int, 9) }), all, 0, sramcapture.PacketTriggerConfig{}},
 		{"can-too-fast", with(func(p *core.SerialParams) { p.Proto, p.Baud = core.SerCAN, 20000000 }), all, 0, sramcapture.PacketTriggerConfig{}},
 		{
 			"flexray", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Bytes = core.SerFlexRay, 10000000, []int{0x55} }), all, 0,
-			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 10, Channel: 1, Ticks: 3200, Pattern: 0x55, Length: 1},
+			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 10, Channel: 1, Ticks: q8(mbit / 10), Pattern: 0x55, Length: 1},
 		},
 		{
 			"can-resting-low", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Inverted = core.SerCAN, 500000, true }), all, 0,
-			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 6, Channel: 1, Inverted: true, Ticks: 64000, Aux: 64000},
+			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 6, Channel: 1, Inverted: true, Ticks: q8(2 * mbit), Aux: q8(2 * mbit)},
 		},
 		{
 			"flexray-resting-low", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Inverted = core.SerFlexRay, 10000000, true }), all, 0,
-			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 10, Channel: 1, Inverted: true, Ticks: 3200},
+			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 10, Channel: 1, Inverted: true, Ticks: q8(mbit / 10)},
 		},
 		{"flexray-absent", with(func(p *core.SerialParams) { p.Proto, p.Baud = core.SerFlexRay, 10000000 }), 1 << 6, 0, sramcapture.PacketTriggerConfig{}},
 		{
 			"arinc", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Bytes = core.SerARINC, 100000, []int{0x2abcd} }), all, 0x8d72a15c,
-			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 8, Channel: 1, Ticks: 1250, Aux: 0x8d72a15c, Pattern: 0x7ffff<<42 | 0x2abcd<<10},
+			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 8, Channel: 1, Ticks: 10 * mbit, Aux: 0x8d72a15c, Pattern: 0x7ffff<<42 | 0x2abcd<<10},
 		},
 		{
 			"arinc-any", with(func(p *core.SerialParams) { p.Proto, p.Baud = core.SerARINC, 12500 }), all, 0x8d72a15c,
-			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 8, Channel: 1, Ticks: 10000, Aux: 0x8d72a15c},
+			sramcapture.PacketTriggerConfig{Enabled: true, Protocol: 8, Channel: 1, Ticks: 80 * mbit, Aux: 0x8d72a15c},
 		},
 		{"arinc-no-levels", with(func(p *core.SerialParams) { p.Proto, p.Baud = core.SerARINC, 100000 }), all, 0, sramcapture.PacketTriggerConfig{}},
 		{"arinc-two-words", with(func(p *core.SerialParams) { p.Proto, p.Baud, p.Bytes = core.SerARINC, 100000, []int{1, 2} }), all, 0x8d72a15c, sramcapture.PacketTriggerConfig{}},
@@ -58,7 +61,7 @@ func TestPlanHardwarePacket(t *testing.T) {
 		}
 	}
 	m := PlanHardwareManchester(&core.SerialParams{Proto: core.SerManchester, Baud: 1000000, HaveThr: true, Threshold: 128, IEEE: true, MSB: true, Bits: 16, Bytes: []int{0xA55A, 0x0FF0}})
-	if m != (sramcapture.ManchesterTriggerConfig{Enabled: true, IEEE: true, MSB: true, Bits: 16, BitTicks: 125, Pattern: 0xA55A0FF0, Length: 2}) {
+	if m != (sramcapture.ManchesterTriggerConfig{Enabled: true, IEEE: true, MSB: true, Bits: 16, BitTicks: uint32(math.Round(mbit)), Pattern: 0xA55A0FF0, Length: 2}) {
 		t.Fatalf("Manchester %+v", m)
 	}
 	if m := PlanHardwareManchester(&core.SerialParams{Proto: core.SerManchester, Baud: 1000000, HaveThr: true, Bytes: []int{256}}); m.Enabled {

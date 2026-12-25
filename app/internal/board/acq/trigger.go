@@ -298,6 +298,9 @@ func (b *Board) nodeConfig(g *hal.TrigStage, in *trigInputs, ch int, c *sramcapt
 		}
 		return nil
 	case hal.NodePulse, hal.NodeSlope, hal.NodeVideo:
+		if why := b.videoFault(); g.Node == hal.NodeVideo && why != "" {
+			return hal.Refuse("video trigger", why)
+		}
 		if !caps.Qualifier {
 			if !b.HasImage(ImageQualify) {
 				return notOnBoard(g.Node.String()+" trigger", "it needs the qualifier FPGA image")

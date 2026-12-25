@@ -62,6 +62,13 @@ jobs:
         # close to the default of 10 min on a slow runner
         run: go test -timeout 30m -skip 'TopRTL' ./...
 
+      # The builds that ship: the code behind a build tag is compiled, vetted
+      # and tested here, or nowhere. The images are copied in as `make app`
+      # does. app/tagged.sh fails when a package it names runs no test.
+      - name: every build tag set (125 MHz and bench100, with the images)
+        if: ${{ !cancelled() && matrix.module == 'app' }}
+        run: ./tagged.sh
+
       # The core's own suite, checked against this repository's FPGA sources
       # and web UI (DSO_SCOPE_DIR).
       - name: test open-dso-core

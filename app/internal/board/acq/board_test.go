@@ -442,3 +442,34 @@ func TestPulseRefusalNamesTheMissingImage(t *testing.T) {
 		}
 	}
 }
+
+// noVideo is a switcher whose qualifier image's video trigger never fires.
+type noVideo struct{ switcher }
+
+func (*noVideo) VideoFault() string { return "it needs a newer image" }
+
+// A qualifier image that never fires on video offers pulse and slope and no
+// video, before it is loaded and after, and video is refused with why.
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-013
+func TestVideoIsNotOfferedOnAFaultyImage(t *testing.T) {
+	video := hal.TriggerSpec{Stages: []hal.TrigStage{{
+		Node: hal.NodeVideo, Source: hal.Source{Kind: hal.Analog}, Video: &hal.Video{Standard: "pal", AnyLine: true},
+	}}}
+	for _, faulty := range []bool{true, false} {
+		b, _, _ := newTestBoard("qualifier")
+		b.SetImages(&switcher{})
+		if faulty {
+			b.SetImages(&noVideo{})
+		}
+		check := func(when string, c hal.TrigCaps) {
+			if !c.Has(hal.NodePulse) || !c.Has(hal.NodeSlope) || c.Has(hal.NodeVideo) == faulty {
+				t.Errorf("faulty %v, %s: %+v", faulty, when, c.Nodes)
+			}
+		}
+		check("another image loaded", b.imageTrigCaps(ImageQualify))
+		check("loaded", trigCapsOf(b.ProbeImage(t.Logf)))
+		if err := b.Trigger().Program(video); (err != nil) != faulty || faulty && !strings.Contains(err.Error(), "newer image") {
+			t.Errorf("faulty %v: a video trigger: %v", faulty, err)
+		}
+	}
+}

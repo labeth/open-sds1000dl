@@ -5,11 +5,11 @@ package sramcapture
 import "errors"
 
 // SPITriggerConfig selects two-wire, eight-bit SPI with explicit idle framing.
-// GapTicks is the maximum interval between sampling edges at 125 MHz; use
+// GapTicks is the maximum interval between sampling edges in receiver clocks (ReceiverHz); use
 // 1.5 clock periods. No chip-select input is inferred from the two analog inputs.
 // Delay is where a receiver on the samples (capability 0x5303, spi_sample.v)
-// takes the data line after the clock line's crossing, in sixteenths of a
-// nanosecond on the clock line's sample grid: the clock channel's sampling
+// takes the data line after the clock line's crossing, in SampleTickHz
+// units on the clock line's sample grid: the clock channel's sampling
 // phase less the data channel's, plus any offset into the bit.
 // TRLC-LINKS: REQ-SDS-013
 type SPITriggerConfig struct {
@@ -25,7 +25,7 @@ type SPITriggerConfig struct {
 	Delay        int8   `json:"delay,omitempty"`
 }
 
-// SPI receiver capabilities (register 64): on the 125 MHz line levels, or on
+// SPI receiver capabilities (register 64): on the line levels a receiver clock apart, or on
 // the converters' samples with interpolated clock edges.
 const (
 	spiLevels  = 0x5301
@@ -50,7 +50,7 @@ func (c *Capture) SupportsSPI() (bool, error) {
 }
 
 // SupportsSampleSPI reports the receiver on the samples, which decodes and
-// triggers to a 125 MHz clock (spi_sample.v).
+// triggers to a clock of ReceiverHz (spi_sample.v).
 // TRLC-LINKS: REQ-SDS-229
 func (c *Capture) SupportsSampleSPI() (bool, error) {
 	c.mu.Lock()

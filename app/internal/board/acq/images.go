@@ -51,6 +51,23 @@ type BitsImages interface {
 	HasBits() bool
 }
 
+// VideoFault is optional on an ImageSwitcher: why the qualifier image it has
+// built in never fires on video ("" when it does), so the trigger is not
+// offered and its refusal says why.
+// TRLC-LINKS: REQ-SDS-011
+type VideoFault interface {
+	VideoFault() string
+}
+
+// videoFault is the switcher's VideoFault.
+// TRLC-LINKS: REQ-SDS-011
+func (b *Board) videoFault() string {
+	if v, ok := b.images.(VideoFault); ok {
+		return v.VideoFault()
+	}
+	return ""
+}
+
 // The general and stacking images' names beside the protocol images'
 // (ImagePacket, ImageQualify, ...): "" is the general image.
 const (

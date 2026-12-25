@@ -19,19 +19,20 @@ const (
 	QualBetween = 3 // from the minimum to the maximum
 )
 
-// QualTickNs is the qualifier's clock (the 250 MHz acquisition clock).
-const QualTickNs = 4
+// QualTickNs is the qualifier's clock (the acquisition clock, a raw word a
+// tick: 8 ns, 10 in the bench100 build).
+const QualTickNs = RawWordNs
 
 // QualMaxTicks is the most ticks a limit holds (16 bits).
 const QualMaxTicks = 1<<16 - 1
 
 // QualMaxPrescale is the most clocks a tick holds (a power of two): 65535
-// ticks of it are 17 s, past the longest limit a trigger takes (10 s).
+// ticks of it are 34 s, past the longest limit a trigger takes (10 s).
 const QualMaxPrescale = 1 << 16
 
-// ZoneClockNs is the zones' clock (the 125 MHz half clock): buckets are a
-// power of two of it.
-const ZoneClockNs = 8
+// ZoneClockNs is the zones' clock (the half clock): buckets are a power of
+// two of it.
+const ZoneClockNs = ReceiverNs
 
 // ZoneDecideClocks is how many zone clocks after the wait the zone trigger
 // fires: it fires (Wait*Bucket + ZoneDecideClocks) zone clocks and
@@ -41,18 +42,18 @@ const ZoneDecideClocks = 48
 // ZoneFireNs is the rest of the zone trigger's delay after an edge
 // trigger's: the hand-over between the two clocks and the fire's registers
 // (the testbench's 5 or 6 acquisition clocks, one for the zones' copy of the
-// samples and one to the trigger), 28 or 32 ns.
-const ZoneFireNs = 30
+// samples and one to the trigger), 7 or 8 clocks.
+const ZoneFireNs = 7.5 * RawWordNs
 
 // QualFireNs is how long after an edge trigger's the qualifier's pulse or
 // video trigger fires on the same closing edge: three acquisition clocks (its
 // copy of the samples, its registered edges and its decision).
-const QualFireNs = 12
+const QualFireNs = 3 * RawWordNs
 
 // QualSlopeFireNs is the same for a slope, whose levels compare sums of five
 // samples: three clocks of sums, one less of comparison, and the sum's two
-// samples of delay on an edge.
-const QualSlopeFireNs = 24
+// samples (one clock) of delay on an edge.
+const QualSlopeFireNs = 6 * RawWordNs
 
 // QualifierConfig is the qualifier image's hardware trigger: pulse width,
 // slope time or video line, decided in the FPGA (ADR-HARDWARE-QUALIFIERS).

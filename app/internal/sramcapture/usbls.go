@@ -5,7 +5,7 @@ package sramcapture
 import "errors"
 
 // USBLSTriggerConfig matches payload within one single-ended USB packet.
-// BitTicksQ8 is the bit period in 125 MHz clocks with eight fractional bits.
+// BitTicksQ8 is the bit period in receiver clocks (ReceiverHz) with eight fractional bits.
 // CRC bytes are payload; PID and observed in-packet stuffing are checked.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 type USBLSTriggerConfig struct {

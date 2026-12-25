@@ -8,9 +8,14 @@ import (
 
 	"github.com/labeth/open-dso-core/decode"
 	core "github.com/labeth/open-dso-core/engine"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
-// symWave builds two lines at the symbol trigger's 125 MHz clock from timed
+// symClockS is the symbol trigger's clock (the receivers'), which
+// TestSymbolTriggerCountsTheUsersSeconds holds to the RTL's.
+const symClockS = 2 / sramcapture.EncodeHz
+
+// symWave builds two lines at the symbol trigger's clock from timed
 // holds, rounding accumulated time so long waves do not drift.
 type symWave struct {
 	t    float64
@@ -20,9 +25,9 @@ type symWave struct {
 }
 
 func (w *symWave) hold(a, b bool, s float64) {
-	from := int(math.Round(w.t / 8e-9))
+	from := int(math.Round(w.t / symClockS))
 	w.t += s
-	to := int(math.Round(w.t / 8e-9))
+	to := int(math.Round(w.t / symClockS))
 	for i := from; i < to; i++ {
 		w.a = append(w.a, a)
 		w.b = append(w.b, b)

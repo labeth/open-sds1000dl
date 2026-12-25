@@ -16,7 +16,7 @@ func PlanHardwareSENT(p *core.SerialParams) sramcapture.SENTTriggerConfig {
 	if p.Proto != core.SerSENT || !p.HaveThr || p.ChA < 0 || p.ChA > 1 || len(p.Bytes) > 4 || math.IsNaN(p.Threshold) || math.IsInf(p.Threshold, 0) || p.Threshold < 0 || p.Threshold > 255 || math.IsNaN(p.TickNs) || math.IsInf(p.TickNs, 0) {
 		return sramcapture.SENTTriggerConfig{}
 	}
-	ticks := math.Round(p.TickNs / 8)
+	ticks := math.Round(p.TickNs / sramcapture.ReceiverNs)
 	n := p.Nibbles
 	if n == 0 {
 		n = 8

@@ -89,12 +89,12 @@ func TestSymbolTopRTL(t *testing.T) {
 			return w
 		}},
 		{"SWD", func() core.SerialParams {
-			p := symParams(core.SerSWD, 5000000)
+			p := symParams(core.SerSWD, sramcapture.ReceiverHz/25)
 			p.Pattern = []core.PatternElem{symStart, symData(0xa5, 0xff)}
 			return p
 		}(), func() *symWave {
 			w := &symWave{}
-			T := 0.2 * us
+			T := 25 * symClockS // 25 receiver clocks: 512 words of history before the first match
 			bits := func(v, n int) {
 				for i := range n {
 					b := v>>i&1 != 0

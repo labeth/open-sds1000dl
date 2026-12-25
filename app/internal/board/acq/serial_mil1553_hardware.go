@@ -18,7 +18,7 @@ func PlanHardwareMIL1553(p *core.SerialParams) sramcapture.MIL1553TriggerConfig 
 	if p.Proto != core.SerMIL1553 || !p.HaveThr || p.ChA < 0 || p.ChA > 1 || len(p.Bytes) > 1 || p.Baud <= 0 || math.IsNaN(p.Threshold) || math.IsInf(p.Threshold, 0) || p.Threshold < 0 || p.Threshold > 255 {
 		return sramcapture.MIL1553TriggerConfig{}
 	}
-	ticks := math.Round(125e6 / float64(p.Baud))
+	ticks := math.Round(sramcapture.ReceiverHz / float64(p.Baud))
 	if ticks < 8 || ticks > 0x3fffff {
 		return sramcapture.MIL1553TriggerConfig{}
 	}

@@ -221,7 +221,7 @@ func (d *DecodedStreams) beginDecodedCapture(ctx context.Context, cfg sramcaptur
 			want = acq.ImageFrame
 		case cfg.Manchester.Enabled:
 			want = acq.ImageLine
-		case (cfg.SPI.Enabled && (cfg.SPI.GapTicks < 9 || cfg.SPI.Delay != 0)) || (cfg.UART.Enabled && cfg.UART.Period16 != 0) || (cfg.I2C.Enabled && cfg.I2C.Samples):
+		case (cfg.SPI.Enabled && (cfg.SPI.GapTicks < 9 || cfg.SPI.Delay != 0)) || (cfg.UART.Enabled && cfg.UART.PeriodUnits != 0) || (cfg.I2C.Enabled && cfg.I2C.Samples):
 			want = acq.ImageFast
 		}
 		if d.h.hasImages() && d.h.hasImage(want) && want != d.h.protocolImage() {

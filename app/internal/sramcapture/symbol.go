@@ -17,8 +17,8 @@ const (
 // of a run's prescaled tick count (decode.SymbolIndex).
 const SymbolTableSize = 2048
 
-// SymbolClockNs is the symbol trigger's clock (the 125 MHz receiver clock).
-const SymbolClockNs = 8
+// SymbolClockNs is the symbol trigger's clock (the receiver clock).
+const SymbolClockNs = ReceiverNs
 
 // SymbolFireClocks is how many receiver clocks after the edge or unit
 // sample that completes a match the block's match comes; the trigger follows
