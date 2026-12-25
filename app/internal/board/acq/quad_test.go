@@ -490,3 +490,54 @@ func TestRateNoteSaysWhatHoldsTheRate(t *testing.T) {
 		}
 	}
 }
+
+// Another V/div starts the one-channel mode's estimate over, and its first
+// records are corrected with the offsets of the range before until it is made.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadFollowsTheRange(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 11))
+	b, _ := quadBoard(0)
+	cpl, vdiv, off := hal.DC, .1, 0.
+	b.SetFrontEnd(couplingFrontEnd{cpl: &cpl, vdiv: &vdiv, off: &off})
+	arm := func() {
+		t.Helper()
+		if err := b.Acquirer().Arm(); err != nil {
+			t.Fatal(err)
+		}
+		b.armedPlan = hal.Plan{Request: hal.Request{Channels: []int{0}}, AcqDecim: 1, SampleS: 1e-9}
+	}
+	// core 1 reads delta codes off the others
+	records := func(n int, delta float64) {
+		for i := range n {
+			f := quadFrame(16384)
+			for k := range 16384 {
+				v := 128 + 40*math.Sin(2*math.Pi*float64(k)/20000+float64(i)) + rng.NormFloat64()*.7
+				if k&3 == 1 {
+					v += delta
+				}
+				f.Codes8(0)[k] = uint8(math.Round(v))
+			}
+			b.conditionQuad(sample.Main, 0, f)
+		}
+	}
+	arm()
+	records(40, 4)
+	q := &b.cond.quad
+	if !q.ready || math.Abs(q.off[1]-4) > .3 {
+		t.Fatalf("offsets %.2f (ready %v), want core 1 at +4", q.off, q.ready)
+	}
+	n := q.n
+	vdiv = 1
+	arm()
+	records(1, -3)
+	if q.n >= n || q.scale != 1 {
+		t.Fatalf("the estimate of 0.1 V/div goes on at 1 V/div (range %g, weight %g after %g)", q.scale, q.n, n)
+	}
+	if !q.ready {
+		t.Fatal("the first record at another range is left uncorrected")
+	}
+	records(39, -3)
+	if math.Abs(q.off[1]+3) > .3 {
+		t.Fatalf("offsets %.2f at the new range, want core 1 at -3: the old range's records count", q.off)
+	}
+}

@@ -241,7 +241,7 @@ func (a *acquirerFacet) Arm() error {
 		}
 		commit = commit || applied
 	}
-	b.taken, b.takenOK = b.armFrontEnd(), true
+	b.takeRecordAt(b.armFrontEnd())
 	ctx, cancel := context.WithTimeout(context.Background(), armTimeout)
 	cfg := b.staged()
 	err := b.mem.Arm(ctx, *cfg)
@@ -400,7 +400,7 @@ func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config, at R
 	plan.SampleS, plan.Depth, plan.AcqDecim, plan.WinSamples = p.SampleS, p.Samples, 1<<p.Log, p.Screen
 	plan.Content = recordContent(m)
 	b.rec, b.state = m, hal.Ready
-	b.taken, b.takenOK = at, true
+	b.takeRecordAt(at)
 	b.armedPlan, b.armedFree, b.armedNode, b.armedNorm = plan, false, hal.NodeEdge, true
 	b.armedPlace, b.cond.armedPick = triggerPlace{}, cfg.Pick
 	b.recStatus = hal.Status{Triggered: m.Triggered, Done: true, Coherent: true, Record: recordID(m)}
