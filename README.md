@@ -9,9 +9,10 @@ before version 6.02.01.10R2.
 
 **Stage: release candidates (v0.x prereleases) for testing on a DL+.** The board-support package is
 ported from open-sds1000cml. **It has run on one DL+ so far** (v0.0.3: it starts, shows the screen,
-takes the keys and captures); more testers with a DL+ are wanted. The rest of what this page says
-works has been shown on the SDS1102CML+ bench, not on this board; the DL+ differences are written down in
-[`specs/`](specs/) from the vendor DL+ application and are confirmed one by one by the bring-up
+takes the keys and captures); the newest prerelease is v0.0.6. The interface on the main branch is
+newer than that release and has run in the simulator only. More testers with a DL+ are wanted. The
+rest of what this page says works has been shown on the SDS1102CML+ bench, not on this
+board; the DL+ differences are written down in [`specs/`](specs/) from the vendor DL+ application and are confirmed one by one by the bring-up
 checks of [`specs/14-bring-up.md`](specs/14-bring-up.md). The build order is in
 [`specs/13-port-plan.md`](specs/13-port-plan.md).
 
@@ -31,6 +32,7 @@ Proven on the SDS1000CML+, and taken over unchanged or with the board difference
   §2.3). A CML+ stick refuses a DL+ and a DL+ stick refuses a CML+; no override skips this.
 - **The product:** the LCD and front panel, the web UI and phone remote, SCPI over VXI-11,
   measurements, math, FFT, protocol decode and triggers, from open-dso-core.
+  Average, ERES and Precision can be chosen, but do not yet change the record.
 - **The diagnostics stick:** a passive-then-active recorder of what the vendor firmware does, with
   board checks against the SDS1102CML+ reference.
 
@@ -38,7 +40,8 @@ Proven on the SDS1000CML+, and taken over unchanged or with the board difference
 offset slopes and gains; [docs/calibration.md](docs/calibration.md) says how, step by step.
 
 **Absent on the DL+:** everything that needs the CML+'s external SRAM: the gap-free roll stream,
-the BUS stream view, SOUND and the deep record. The firmware refuses these with the reason.
+the BUS stream view, SOUND, the deep record and super-resolution stacked in the FPGA. The firmware
+refuses these with the reason.
 
 ## Getting it started on a unit
 
@@ -63,6 +66,9 @@ Recovery is always: take the stick out and power-cycle.
 | [`fpga/`](fpga/README.md) | the FPGA images (Verilog, Cyclone IV EP4CE10) |
 | [`ota/`](ota/README.md) | the on-device agent, `otactl`, the boot stick and the diagnostics stick |
 | `tools/` | `deploy.sh`, `sds_calfile.py` (the calibration file), the sigrok oracle for the decoder cross-checks |
+| [`docs/`](docs/) | how to calibrate your scope |
+| [`demo/`](demo/) | the simulator demo's setup (`demo.json`) and the recorded captures it can replay |
+| [`bench/`](bench/) | the wiring and signal sources of the test bench, for recorded sessions run on a real scope |
 | [`model/`](model/) | the engineering model |
 
 ## Build and test
