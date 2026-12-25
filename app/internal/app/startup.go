@@ -134,5 +134,10 @@ func (imageSwitcher) HasStream() bool { return false }
 // TRLC-LINKS: REQ-SDS-011
 func (imageSwitcher) HasQualify() bool { return len(fpgaload.Qualify()) != 0 }
 
+// VideoFault is why the qualifier image's video trigger never fires, "" when
+// it does.
+// TRLC-LINKS: REQ-SDS-011
+func (imageSwitcher) VideoFault() string { return fpgaload.VideoFault() }
+
 // TRLC-LINKS: REQ-SDS-229
 func (imageSwitcher) HasFast() bool { return len(fpgaload.Fast()) != 0 }

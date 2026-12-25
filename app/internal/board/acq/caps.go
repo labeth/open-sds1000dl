@@ -30,6 +30,7 @@ type Caps struct {
 	RawOnly                          bool   // records raw samples only
 	BoxDecim, PickDecim, PickAlt     bool   // decimation by box averages, by picking, picking on asking
 	PeakDetect                       bool   // decimation into each bucket's (min, max) on asking
+	NoVideo                          bool   // the qualifier's video trigger never fires (VideoFault)
 }
 
 // peakDetector is a fabric that may keep peak pairs on asking
@@ -92,6 +93,7 @@ func (b *Board) ProbeImage(logf func(string, ...any)) Caps {
 			logf("peak detect capability: %v", err)
 		}
 	}
+	c.NoVideo = b.videoFault() != ""
 	b.trig.caps = c
 	return c
 }
@@ -126,7 +128,7 @@ func (b *Board) imageTrigCaps(image string) hal.TrigCaps {
 	if image == b.imageLoaded {
 		return b.trigCaps()
 	}
-	return trigCapsOf(Caps{Qualifier: image == ImageQualify})
+	return trigCapsOf(Caps{Qualifier: image == ImageQualify, NoVideo: b.videoFault() != ""})
 }
 
 // trigCapsOf is the trigger nodes of an image with capabilities c.
@@ -141,7 +143,9 @@ func trigCapsOf(c Caps) hal.TrigCaps {
 		ops := []hal.QualOp{hal.Shorter, hal.Longer, hal.Inside}
 		tc.Nodes[hal.NodePulse] = hal.NodeCaps{Slopes: []hal.Slope{hal.Rising, hal.Falling}, QualOps: ops, MinS: sramcapture.QualTickNs * 1e-9}
 		tc.Nodes[hal.NodeSlope] = hal.NodeCaps{Slopes: []hal.Slope{hal.Rising, hal.Falling}, QualOps: ops, MinS: sramcapture.QualTickNs * 1e-9}
-		tc.Nodes[hal.NodeVideo] = hal.NodeCaps{}
+		if !c.NoVideo {
+			tc.Nodes[hal.NodeVideo] = hal.NodeCaps{}
+		}
 		tc.Nodes[hal.NodeZone] = hal.NodeCaps{}
 	}
 	for _, p := range []struct {
