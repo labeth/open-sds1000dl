@@ -57,14 +57,17 @@ func TestTheScopeLivesInItsMemory(t *testing.T) {
 	if prof.MaxDepth != deepestRecord || prof.Budget.RecordSlots != 0 {
 		t.Errorf("the profile's record is %d samples in %d memories, the table's %d in none", prof.MaxDepth, prof.Budget.RecordSlots, deepestRecord)
 	}
-	if w := worstMemory(); w+w/3 > appMemoryLimit {
-		t.Errorf("%d bytes at the worst leave the collector %d of %d", w, appMemoryLimit-w, appMemoryLimit)
+	if w := worstMemory(); w+w*gcPercent/100 > appMemoryLimit {
+		t.Errorf("%d bytes at the worst and %d%% of garbage are over %d", w, gcPercent, appMemoryLimit)
 	}
 	sim, err := simboard.New(simboard.Config{Profile: prof, Signals: siggen.NewBank(2)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	o := deviceComposition(t).options()
+	if o.GCPercent != gcPercent || o.MemoryLimit != appMemoryLimit {
+		t.Errorf("the app runs with %d%% garbage and a limit of %d", o.GCPercent, o.MemoryLimit)
+	}
 	o.Logf, o.Mark = func(string, ...any) {}, func(string) {}
 	o.MemoryLimit, o.SCPIHost, o.Listen = 0, host.Config{}, ""
 	o.Display.Open = nil
