@@ -89,7 +89,7 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		caps := b.trig.caps
 		plan.Pick = caps.PickDecim
 		if !caps.BoxDecim {
-			plan.Precision = hal.PrecisionSpec{RateHz: 1 / p.SampleS, Guard: dsp.PrecisionGuard, PassbandHz: .075 / p.SampleS}
+			plan.Precision = hal.PrecisionSpec{RateHz: 1 / p.SampleS, PassbandHz: dsp.CIC3Passband / p.SampleS}
 		}
 		if r.Mode == hal.PeakDetect {
 			if !caps.PeakDetect {
