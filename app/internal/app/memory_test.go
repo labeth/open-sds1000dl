@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
@@ -20,6 +22,30 @@ import (
 	"github.com/labeth/open-dso-core/siggen"
 	scope "github.com/labeth/open-sds1000dl/app"
 )
+
+// measuredExactly runs test t in a process of its own whose collector stops the
+// program while it marks, and reports whether this is that process. Marking
+// beside the program counts all that is allocated meanwhile as reachable: on a
+// loaded computer garbage by the megabyte.
+func measuredExactly(t *testing.T) bool {
+	t.Helper()
+	const exact = "gcstoptheworld=1"
+	if strings.Contains(os.Getenv("GODEBUG"), exact) {
+		return true
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v", "-test.timeout=0")
+	cmd.Env = append(os.Environ(), "GODEBUG="+exact)
+	out, err := cmd.CombinedOutput()
+	for line := range strings.Lines(string(out)) {
+		if strings.Contains(line, "_test.go:") {
+			t.Log(strings.TrimSpace(line))
+		}
+	}
+	if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()+" ") {
+		t.Errorf("measured in a process of its own: %v", err)
+	}
+	return false
+}
 
 // peakLive is the most memory reachable while fn runs, in bytes, by collection
 // after collection.
@@ -36,7 +62,7 @@ func peakLive(fn func()) uint64 {
 			case <-stop:
 				peak <- most
 				return
-			case <-time.After(20 * time.Millisecond):
+			case <-time.After(5 * time.Millisecond):
 			}
 		}
 	}()
@@ -49,6 +75,9 @@ func peakLive(fn func()) uint64 {
 // the table is the profile's.
 // TRLC-LINKS: REQ-SDS-164
 func TestTheScopeLivesInItsMemory(t *testing.T) {
+	if !measuredExactly(t) {
+		return
+	}
 	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	prof, err := scope.Profile(scope.Identity())
 	if err != nil {
