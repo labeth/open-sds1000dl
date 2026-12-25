@@ -33,24 +33,24 @@ func TestPlanHardwareSPI(t *testing.T) {
 	}
 }
 
-// The receiver on the samples plans to a 125 MHz clock with a gap of whole
+// The receiver on the samples plans to a clock of its own rate with a gap of whole
 // receiver clocks past one period and the data line's delay by the channels'
 // sampling phases.
 // TRLC-LINKS: REQ-SDS-229
 func TestPlanHardwareSampleSPI(t *testing.T) {
-	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: 104000000, ChA: 1, ChB: 0, MSB: true, Bytes: []int{0x4f, 0x50}}
+	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: int(0.83 * sramcapture.ReceiverHz), ChA: 1, ChB: 0, MSB: true, Bytes: []int{0x4f, 0x50}}
 	if PlanHardwareSPI(&p, false).Enabled {
-		t.Fatal("104 MHz planned on the level receiver")
+		t.Fatal("a clock near the receiver's planned on the level receiver")
 	}
 	c := PlanHardwareSPI(&p, true)
-	if !c.Enabled || c.GapTicks != 4 || c.Delay != 23 || c.Pattern != 0x4f50 || c.Length != 2 || c.ClockChannel != 1 {
+	if !c.Enabled || c.GapTicks != 4 || c.Delay != 0 || c.Pattern != 0x4f50 || c.Length != 2 || c.ClockChannel != 1 {
 		t.Fatalf("plan: %+v", c)
 	}
 	p.ChA, p.ChB, p.SPIClockHz = 0, 1, 200000
-	if c = PlanHardwareSPI(&p, true); !c.Enabled || c.GapTicks != 938 || c.Delay != -23 {
+	if c = PlanHardwareSPI(&p, true); !c.Enabled || c.GapTicks != uint32(math.Round(1.5*sramcapture.ReceiverHz/200000)) || c.Delay != 0 {
 		t.Fatalf("plan: %+v", c)
 	}
-	p.SPIClockHz = 130000000
+	p.SPIClockHz = int(1.04 * sramcapture.ReceiverHz)
 	if PlanHardwareSPI(&p, true).Enabled {
 		t.Fatal("a clock past the receiver clock planned")
 	}
@@ -63,14 +63,16 @@ func TestPlanHardwareSampleSPI(t *testing.T) {
 // a tick of half a period.
 // TRLC-LINKS: REQ-SDS-229, REQ-SDS-230
 func TestPlanHardwareSPIDelay(t *testing.T) {
-	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: 104000000, ChA: 0, ChB: 1, MSB: true, SPIDelayNs: 7}
-	if c := PlanHardwareSPI(&p, true); !c.Enabled || c.Delay != -23+112 {
+	p := core.SerialParams{Proto: core.SerSPI, HaveThr: true, Threshold: 128, SPIClockHz: 40000000, ChA: 0, ChB: 1, MSB: true, SPIDelayNs: 7}
+	if c := PlanHardwareSPI(&p, true); !c.Enabled || c.Delay != int8(math.Round(7*unitsPerNs)) {
 		t.Fatalf("7 ns, clock on C1: %+v", c)
 	}
 	p.ChA, p.ChB = 1, 0
-	if c := PlanHardwareSPI(&p, true); c.Delay != 127 || SPIDelayFPGA(7, 1) != float64(127-23)/16 {
-		t.Fatalf("7 ns, clock on C2: delay %d, %.3f ns", c.Delay, SPIDelayFPGA(7, 1))
+	p.SPIDelayNs = 25 // past the register
+	if c := PlanHardwareSPI(&p, true); c.Delay != 127 || SPIDelayFPGA(25, 1) != 127/unitsPerNs {
+		t.Fatalf("25 ns, clock on C2: delay %d, %.3f ns", c.Delay, SPIDelayFPGA(25, 1))
 	}
+	p.SPIDelayNs = 7
 	p.SPIClockHz = 1000000
 	if !PlanHardwareSPI(&p, false).Enabled {
 		t.Fatal("7 ns at 1 MHz refused by the level receiver")

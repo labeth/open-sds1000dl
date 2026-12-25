@@ -12,8 +12,8 @@ import (
 
 // PlanHardwareUART plans the image's UART receiver: on the line levels
 // (sramcapture.ReceiverHz), 8N1 within generalUARTReach; or on the samples (sample), 5 to 9
-// data bits with no, even or odd parity, a bit of 16 ns (62.5 MBd) to about
-// a millisecond, every edge in a frame re-timing the bits after it.
+// data bits with no, even or odd parity, a bit of two receiver clocks
+// (31.25 MBd) to about two milliseconds, every edge in a frame re-timing the bits after it.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
 func PlanHardwareUART(p *core.SerialParams, sample bool) sramcapture.UARTTriggerConfig {
 	// Hardware must not silently substitute the edge-trigger level for the
@@ -38,16 +38,16 @@ func PlanHardwareUART(p *core.SerialParams, sample bool) sramcapture.UARTTrigger
 	}
 	c := sramcapture.UARTTriggerConfig{Enabled: true, Channel: uint8(p.ChA), Inverted: p.Inverted, Length: uint8(len(p.Bytes))} //nolint:gosec // G115: the checks above bound each field
 	if sample {
-		per := decode.UARTPeriod16(float64(p.Baud))
-		if per < decode.SampleUARTMinPeriod16 && 50*per >= 49*decode.SampleUARTMinPeriod16 {
-			// a rate measured up to 2 % past 62.5 MBd: the receiver re-times
+		per := int(math.Round(sramcapture.SampleTickHz / float64(p.Baud)))
+		if per < sramcapture.MinSamplePeriod && 50*per >= 49*sramcapture.MinSamplePeriod {
+			// a rate measured up to 2 % past the fastest: the receiver re-times
 			// on every edge
-			per = decode.SampleUARTMinPeriod16
+			per = sramcapture.MinSamplePeriod
 		}
-		if per < decode.SampleUARTMinPeriod16 || per > 0xffffff || bits < 5 || bits > 9 {
+		if per < sramcapture.MinSamplePeriod || per > 0xffffff || bits < 5 || bits > 9 {
 			return sramcapture.UARTTriggerConfig{}
 		}
-		c.Period16, c.Bits, c.Parity, c.Resync = uint32(per), uint8(bits), par, true
+		c.PeriodUnits, c.Bits, c.Parity, c.Resync = uint32(per), uint8(bits), par, true
 	} else {
 		if bits != 8 || par != 0 || !generalUARTReach(float64(p.Baud), 10) {
 			return sramcapture.UARTTriggerConfig{}
@@ -83,13 +83,13 @@ func generalUARTReach(baud, frameBits float64) bool {
 
 // SampleUARTMatchLagS is how long after the matched frame's stop-bit
 // centre the FPGA's trigger lands with the UART receiver on the samples:
-// the receiver's latency (decode.SampleUARTLatency receiver clocks of 8 ns)
+// the receiver's latency (decode.SampleUARTLatency receiver clocks)
 // and the trigger path's eight acquisition words.
-const SampleUARTMatchLagS = (decode.SampleUARTLatency*8 + 8*sramcapture.RawWordNs) * 1e-9
+const SampleUARTMatchLagS = (decode.SampleUARTLatency*sramcapture.ReceiverNs + 8*sramcapture.RawWordNs) * 1e-9
 
 // generalI2CReachHz is the fastest I2C clock the general image's receiver
-// takes: it samples SCL and SDA as 125 MHz levels, 8 ns apart, which holds
-// fast-mode plus (1 MHz, data set up 50 ns before SCL rises) but not
+// takes: it samples SCL and SDA together, 16 ns apart, which holds
+// fast-mode plus (1 MHz, data set up 50 ns before SCL rises: three samples) but not
 // high-speed mode's 10 ns; a measured clock past it (with margin for the
 // measurement) runs on the fast image's receiver on the samples.
 const generalI2CReachHz = 1_500_000

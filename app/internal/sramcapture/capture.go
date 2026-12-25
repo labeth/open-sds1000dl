@@ -141,24 +141,28 @@ type Config struct {
 	Quad bool `json:"quad,omitempty"`
 }
 
-// UARTTriggerConfig describes the optional hardware matcher: the 125 MHz,
+// UARTTriggerConfig describes the optional hardware matcher: the
 // 8N1 receiver on line levels (BitTicks), or the receiver on the samples
-// (capability 0x5503, uart_sample.v; Period16 set), which takes 5 to 9 data
-// bits, parity and a bit time in sixteenths of a nanosecond to 62.5 MBd.
+// (capability 0x5503, uart_sample.v; PeriodUnits set), which takes 5 to 9 data
+// bits, parity and a bit time in SampleTickHz units, at least two receiver clocks.
 // Pattern is packed chronologically, e.g. length 2 and pattern 0x4869.
 // TRLC-LINKS: REQ-SDS-013
 type UARTTriggerConfig struct {
-	Enabled  bool   `json:"enabled"`
-	Channel  uint8  `json:"channel"`
-	Inverted bool   `json:"inverted"`
-	BitTicks uint32 `json:"bit_ticks"`
-	Pattern  uint32 `json:"pattern"`
-	Length   uint8  `json:"length"`
-	Period16 uint32 `json:"period16,omitempty"` // 256 (16 ns) .. 2^24-1
-	Bits     uint8  `json:"bits,omitempty"`     // 5..9, 0 is 8
-	Parity   uint8  `json:"parity,omitempty"`   // 0 none, 1 even, 2 odd
-	Resync   bool   `json:"resync,omitempty"`   // every edge in a frame re-times the bits after it
+	Enabled     bool   `json:"enabled"`
+	Channel     uint8  `json:"channel"`
+	Inverted    bool   `json:"inverted"`
+	BitTicks    uint32 `json:"bit_ticks"`
+	Pattern     uint32 `json:"pattern"`
+	Length      uint8  `json:"length"`
+	PeriodUnits uint32 `json:"period_units,omitempty"` // SampleTickHz units: MinSamplePeriod .. 2^24-1
+	Bits        uint8  `json:"bits,omitempty"`         // 5..9, 0 is 8
+	Parity      uint8  `json:"parity,omitempty"`       // 0 none, 1 even, 2 odd
+	Resync      bool   `json:"resync,omitempty"`       // every edge in a frame re-times the bits after it
 }
+
+// MinSamplePeriod is the shortest bit the UART receiver on the samples
+// takes, in SampleTickHz units: two receiver clocks (uart_sample.v).
+const MinSamplePeriod = 256
 
 // UART receiver capabilities (register 48).
 const (
@@ -168,7 +172,7 @@ const (
 
 // sampleUART reports a request for the receiver on the samples.
 // TRLC-LINKS: REQ-SDS-229
-func (u UARTTriggerConfig) sampleUART() bool { return u.Period16 != 0 }
+func (u UARTTriggerConfig) sampleUART() bool { return u.PeriodUnits != 0 }
 
 // valid reports a request either receiver takes.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-229
@@ -181,7 +185,7 @@ func (u UARTTriggerConfig) valid() bool {
 		if bits == 0 {
 			bits = 8
 		}
-		return u.Period16 >= 256 && u.Period16 <= 0xffffff && bits >= 5 && bits <= 9 && u.Parity <= 2
+		return u.PeriodUnits >= MinSamplePeriod && u.PeriodUnits <= 0xffffff && bits >= 5 && bits <= 9 && u.Parity <= 2
 	}
 	return u.BitTicks >= 4 && u.BitTicks <= 0xffffff && (u.Bits == 0 || u.Bits == 8) && u.Parity == 0
 }
@@ -887,7 +891,7 @@ func (c *Capture) Arm(ctx context.Context, cfg Config) (err error) { //nolint:go
 					if u.Resync {
 						control |= 1 << 12
 					}
-					ticks = u.Period16
+					ticks = u.PeriodUnits
 				}
 				for _, r := range []struct{ sel, value uint16 }{
 					{49, uint16(ticks & 0xffff)},
