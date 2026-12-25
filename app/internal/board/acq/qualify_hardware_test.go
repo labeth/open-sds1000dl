@@ -12,13 +12,14 @@ import (
 
 // The limits in the FPGA's ticks: an interval whose edges are W clocks apart
 // counts floor((W-1)/P) ticks of P clocks, so at P 1 a minimum of 10 clocks
-// (40 ns) is 9 ticks and a maximum of 10 clocks 9 ticks (over from 11).
+// is 9 ticks and a maximum of 10 clocks 9 ticks (over from 11).
 // TRLC-LINKS: REQ-SDS-011
 func TestQualTicksMatchTheFPGAsCount(t *testing.T) {
+	const tick = sramcapture.QualTickNs
 	counts := func(w, p int) int { return (w - 1) / p }
-	for _, c := range []struct{ minNs, maxNs float64 }{{40, 40}, {40, 400}, {1000, 3000}, {0, 20}, {2e6, 5e6}} {
+	for _, c := range []struct{ minNs, maxNs float64 }{{10 * tick, 10 * tick}, {10 * tick, 100 * tick}, {250 * tick, 750 * tick}, {0, 5 * tick}, {2e6, 5e6}} {
 		p, lo, hi := QualTicks(c.minNs, c.maxNs)
-		minW, maxW := int(c.minNs/4), int(c.maxNs/4)
+		minW, maxW := int(c.minNs/tick), int(c.maxNs/tick)
 		if p != 1 {
 			continue
 		}
@@ -30,8 +31,8 @@ func TestQualTicksMatchTheFPGAsCount(t *testing.T) {
 			t.Fatalf("%g ns maximum: %d ticks", c.maxNs, hi)
 		}
 	}
-	if p, lo, hi := QualTicks(40, 40); p != 1 || lo != 9 || hi != 9 {
-		t.Fatalf("40 ns: prescale %d, %d..%d ticks", p, lo, hi)
+	if p, lo, hi := QualTicks(10*tick, 10*tick); p != 1 || lo != 9 || hi != 9 {
+		t.Fatalf("10 clocks: prescale %d, %d..%d ticks", p, lo, hi)
 	}
 }
 

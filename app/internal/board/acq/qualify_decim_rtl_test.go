@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/labeth/open-dso-core/testenv"
+	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
 // The qualify image's top level with a pulse qualifier on full-rate and
@@ -85,8 +86,9 @@ func TestQualifierDecimatedTopRTL(t *testing.T) {
 	if err := os.WriteFile(words, []byte(in.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// a high pulse over 20 us (at least 10), as AUTO's UART frame start asks
-	prescale, minTicks, maxTicks := QualTicks(10e3, 20e3)
+	// a high pulse over 5000 words (at least 2500; the line's words, 20 us at
+	// the bench's 4 ns), as AUTO's UART frame start asks
+	prescale, minTicks, maxTicks := QualTicks(2500*sramcapture.QualTickNs, 5000*sramcapture.QualTickNs)
 	for _, log := range []int{0, 4, 5, 8} {
 		regs := [][2]uint32{
 			{7, 125 | 4<<8},
