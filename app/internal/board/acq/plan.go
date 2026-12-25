@@ -123,8 +123,9 @@ func SecondLevel(p core.SerialParams) uint8 {
 // SampleSPIFastGap is the idle gap of an SPI clock of 25 MHz and up (in
 // receiver clocks), and SampleSPIFastBand the re-arm band its receiver on
 // the samples takes (codes each side of the level).
-var SampleSPIFastGap = uint32(sampleSPIGap(25e6)) //nolint:gosec // G115: a few receiver clocks
+var SampleSPIFastGap = uint32(sampleSPIGap(25e6)) // a few receiver clocks
 
+// SampleSPIFastBand is the re-arm band of an SPI receiver on the samples.
 const SampleSPIFastBand = 6
 
 // BoolInt is v as 1 or 0.

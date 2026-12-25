@@ -27,7 +27,7 @@ func TestVideoFaultNamesTheOldImages(t *testing.T) {
 		"qualify":    "3f2507a034f501263460c8cc6b134fcd9d2eacdafa4320043b7cafa8b61cfe83",
 		"qualify125": "c0eee75f418063736a7f4e965ed93a8cb52fa6570cca8a065d38332b2a37dab8",
 	} {
-		rbf, err := os.ReadFile(filepath.Join(dir, name+".rbf")) //nolint:gosec // G304: a test's own images
+		rbf, err := os.ReadFile(filepath.Join(dir, name+".rbf")) // a test's own images
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -20,7 +20,7 @@ func PlanHardwareI2C(p *core.SerialParams, sample bool) sramcapture.I2CTriggerCo
 	}
 	c := sramcapture.I2CTriggerConfig{Enabled: true, ClockChannel: uint8(p.ChA), Inverted: p.Inverted, Address: p.Addr, Direction: uint8(p.RW), Length: uint8(len(p.Bytes))} //nolint:gosec // G115: the checks above bound each field
 	if sample {
-		c.Samples, c.Delay = true, int8(phaseUnits(p.ChA))
+		c.Samples, c.Delay = true, int8(phaseUnits(p.ChA)) //nolint:gosec // G115: a phase of less than a sample
 	}
 	for _, b := range p.Bytes {
 		if b < 0 || b > 255 {
