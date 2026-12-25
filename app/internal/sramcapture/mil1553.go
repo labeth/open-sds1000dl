@@ -5,7 +5,7 @@ package sramcapture
 import "errors"
 
 // MIL1553TriggerConfig accepts one complete 16-bit word after odd parity.
-// BitTicks is the explicit bit period in 125 MHz receiver clocks.
+// BitTicks is the explicit bit period in receiver clocks (ReceiverHz).
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 type MIL1553TriggerConfig struct {
 	Enabled  bool   `json:"enabled"`

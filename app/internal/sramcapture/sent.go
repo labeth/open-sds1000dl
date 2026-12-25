@@ -4,7 +4,7 @@ package sramcapture
 
 import "errors"
 
-// SENTTriggerConfig uses 125 MHz clocks per nominal tick. Pattern contains up
+// SENTTriggerConfig uses receiver clocks (ReceiverHz) per nominal tick. Pattern contains up
 // to four byte-sized nibbles, including status, and is accepted only at good CRC.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 type SENTTriggerConfig struct {

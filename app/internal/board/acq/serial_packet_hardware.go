@@ -21,9 +21,11 @@ func SerialThresholdOK(p *core.SerialParams) bool {
 		p.ChA >= 0 && p.ChA <= 1 && p.Baud > 0
 }
 
-// q8Ticks is a bit period in 125 MHz receiver clocks with eight fraction bits.
+// q8Ticks is a bit period in receiver clocks with eight fraction bits.
 // TRLC-LINKS: REQ-SDS-013
-func q8Ticks(baud int) uint32 { return uint32(math.Round(125e6 * 256 / float64(baud))) }
+func q8Ticks(baud int) uint32 {
+	return uint32(math.Round(sramcapture.ReceiverHz * 256 / float64(baud)))
+}
 
 // PlanHardwarePacket plans CAN / CAN FD, FlexRay or ARINC 429 for the shared
 // packet block. mask is the image's protocol mask; arinc holds slicer levels
@@ -64,7 +66,7 @@ func PlanHardwarePacket(p *core.SerialParams, mask uint16, arinc uint32) sramcap
 		}
 	case core.SerARINC:
 		// One data field per word: a single pattern value selects bits 11..29.
-		ticks := math.Round(125e6 / float64(p.Baud))
+		ticks := math.Round(sramcapture.ReceiverHz / float64(p.Baud))
 		if arinc == 0 || ticks < 4 || ticks > 0xffffff || len(p.Bytes) > 1 {
 			return off
 		}
@@ -106,7 +108,7 @@ func PlanHardwareManchester(p *core.SerialParams) sramcapture.ManchesterTriggerC
 	if bits == 0 {
 		bits = 8
 	}
-	ticks := math.Round(125e6 / math.Max(1, float64(p.Baud)))
+	ticks := math.Round(sramcapture.ReceiverHz / math.Max(1, float64(p.Baud)))
 	if p.Proto != core.SerManchester || !SerialThresholdOK(p) || bits < 1 || bits > 16 || len(p.Bytes) > 4 || ticks < 8 || ticks > 0x3fffff {
 		return sramcapture.ManchesterTriggerConfig{}
 	}
@@ -175,8 +177,9 @@ const (
 	// ImageBits is the stream image with digital words, the decoded
 	// stream's lines sliced in the FPGA (ADR-STREAM-BITS).
 	ImageBits = "bits"
-	// ImageFast has SPI, UART and I2C on the samples: SPI to a 125 MHz
-	// clock, UART to 62.5 MBd, I2C's high-speed mode (ADR-SAMPLE-DOMAIN-SPI).
+	// ImageFast has SPI, UART and I2C on the samples: SPI to a
+	// clock of ReceiverHz (62.5 MHz), UART to half that (31.25 MBd), I2C's
+	// high-speed mode (ADR-SAMPLE-DOMAIN-SPI).
 	ImageFast = "fast"
 )
 
@@ -185,8 +188,8 @@ const ImageGeneralName = "general"
 
 // ProtocolImage names the image whose hardware triggers p, or "" for the
 // general image with UART, I2C and SPI (ADR-IMAGE-REGROUP-DECIMATION). SPI,
-// UART and I2C past the reach of the general image's receivers on 125 MHz
-// line levels (an SPI clock of about 20 MHz, a UART of about 10 MBd or any
+// UART and I2C past the reach of the general image's receivers on the
+// line levels (an SPI clock of about 10 MHz, a UART of about 3 MBd or any
 // format but 8N1, an I2C clock past fast-mode plus), or with Fine asking
 // for the best timing, run on the fast image's receivers on the samples
 // (ADR-SAMPLE-DOMAIN-SPI); otherwise the general image stays, without a

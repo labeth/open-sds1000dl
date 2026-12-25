@@ -16,7 +16,7 @@ const (
 
 // PacketTriggerConfig drives the packet image's shared trigger block
 // (ADR-PROTOCOL-PACKET-IMAGE); one of CAN / CAN FD, ARINC 429 or FlexRay runs.
-// Ticks is the bit period in 125 MHz receiver clocks, with eight fractional
+// Ticks is the bit period in receiver clocks (ReceiverHz), with eight fractional
 // bits for CAN and FlexRay. Aux is CAN's data-phase period in the same Q8
 // form, or ARINC's slicer codes {exit_hi, exit_lo, hi, lo} from the high byte.
 // Pattern holds Length contiguous payload bytes, the last in the low byte;
@@ -109,7 +109,7 @@ func (c *Capture) configurePacket(p PacketTriggerConfig) error {
 
 // ManchesterTriggerConfig selects full-frame Manchester words (1..16 bits,
 // Thomas or IEEE, either bit order) and up to four contiguous words, the last
-// in Pattern's low 16 bits. BitTicks is whole 125 MHz receiver clocks.
+// in Pattern's low 16 bits. BitTicks is whole receiver clocks (ReceiverHz).
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 type ManchesterTriggerConfig struct {
 	Enabled  bool   `json:"enabled"`
