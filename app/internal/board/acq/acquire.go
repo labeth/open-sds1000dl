@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/labeth/open-dso-core/hal"
-	"github.com/labeth/open-dso-core/sample"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
@@ -234,8 +233,6 @@ func (a *acquirerFacet) Arm() error {
 	}
 	b.followACLevel()
 	commit := b.stopped || b.stageGen != b.armedGen
-	b.scaleBuf = [2]sample.Scale{b.levelScale(0), b.levelScale(1)}
-	b.armedScale = b.scaleBuf[:]
 	if b.frontEnd != nil {
 		b.quadFrontEnd(b.planned.quad, int(b.planned.quadCh))
 		applied, err := b.writeFrontEnd()
@@ -248,6 +245,7 @@ func (a *acquirerFacet) Arm() error {
 	// capture: written after it, they moved the trace within the record.
 	b.flushPanel()
 	b.settleFrontEnd()
+	b.takeRecordAt(b.armFrontEnd())
 	ctx, cancel := context.WithTimeout(context.Background(), armTimeout)
 	cfg := b.staged()
 	err := b.mem.Arm(ctx, *cfg)
@@ -390,13 +388,13 @@ func (b *Board) FrontEndPending() bool { return b.frontEnd != nil && b.frontEnd.
 // TRLC-LINKS: REQ-SDS-008
 func (b *Board) SetRecord(m sramcapture.Metadata) { b.rec = m; b.state = hal.Ready }
 
-// AdoptRecord makes m, captured with configuration cfg by a decoded stream
-// outside the owner's plans, the record Readout reads, read as the
+// AdoptRecord makes m, captured with configuration cfg and at the front end at
+// by a decoded stream outside the owner's plans, the record Readout reads, read as the
 // engine's stopped loop read an adopted record: a full-rate record at the full rate,
 // a decimated one (a software stream's capture) at its own rate and
 // decimation, its screen at the timebase now, triggered on an edge. OWNER.
 // TRLC-LINKS: REQ-SDS-008, REQ-SDS-013
-func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config) {
+func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config, at RecordFrontEnd) {
 	p := SRAMPlan{Samples: int(m.Length) * 2, SampleS: sramcapture.SampleS}
 	if m.SampleRateHz > 0 && m.SamplesPerWord > 0 {
 		p = SRAMPlan{Log: cfg.DecimationLog2, Samples: int(m.Length) * int(m.SamplesPerWord), SampleS: 1 / m.SampleRateHz}
@@ -406,6 +404,7 @@ func (b *Board) AdoptRecord(m sramcapture.Metadata, cfg sramcapture.Config) {
 	plan.SampleS, plan.Depth, plan.AcqDecim, plan.WinSamples = p.SampleS, p.Samples, 1<<p.Log, p.Screen
 	plan.Content = recordContent(m)
 	b.rec, b.state = m, hal.Ready
+	b.takeRecordAt(at)
 	b.armedPlan, b.armedFree, b.armedNode, b.armedNorm = plan, false, hal.NodeEdge, true
 	b.armedPlace, b.cond.armedPick = triggerPlace{}, cfg.Pick
 	b.recStatus = hal.Status{Triggered: m.Triggered, Done: true, Coherent: true, Record: recordID(m)}

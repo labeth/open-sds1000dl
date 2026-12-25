@@ -257,11 +257,17 @@ type quadEstimator struct {
 }
 
 // observe adds frame codes x of channel ch at range scale (V/div) to the
-// estimate, starting afresh on another channel or range.
+// estimate, starting afresh on another channel or range. The offsets of the
+// range before stand until the new one's are measured: they are nearer than
+// none, which draws the cores as a comb.
 // TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
 func (q *quadEstimator) observe(ch int, scale float64, x []uint8) {
 	if ch != q.ch || scale != q.scale {
-		*q = quadEstimator{ch: ch, scale: scale}
+		if ch == q.ch {
+			q.sum, q.ltsum, q.lsum, q.l2sum, q.n, q.scale = [4]float64{}, [4]float64{}, 0, 0, 0, scale
+		} else {
+			*q = quadEstimator{ch: ch, scale: scale}
+		}
 	}
 	// integer sums in eighths of a code: the scope's floating point is slow
 	var sum [4]int
