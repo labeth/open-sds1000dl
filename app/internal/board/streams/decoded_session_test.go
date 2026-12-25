@@ -151,7 +151,7 @@ func (b *frozenBus) Read(p uint8, s uint16) (uint16, error) {
 	case 6:
 		return 512, nil
 	case 15:
-		return 500, nil
+		return sramcapture.SampleRateMHz, nil
 	case 29:
 		return 8, nil // bits a sample
 	}
