@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ type sram struct {
 	acq.Memory
 	signal func(id uint32, ns float64) float64
 	cfg    sramcapture.Config
+	armed  atomic.Pointer[sramcapture.Config] // cfg, for the test
 	at     time.Time
 	id     uint32
 	hook   func(done, total int)
@@ -42,6 +44,7 @@ type sram struct {
 
 func (m *sram) Arm(_ context.Context, c sramcapture.Config) error {
 	m.cfg, m.at = c, time.Now()
+	m.armed.Store(&c)
 	m.id++
 	return nil
 }
@@ -189,6 +192,7 @@ type recordRig struct {
 	*scopeapp.Env
 	t   *testing.T
 	url string
+	mem *sram
 }
 
 // newRecordRig runs the application on signal. When the test ends no hold on a
@@ -246,7 +250,7 @@ func newRigOn(t *testing.T, m *sram) *recordRig {
 		}
 		slotsKept(t, env)
 	})
-	return &recordRig{Env: env, t: t, url: srv.URL}
+	return &recordRig{Env: env, t: t, url: srv.URL, mem: m}
 }
 
 // slotsKept fails the test when a hold on a long record was forgotten or

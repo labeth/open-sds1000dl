@@ -117,5 +117,5 @@ func record(r *recordRig) (id uint32) {
 // yellow says that the point is of C1's trace.
 func yellow(img image.Image, x, y int) bool {
 	r, g, b, _ := img.At(x, y).RGBA()
-	return r > 0x6000 && g > 0x5000 && b < r/2
+	return r > 0x6000 && g > 0x5000 && b < r/2 && g > r/3*2 // not the trigger lines' orange
 }
