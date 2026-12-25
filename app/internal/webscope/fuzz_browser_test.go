@@ -238,6 +238,9 @@ func (z *fuzzScope) SetHoldoff(sec float64) float64 {
 
 func (z *fuzzScope) SetZones(zs []engine.Zone) { z.mu.Lock(); z.zones = zs; z.mu.Unlock() }
 
+// TRLC-LINKS: REQ-SDS-162
+func (z *fuzzScope) Zones() []engine.Zone { z.mu.Lock(); defer z.mu.Unlock(); return z.zones }
+
 func (z *fuzzScope) SetZoneMode(m int) { z.mu.Lock(); z.zoneMode = m; z.mu.Unlock() }
 
 func (z *fuzzScope) SetMask(m *engine.Mask) { z.mu.Lock(); z.maskSet = m != nil; z.mu.Unlock() }

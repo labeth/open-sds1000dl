@@ -37,6 +37,7 @@ type Engine interface {
 	SetFramePeriod(ms int) int
 	SetStreamMode(on bool) bool
 	SetZones(z []engine.Zone)
+	Zones() []engine.Zone
 	SetZoneMode(m int)
 	SetMask(m *engine.Mask)
 	SetMaskMode(m int)
