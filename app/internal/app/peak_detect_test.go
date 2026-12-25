@@ -22,7 +22,7 @@ func TestPeakDetectKeepsAGlitch(t *testing.T) {
 	// the glitch, 90 codes high, 20 ns long, before the trigger, which ends a
 	// rolling scope's short captures
 	const at, length, height = -1.1234567e6, 20.0, 90.0
-	r := newRigOn(t, &sram{
+	r := newRecordRigOn(t, &sram{
 		signal: func(_ uint32, ns float64) float64 {
 			if ns >= at && ns < at+length {
 				return height

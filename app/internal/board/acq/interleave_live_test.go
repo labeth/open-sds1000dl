@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"testing"
 
+	"github.com/labeth/open-dso-core/sample"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
@@ -226,7 +227,7 @@ func TestLiveOffsetFilterText(t *testing.T) {
 		c1, c2 := liveRecord(rng, 16000, 1, square)
 		copy(f.Codes8(0), c1)
 		copy(f.Codes8(1), c2)
-		b.conditionMain(md, 0, f)
+		b.conditionMain(md, sample.Main, 0, f)
 		return f.Cond.Filter
 	}
 	if got := frame(); got != "interleave calibration measuring converter offsets" {

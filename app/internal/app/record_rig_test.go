@@ -31,6 +31,7 @@ import (
 type sram struct {
 	acq.Memory
 	signal func(id uint32, ns float64) float64
+	every  bool // a bucket's extremes are of all its samples, not of two
 	cfg    sramcapture.Config
 	armed  atomic.Pointer[sramcapture.Config] // cfg, for the test
 	at     time.Time
@@ -132,6 +133,14 @@ func (m *sram) recall(offset, count, bucket uint32, dst io.Writer) (int64, error
 			if bucket > 0 {
 				lo, hi = min(lo, hi), max(lo, hi)
 			}
+			for k := uint32(0); m.every && k < bucket; k++ {
+				a := m.code(t + float64(k)*word)
+				b := a
+				if !q {
+					b = m.code(t + (float64(k)+.5)*word)
+				}
+				lo, hi = min(lo, a, b), max(hi, a, b)
+			}
 			switch {
 			case x.PeakPairs: // words 2k and 2k+1: the extremes of two words' time
 				w := offset + i*step
@@ -193,6 +202,7 @@ type recordRig struct {
 	t   *testing.T
 	url string
 	mem *sram
+	c   *composition
 }
 
 // newRecordRig runs the application on signal. When the test ends no hold on a
@@ -200,11 +210,11 @@ type recordRig struct {
 // overwritten meanwhile, so that who still reads it is seen.
 func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *recordRig {
 	t.Helper()
-	return newRigOn(t, &sram{signal: signal})
+	return newRecordRigOn(t, &sram{signal: signal})
 }
 
-// newRigOn is newRecordRig over fabric m.
-func newRigOn(t *testing.T, m *sram) *recordRig {
+// newRecordRigOn is newRecordRig over fabric m.
+func newRecordRigOn(t *testing.T, m *sram) *recordRig {
 	t.Helper()
 	b := acq.New(acq.Config{Memory: m, Panel: nullBus{}})
 	c := &composition{acq: b, codes: board.NewModelCodes(nil)}
@@ -250,7 +260,7 @@ func newRigOn(t *testing.T, m *sram) *recordRig {
 		}
 		slotsKept(t, env)
 	})
-	return &recordRig{Env: env, t: t, url: srv.URL, mem: m}
+	return &recordRig{Env: env, t: t, url: srv.URL, mem: m, c: c}
 }
 
 // slotsKept fails the test when a hold on a long record was forgotten or
