@@ -32,7 +32,8 @@ func TestHALRecordReplay(t *testing.T) {
 		Arms []struct {
 			Plan    hal.Plan
 			Trigger json.RawMessage
-			Want    sramcapture.Config
+			Want    sramcapture.Config // at 125 MHz
+			At100   json.RawMessage    // what of it is another number of clocks at 100 MHz
 		}
 	}
 	if err := json.Unmarshal(data, &cases); err != nil {
@@ -69,6 +70,11 @@ func TestHALRecordReplay(t *testing.T) {
 				}
 				if err := b.Acquirer().Arm(); err != nil {
 					t.Fatalf("arm %d: %v", i+1, err)
+				}
+				if sramcapture.EncodeHz == 100e6 && arm.At100 != nil {
+					if err := json.Unmarshal(arm.At100, &arm.Want); err != nil {
+						t.Fatal(err)
+					}
 				}
 				got := m.armed[len(m.armed)-1]
 				if !reflect.DeepEqual(got, arm.Want) {

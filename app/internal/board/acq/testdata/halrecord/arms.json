@@ -941,12 +941,13 @@
             }
           ]
         },
+        "At100": {"qualifier": {"min_ticks": 99, "max_ticks": 499}},
         "Want": {
           "qualifier": {
             "enabled": true,
             "cond": 3,
-            "min_ticks": 249,
-            "max_ticks": 1249,
+            "min_ticks": 124,
+            "max_ticks": 624,
             "prescale": 1
           },
           "decimation_log2": 7,
@@ -1333,12 +1334,13 @@
             }
           ]
         },
+        "At100": {"uart": {"period_units": 55556}},
         "Want": {
           "uart": {
             "enabled": true,
             "pattern": 85,
             "length": 1,
-            "period16": 138889,
+            "period_units": 69444,
             "bits": 8,
             "resync": true
           },
@@ -1529,6 +1531,7 @@
             }
           ]
         },
+        "At100": {"zones": {"zones": [{"enabled": true, "lo": 100, "hi": 150, "start": -50, "end": 50}, {}, {}, {}], "wait": 51}, "pre_words": 4099, "post_words": 4093},
         "Want": {
           "zones": {
             "zones": [
@@ -1536,14 +1539,14 @@
                 "enabled": true,
                 "lo": 100,
                 "hi": 150,
-                "start": -125,
-                "end": 125
+                "start": -63,
+                "end": 63
               },
               {},
               {},
               {}
             ],
-            "wait": 126,
+            "wait": 64,
             "bucket_clock": 1
           },
           "decimation_log2": 7,
