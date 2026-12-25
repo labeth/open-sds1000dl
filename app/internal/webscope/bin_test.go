@@ -308,7 +308,7 @@ type rawLeaseScope struct {
 	lease time.Duration
 }
 
-func (s *rawLeaseScope) LeaseDecodeView(d time.Duration) { s.lease = d }
+func (s *rawLeaseScope) LeaseRawTurn(d time.Duration) { s.lease = d }
 
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-019, REQ-SDS-067
 func TestRawFeedRequestsChronologicalSamples(t *testing.T) {

@@ -23,6 +23,7 @@ func TestPageLeavesTheLCDItsPictures(t *testing.T) {
 	demotest.PageShare(t, simboard.Config{
 		Profile: prof, CodesPerDiv: 25, Depth: 16384, RecordDepth: 16384, RecordScreens: 4,
 	}, func(t *testing.T) scopeapp.Options {
+		t.Helper()
 		c := deviceComposition(t)
 		c.acq.Tuning().Defaults(acq.DefaultArmSettle, true, true) // as on the unit (wireBoard)
 		return c.options()

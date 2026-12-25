@@ -311,7 +311,7 @@ type goldenEngine struct {
 	notes   []string
 }
 
-func (g *goldenEngine) LeaseDecodeView(d time.Duration) { g.notes = append(g.notes, "raw "+d.String()) }
+func (g *goldenEngine) LeaseRawTurn(d time.Duration) { g.notes = append(g.notes, "raw "+d.String()) }
 
 func (g *goldenEngine) LeaseSpectrumView(d time.Duration) {
 	g.notes = append(g.notes, "spectrum "+d.String())
