@@ -30,9 +30,9 @@ const QualMaxTicks = 1<<16 - 1
 // ticks of it are 34 s, past the longest limit a trigger takes (10 s).
 const QualMaxPrescale = 1 << 16
 
-// ZoneClockNs is the zones' clock (the 125 MHz half clock): buckets are a
-// power of two of it.
-const ZoneClockNs = 8
+// ZoneClockNs is the zones' clock (the half clock): buckets are a power of
+// two of it.
+const ZoneClockNs = ReceiverNs
 
 // ZoneDecideClocks is how many zone clocks after the wait the zone trigger
 // fires: it fires (Wait*Bucket + ZoneDecideClocks) zone clocks and
@@ -42,8 +42,8 @@ const ZoneDecideClocks = 48
 // ZoneFireNs is the rest of the zone trigger's delay after an edge
 // trigger's: the hand-over between the two clocks and the fire's registers
 // (the testbench's 5 or 6 acquisition clocks, one for the zones' copy of the
-// samples and one to the trigger), 28 or 32 ns.
-const ZoneFireNs = 30
+// samples and one to the trigger), 7 or 8 clocks.
+const ZoneFireNs = 7.5 * RawWordNs
 
 // QualFireNs is how long after an edge trigger's the qualifier's pulse or
 // video trigger fires on the same closing edge: three acquisition clocks (its

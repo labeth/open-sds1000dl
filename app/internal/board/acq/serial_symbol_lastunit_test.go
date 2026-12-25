@@ -36,7 +36,7 @@ func TestSymbolTriggerMatchesLastUnit(t *testing.T) {
 				return out
 			}
 			p := tc.p
-			res := d.Decode(code(w.a), code(w.b), 8e-9, p)
+			res := d.Decode(code(w.a), code(w.b), symClockS, p)
 			var frames [][]decode.Span
 			for _, s := range res.Spans {
 				if s.Kind == "sof" {
