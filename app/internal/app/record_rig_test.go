@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -327,22 +326,6 @@ func (r *recordRig) stop() {
 	n := r.seq()
 	r.Model.SetRunning(false)
 	r.after(n, "stopped record", whole)
-}
-
-func (r *recordRig) single() {
-	r.t.Helper()
-	n := r.seq()
-	r.Model.SetSingle()
-	r.after(n, "single record", whole)
-}
-
-func (r *recordRig) post(path, body string) string {
-	r.t.Helper()
-	req, err := http.NewRequestWithContext(r.t.Context(), http.MethodPost, r.url+path, strings.NewReader(body))
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	return r.do(req)
 }
 
 func (r *recordRig) get(path string) string {

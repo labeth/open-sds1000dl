@@ -129,7 +129,7 @@ func TestTheScopeLivesInItsMemory(t *testing.T) {
 	} {
 		live, most := peakLive(s.do), worstMemory()
 		t.Logf("%s: %.1f MB live", s.name, float64(live)/(1<<20))
-		if live > uint64(most) { //nolint:gosec // G115: a sum of sizes
+		if live > uint64(most) {
 			t.Errorf("%s: %d bytes live, the table has %d", s.name, live, most)
 		}
 	}
