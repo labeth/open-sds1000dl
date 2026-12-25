@@ -257,7 +257,7 @@ func slotsKept(t *testing.T, env *scopeapp.Env) {
 	runtime.GC()
 	time.Sleep(10 * time.Millisecond) // the collector's cleanups run beside
 	if st := env.Records.Stats(); st.Lost != 0 || st.Twice != 0 {
-		t.Errorf("holds on the long records: %d forgotten, %d dropped twice", st.Lost, st.Twice)
+		t.Errorf("holds on the long records: %d forgotten, %d dropped twice; last lost by %s", st.Lost, st.Twice, st.LostBy)
 	}
 }
 
