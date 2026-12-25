@@ -35,7 +35,10 @@ type sram struct {
 	at     time.Time
 	id     uint32
 	hook   func(done, total int)
-	buf    [32 << 10]byte
+	// extremes, when set, makes it the image that picks samples and, asked to,
+	// keeps each step's extremes: the least and the greatest volts in a stretch.
+	extremes func(from, to float64) (lo, hi float64)
+	buf      [32 << 10]byte
 }
 
 func (m *sram) Arm(_ context.Context, c sramcapture.Config) error {
@@ -53,6 +56,7 @@ func (m *sram) meta() sramcapture.Metadata {
 	if c.DecimationLog2 != 0 {
 		x.SamplesPerWord, x.FractionBits, x.Interleaved = 1, 8, false
 	}
+	x.PeakPairs = c.Peak && c.DecimationLog2 != 0
 	x.SampleRateHz = 1 / sramcapture.SampleS / float64(x.Decimation)
 	return x
 }
@@ -98,7 +102,8 @@ func (m *sram) SupportsDecodedCapture() (bool, error)       { return false, nil 
 func (m *sram) PacketProtocols() (uint16, error)            { return 0, nil }
 func (m *sram) RawOnly() (bool, error)                      { return false, nil }
 func (m *sram) BoxDecimation() (bool, error)                { return false, nil }
-func (m *sram) PickDecimation() (bool, error)               { return false, nil }
+func (m *sram) PickDecimation() (bool, error)               { return m.extremes != nil, nil }
+func (m *sram) PeakDetect() (bool, error)                   { return m.extremes != nil, nil }
 func (m *sram) PickOnAsking() (bool, error)                 { return false, nil }
 func (m *sram) SymbolMatches() (uint16, error)              { return 0, nil }
 
@@ -126,6 +131,18 @@ func (m *sram) recall(offset, count, bucket uint32, dst io.Writer) (int64, error
 				lo, hi = min(lo, hi), max(lo, hi)
 			}
 			switch {
+			case x.PeakPairs: // words 2k and 2k+1: the extremes of two words' time
+				w := offset + i*step
+				from := (float64(w&^1) - float64(x.TriggerIndex)) * word
+				l, h := m.extremes(from, from+word*float64(max(step, 2)))
+				c := [2]byte{byte(min(max(math.Round(128+l), 0), 255)), byte(min(max(math.Round(128+h), 0), 255))}
+				if bucket > 0 { // the envelope of the pairs in the bucket
+					copy(m.buf[k:], []byte{0, c[0], 0, c[0], 1, c[1], 0, c[1]})
+					k += 8
+					break
+				}
+				copy(m.buf[k:], []byte{byte(w & 1), c[w&1], 0, c[w&1]})
+				k += 4
 			case q && bucket > 0:
 				copy(m.buf[k:], []byte{0, lo, 0, lo, 0, hi, 0, hi})
 				k += 8
@@ -180,7 +197,13 @@ type recordRig struct {
 // overwritten meanwhile, so that who still reads it is seen.
 func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *recordRig {
 	t.Helper()
-	b := acq.New(acq.Config{Memory: &sram{signal: signal}, Panel: nullBus{}})
+	return newRigOn(t, &sram{signal: signal})
+}
+
+// newRigOn is newRecordRig over fabric m.
+func newRigOn(t *testing.T, m *sram) *recordRig {
+	t.Helper()
+	b := acq.New(acq.Config{Memory: m, Panel: nullBus{}})
 	c := &composition{acq: b, codes: board.NewModelCodes(nil)}
 	c.fe = analog.New(nullSPI{}, func(time.Duration) {}, nil)
 	c.fe.OnOffset(func(ch int, code uint16) {

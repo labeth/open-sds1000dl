@@ -113,7 +113,7 @@ func (s *streamerFacet) Start(spec hal.StreamSpec) error {
 		return hal.Refuse("stream", "a stream is running")
 	}
 	if spec.Payload == hal.PayloadChunks {
-		if b.plan.Mode == hal.RollMode && b.plan.Content.Has(sample.PeakPairs) {
+		if b.plan.Mode == hal.RollMode && b.plan.Content.Has(sample.PeakPairs) && b.HasImage(ImageStream) {
 			return b.peakStart(spec)
 		}
 		if err := b.rollStart(spec); err != nil {

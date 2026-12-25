@@ -42,11 +42,11 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 	case r.Mode == hal.RollMode && b.mem != nil && b.rollStream.Load() && b.HasImage(ImageStream):
 		return peakRollPlanOf(r), nil
 	case r.Mode == hal.RollMode && b.mem != nil:
-		return rollPlanOf(r), nil
+		return rollPlanOf(r, r.Peaks && b.trig.caps.PeakDetect), nil
 	case r.Mode == hal.RollMode || r.Mode == hal.Stream:
 		return hal.Plan{}, hal.Refuse("roll and stream plans", "they run on the stream image through the Streamer")
 	case r.Mode == hal.Average || r.Mode == hal.HighRes && r.PrecisionHz <= 0:
-		return hal.Plan{}, hal.Refuse("acquisition mode", "the FPGA records samples as they come: averaging and the enhanced resolution's filter are math on the records")
+		return hal.Plan{}, hal.Refuse(hal.ModeRefusal, "the FPGA records samples as they come: averaging and the enhanced resolution's filter are math on the records")
 	case r.Depth < 0:
 		return hal.Plan{}, hal.Refuse("record depth", "a depth is a count of samples")
 	}
@@ -91,7 +91,10 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		if !caps.BoxDecim {
 			plan.Precision = hal.PrecisionSpec{RateHz: 1 / p.SampleS, Guard: dsp.PrecisionGuard, PassbandHz: .075 / p.SampleS}
 		}
-		if r.Mode == hal.PeakDetect && caps.PeakDetect {
+		if r.Mode == hal.PeakDetect {
+			if !caps.PeakDetect {
+				return hal.Plan{}, hal.Refuse(hal.ModeRefusal, noPeakDetect)
+			}
 			plan.Content = sample.ContentSetOf(sample.PeakPairs)
 			plan.Pick, plan.Precision = false, hal.PrecisionSpec{}
 		}
@@ -112,6 +115,10 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 	}
 	return plan, nil
 }
+
+// noPeakDetect is why a decimated record of an image without peak detect has
+// none.
+const noPeakDetect = "not available at this time/div: this FPGA image keeps no extremes"
 
 // soundPlan is the audio stream: both channels' averages over 2^soundLog2
 // samples, gap-free on the stream image (Streamer), whatever the timebase.
