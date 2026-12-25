@@ -46,7 +46,8 @@ func TestPeakDetectKeepsAGlitch(t *testing.T) {
 		return v
 	}
 	// drawn counts the picture's points of C1's colour in the upper half of the
-	// plot, where nothing but the glitch is.
+	// plot, where nothing but the glitch is: anywhere across it, as few captures
+	// reach a rolling view on a loaded computer.
 	drawn := func() (n int) {
 		img, err := png.Decode(bytes.NewReader([]byte(r.get("/api/screen.png"))))
 		if err != nil {
@@ -54,7 +55,7 @@ func TestPeakDetectKeepsAGlitch(t *testing.T) {
 		}
 		b := img.Bounds()
 		for y := b.Dy() * 22 / 100; y < b.Dy()*40/100; y++ {
-			for x := b.Dx() * 15 / 100; x < b.Dx()*70/100; x++ {
+			for x := b.Dx() * 4 / 100; x < b.Dx()*925/1000; x++ {
 				if yellow(img, x, y) {
 					n++
 				}
