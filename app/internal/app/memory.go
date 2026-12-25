@@ -22,7 +22,7 @@ const deepestRecord = 16 << 10
 var memoryTable = []memoryUse{
 	{"the records: 12 of 2 channels, code and precision word", 12 * 2 * deepestRecord * 3},
 	{"the program at rest: tables, screen", 7 << 20},
-	{"a bus search", 2 << 20},
+	{"a bus search, or a super-resolution", 12 << 20},
 	{"a picture drawn for a page or a program", 3 << 20},
 	{"the pages' and programs' replies on their way", 2 << 20},
 }

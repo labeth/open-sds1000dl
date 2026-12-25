@@ -57,6 +57,9 @@ func TestTheScopeLivesInItsMemory(t *testing.T) {
 	if prof.MaxDepth != deepestRecord || prof.Budget.RecordSlots != 0 {
 		t.Errorf("the profile's record is %d samples in %d memories, the table's %d in none", prof.MaxDepth, prof.Budget.RecordSlots, deepestRecord)
 	}
+	if n := prof.Budget.DepthCaps["superres_bins"]; n == 0 || n*80 > 12<<20 {
+		t.Errorf("a super-resolution of %d bins of 80 bytes does not fit its line", n)
+	}
 	if w := worstMemory(); w+w*gcPercent/100 > appMemoryLimit {
 		t.Errorf("%d bytes at the worst and %d%% of garbage are over %d", w, gcPercent, appMemoryLimit)
 	}
