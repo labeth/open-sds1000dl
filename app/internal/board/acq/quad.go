@@ -55,7 +55,7 @@ func (b *Board) OneChannelMode() bool { return !b.quadOff.Load() }
 // nil when none is: then the one wanted now decides (SetWantedTrigger).
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) quadFor(r hal.Request, trig *hal.TriggerSpec) bool {
-	if b.quadOff.Load() || len(r.Channels) != 1 || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
+	if b.quadOff.Load() || b.feDead.Load() || len(r.Channels) != 1 || !(r.TimePerDivS > 0) || r.TimePerDivS > QuadMaxTdiv*(1+1e-9) {
 		return false
 	}
 	ch := r.Channels[0]
@@ -194,6 +194,9 @@ func quadPlan(p hal.Plan) bool {
 // next words when it changed.
 // TRLC-LINKS: REQ-SDS-293
 func (b *Board) quadFrontEnd(on bool, ch int) {
+	if b.feDead.Load() && b.now().Sub(b.feTried) < feAgain {
+		return
+	}
 	if q, ok := b.frontEnd.FrontEnd.(quadSetter); ok {
 		q.SetQuad(on, ch)
 	}
