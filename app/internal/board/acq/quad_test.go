@@ -360,7 +360,7 @@ func TestPhaseKnown(t *testing.T) {
 				x[i] = uint8(100 + rng.IntN(56) + 6*(i&1))
 			}
 		}
-		b.conditionMain(m, 0, f)
+		b.conditionMain(m, sample.Main, 0, f)
 		if calibrated := f.Cond.Filter != ""; calibrated != interleaved {
 			t.Errorf("interleaved=%v: filter %q", interleaved, f.Cond.Filter)
 		}
