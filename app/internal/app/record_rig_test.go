@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"testing"
 	"time"
 
@@ -33,7 +34,10 @@ type sram struct {
 	at     time.Time
 	id     uint32
 	hook   func(done, total int)
-	buf    [32 << 10]byte
+	// extremes, when set, makes it the image that picks samples and, asked to,
+	// keeps each step's extremes: the least and the greatest volts in a stretch.
+	extremes func(from, to float64) (lo, hi float64)
+	buf      [32 << 10]byte
 }
 
 func (m *sram) Arm(_ context.Context, c sramcapture.Config) error {
@@ -51,6 +55,7 @@ func (m *sram) meta() sramcapture.Metadata {
 	if c.DecimationLog2 != 0 {
 		x.SamplesPerWord, x.FractionBits, x.Interleaved = 1, 8, false
 	}
+	x.PeakPairs = c.Peak && c.DecimationLog2 != 0
 	x.SampleRateHz = 1 / sramcapture.SampleS / float64(x.Decimation)
 	return x
 }
@@ -96,7 +101,8 @@ func (m *sram) SupportsDecodedCapture() (bool, error)       { return false, nil 
 func (m *sram) PacketProtocols() (uint16, error)            { return 0, nil }
 func (m *sram) RawOnly() (bool, error)                      { return false, nil }
 func (m *sram) BoxDecimation() (bool, error)                { return false, nil }
-func (m *sram) PickDecimation() (bool, error)               { return false, nil }
+func (m *sram) PickDecimation() (bool, error)               { return m.extremes != nil, nil }
+func (m *sram) PeakDetect() (bool, error)                   { return m.extremes != nil, nil }
 func (m *sram) PickOnAsking() (bool, error)                 { return false, nil }
 func (m *sram) SymbolMatches() (uint16, error)              { return 0, nil }
 
@@ -124,6 +130,18 @@ func (m *sram) recall(offset, count, bucket uint32, dst io.Writer) (int64, error
 				lo, hi = min(lo, hi), max(lo, hi)
 			}
 			switch {
+			case x.PeakPairs: // words 2k and 2k+1: the extremes of two words' time
+				w := offset + i*step
+				from := (float64(w&^1) - float64(x.TriggerIndex)) * word
+				l, h := m.extremes(from, from+word*float64(max(step, 2)))
+				c := [2]byte{byte(min(max(math.Round(128+l), 0), 255)), byte(min(max(math.Round(128+h), 0), 255))}
+				if bucket > 0 { // the envelope of the pairs in the bucket
+					copy(m.buf[k:], []byte{0, c[0], 0, c[0], 1, c[1], 0, c[1]})
+					k += 8
+					break
+				}
+				copy(m.buf[k:], []byte{byte(w & 1), c[w&1], 0, c[w&1]})
+				k += 4
 			case q && bucket > 0:
 				copy(m.buf[k:], []byte{0, lo, 0, lo, 0, hi, 0, hi})
 				k += 8
@@ -173,11 +191,18 @@ type recordRig struct {
 	url string
 }
 
-// newRecordRig runs the application on signal. It ends with
-// the test.
+// newRecordRig runs the application on signal. When the test ends no hold on a
+// long record may have been forgotten or dropped twice; a record given back is
+// overwritten meanwhile, so that who still reads it is seen.
 func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *recordRig {
 	t.Helper()
-	b := acq.New(acq.Config{Memory: &sram{signal: signal}, Panel: nullBus{}})
+	return newRigOn(t, &sram{signal: signal})
+}
+
+// newRigOn is newRecordRig over fabric m.
+func newRigOn(t *testing.T, m *sram) *recordRig {
+	t.Helper()
+	b := acq.New(acq.Config{Memory: m, Panel: nullBus{}})
 	c := &composition{acq: b, codes: board.NewModelCodes(nil)}
 	c.fe = analog.New(nullSPI{}, func(time.Duration) {}, nil)
 	c.fe.OnOffset(func(ch int, code uint16) {
@@ -211,6 +236,7 @@ func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *rec
 		cancel()
 		t.Fatal(err)
 	}
+	env.Records.Poison()
 	srv := httptest.NewServer(<-handler)
 	t.Cleanup(func() {
 		srv.Close()
@@ -218,8 +244,21 @@ func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *rec
 		if err := <-done; err != nil {
 			t.Error(err)
 		}
+		slotsKept(t, env)
 	})
 	return &recordRig{Env: env, t: t, url: srv.URL}
+}
+
+// slotsKept fails the test when a hold on a long record was forgotten or
+// dropped twice.
+func slotsKept(t *testing.T, env *scopeapp.Env) {
+	t.Helper()
+	runtime.GC()
+	runtime.GC()
+	time.Sleep(10 * time.Millisecond) // the collector's cleanups run beside
+	if st := env.Records.Stats(); st.Lost != 0 || st.Twice != 0 {
+		t.Errorf("holds on the long records: %d forgotten, %d dropped twice; last lost by %s", st.Lost, st.Twice, st.LostBy)
+	}
 }
 
 // set changes the instrument's state.
@@ -256,7 +295,58 @@ func (r *recordRig) after(seq uint64, what string, ok func(*sample.Frame) bool) 
 		}
 		if time.Now().After(end) {
 			st := r.Model.Snapshot()
-			r.t.Fatalf("no %s after %d; %s; running %v single %v shots %d; captures %d, coherent %d, false triggers %d, noise %v", what, seq, last, st.Running, st.Single, r.Model.Shots(), st.Frames, st.Coherent, st.FalseTriggers, st.NoiseTriggers)
+			r.t.Fatalf("no %s after %d; %s; running %v single %v shots %d, slots %+v held by %s; captures %d, coherent %d, false triggers %d, noise %v", what, seq, last, st.Running, st.Single, r.Model.Shots(), r.Records.Stats(), r.Records.Holders(), st.Frames, st.Coherent, st.FalseTriggers, st.NoiseTriggers)
 		}
 	}
+}
+
+func whole(f *sample.Frame) bool { return f.Depth > 0 && samplesOf(f) == f.Depth }
+
+// samplesOf is the samples frame f holds, whichever channels are on.
+func samplesOf(f *sample.Frame) int {
+	for i := range f.Traces {
+		if !f.Traces[i].Unread {
+			return f.Traces[i].Valid
+		}
+	}
+	return 0
+}
+
+// run runs until a few frames are new, stop and single until the whole record
+// is on screen.
+func (r *recordRig) run() {
+	r.t.Helper()
+	n := r.seq()
+	r.Model.SetRunning(true)
+	r.after(n+3, "live picture", func(*sample.Frame) bool { return true })
+}
+
+func (r *recordRig) stop() {
+	r.t.Helper()
+	n := r.seq()
+	r.Model.SetRunning(false)
+	r.after(n, "stopped record", whole)
+}
+
+func (r *recordRig) get(path string) string {
+	r.t.Helper()
+	req, err := http.NewRequestWithContext(r.t.Context(), http.MethodGet, r.url+path, nil)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return r.do(req)
+}
+
+func (r *recordRig) do(req *http.Request) string {
+	r.t.Helper()
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != http.StatusOK {
+		r.t.Fatalf("%s: %d %v %.200s", req.URL.Path, res.StatusCode, err, b)
+	}
+	return string(b)
 }

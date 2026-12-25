@@ -60,15 +60,21 @@ func PlanRoll(tdiv float64) RollPlan {
 	return p
 }
 
-// rollPlanOf is the hal plan of a roll request.
+// rollPlanOf is the hal plan of a roll request, its captures recorded as the
+// fabric's peak pairs when peak.
 // TRLC-LINKS: REQ-SDS-010
-func rollPlanOf(r hal.Request) hal.Plan {
+func rollPlanOf(r hal.Request, peak bool) hal.Plan {
 	p := PlanRoll(r.TimePerDivS)
+	content, note := sample.RawDecimated, "roll: back-to-back decimated captures; gaps between them hold the last value"
+	if peak {
+		p.Screen += p.Screen & 1 // whole pairs
+		content, note = sample.PeakPairs, "roll: back-to-back peak-detect captures; what passes in the gaps between them is not seen"
+	}
 	r.Channels = []int{0, 1} // the record holds both: a channel turned on keeps its view
 	return hal.Plan{
 		Request: r, Mode: hal.RollMode, SampleS: p.SampleS, Depth: p.Chunk, AcqDecim: 1 << p.Log,
-		Segments: 1, WinSamples: p.Screen, Content: sample.ContentSetOf(sample.RawDecimated),
-		Note: "roll: back-to-back decimated captures; gaps between them hold the last value",
+		Segments: 1, WinSamples: p.Screen, Content: sample.ContentSetOf(content),
+		Note: note,
 	}
 }
 
@@ -87,6 +93,9 @@ type rollState struct {
 	lastEnd   time.Time // the host time of the newest sample
 	next      uint64    // the next view sample's number
 	last      [2]uint16 // the newest view sample, held over the gaps
+	pair      [2]pairQ8 // with cfg.Peak: the newest pair, held over them
+	order     [2]uint16 // and the view's newest sample, which the next pair's order continues
+	accPair   [2]pairQ8 // and the partial software group's extremes
 	// the channels' scale the newest samples were captured at, the scale
 	// writes seen and the settle after the newest
 	scales    []sample.Scale
@@ -100,6 +109,9 @@ type rollState struct {
 	words         []uint16
 	formats       []hal.CodeFormat
 }
+
+// pairQ8 is an interval's extremes as Q8.8 words.
+type pairQ8 struct{ lo, hi uint16 }
 
 // rollStart starts the roll captures of the staged roll plan. OWNER.
 // TRLC-LINKS: REQ-SDS-010
@@ -117,10 +129,12 @@ func (b *Board) rollStart(spec hal.StreamSpec) error {
 		}
 	}
 	p := PlanRoll(b.plan.Request.TimePerDivS)
+	p.Screen = b.plan.WinSamples
 	b.roll = rollState{
 		running: true, plan: p, chans: slices.Clone(spec.Channels), scaleSeen: b.panel.scaleGen.Load(),
 		cfg: sramcapture.Config{
 			Source: sramcapture.ADC, DecimationLog2: p.Log, PreWords: uint32(p.Chunk - 1), PostWords: 1, //nolint:gosec // G115: a chunk is 8..Words words
+			Peak: b.plan.Content.Has(sample.PeakPairs),
 		},
 	}
 	return nil
@@ -146,7 +160,7 @@ func (b *Board) rollLease(ctx context.Context) (hal.StreamBlock, error) {
 			// a scale change: the partial group is dropped, the chunks armed in
 			// its settle too
 			r.scaleSeen, r.settle = seen, b.now().Add(rollSettle)
-			r.accN, r.accHeld, r.acc = 0, 0, [2]int64{}
+			r.accN, r.accHeld, r.acc, r.accPair = 0, 0, [2]int64{}, [2]pairQ8{}
 		}
 		cfg := r.cfg
 		t := b.StagedTrigger()
@@ -195,6 +209,9 @@ func (b *Board) rollLease(ctx context.Context) (hal.StreamBlock, error) {
 	if err == nil && len(raw.b) < 4 {
 		err = errors.New("empty roll chunk")
 	}
+	if err == nil && m.PeakPairs != r.cfg.Peak {
+		err = fmt.Errorf("roll chunk of peak pairs %v, asked %v", m.PeakPairs, r.cfg.Peak)
+	}
 	if err != nil {
 		return hal.StreamBlock{}, err
 	}
@@ -213,6 +230,9 @@ func (b *Board) rollLease(ctx context.Context) (hal.StreamBlock, error) {
 	}
 	r.lastEnd = end
 	r.rescale(scales)
+	if r.cfg.Peak {
+		return r.pairBlock(gap, raw.b), nil
+	}
 	return r.block(gap, raw.b), nil
 }
 
@@ -224,6 +244,8 @@ func (r *rollState) rescale(scales []sample.Scale) {
 		for k := range min(len(scales), len(r.scales)) {
 			ch := r.chans[k] & 1
 			r.last[ch] = rescaleWord(r.last[ch], r.scales[k], scales[k])
+			p := &r.pair[ch]
+			p.lo, p.hi = rescaleWord(p.lo, r.scales[k], scales[k]), rescaleWord(p.hi, r.scales[k], scales[k])
 		}
 	}
 	r.scales = scales
@@ -276,6 +298,73 @@ func (r *rollState) block(gap int, raw []byte) hal.StreamBlock {
 		add(1, [2]uint16{binary.LittleEndian.Uint16(raw[i:]), binary.LittleEndian.Uint16(raw[i+2:])}, false)
 	}
 	r.last = [2]uint16{binary.LittleEndian.Uint16(raw[len(raw)-4:]), binary.LittleEndian.Uint16(raw[len(raw)-2:])}
+	return r.out(first)
+}
+
+// pairBlock is block for a chunk of the fabric's peak pairs, gap in words as
+// there: view pairs, each a software group's extremes, the held time holding
+// the newest pair; a pair the chunk starts or ends in the middle of is left out.
+// TRLC-LINKS: REQ-SDS-010
+func (r *rollState) pairBlock(gap int, raw []byte) hal.StreamBlock {
+	g := r.plan.Group
+	gap = min(gap/2, (r.plan.Screen/2+1)*g)
+	if len(raw) >= 4 && raw[0] == peakMaxMark {
+		raw = raw[4:]
+	}
+	// a word holds a channel's code in its second byte, the first the mark
+	at := func(i, ch int) pairQ8 {
+		return pairQ8{lo: uint16(raw[i+2*ch+1]) << 8, hi: uint16(raw[i+4+2*ch+1]) << 8}
+	}
+	first := r.next
+	r.q[0], r.q[1], r.held = r.q[0][:0], r.q[1][:0], r.held[:0]
+	if r.next == 0 && r.accN == 0 && len(raw) >= 8 {
+		r.pair = [2]pairQ8{at(0, 0), at(0, 1)}
+	}
+	add := func(v [2]pairQ8, held bool) {
+		for ch := range v {
+			a := &r.accPair[ch]
+			if r.accN == 0 {
+				*a = v[ch]
+			}
+			a.lo, a.hi = min(a.lo, v[ch].lo), max(a.hi, v[ch].hi)
+		}
+		r.accN++
+		if held {
+			r.accHeld++
+		}
+		if r.accN < g {
+			return
+		}
+		h := 2*r.accHeld > g
+		for ch := range r.accPair {
+			r.q[ch] = append(r.q[ch], r.accPair[ch].lo, r.accPair[ch].hi)
+		}
+		r.held = append(r.held, h, h)
+		r.accN, r.accHeld = 0, 0
+	}
+	for range gap {
+		add(r.pair, true)
+	}
+	for i := 0; i+7 < len(raw); i += 8 {
+		r.pair = [2]pairQ8{at(i, 0), at(i, 1)}
+		add(r.pair, false)
+	}
+	for ch := range r.q {
+		q := r.q[ch]
+		for i := 0; i+1 < len(q); i += 2 { // each pair in the order that continues the trace
+			if last := r.order[ch]; int(last)-int(q[i]) > int(q[i+1])-int(last) {
+				q[i], q[i+1] = q[i+1], q[i]
+			}
+			r.order[ch] = q[i+1]
+		}
+	}
+	return r.out(first)
+}
+
+// out hands out the view samples gathered in q and held, the first of them
+// number first.
+// TRLC-LINKS: REQ-SDS-010
+func (r *rollState) out(first uint64) hal.StreamBlock {
 	n := len(r.held)
 	r.next += uint64(n)
 	r.words = slices.Grow(r.words[:0], n*len(r.chans))[:n*len(r.chans)]
