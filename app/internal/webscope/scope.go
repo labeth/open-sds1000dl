@@ -165,7 +165,8 @@ type Scope struct {
 	// setups is the numbered setup store behind /api/setup (SetSetupMemory).
 	setups webserver.Setups
 
-	capsOn bool // WithBoard: the capabilities document can be served
+	capsOn bool      // WithBoard: the capabilities document can be served
+	board  hal.Board // WithBoard's, nil without
 }
 
 // Option completes the scope's configuration.
@@ -205,8 +206,8 @@ type FPGAStacker interface {
 }
 
 // capsOfThisScope completes the HAL's projection with what this engine
-// serves: the trigger type it programs (the edge: the SDS1000DL+ has no
-// qualifier image), 25 codes a division, its five
+// serves: the trigger types its board runs on any of its images (the
+// page's four: edge, pulse, slope and video), 25 codes a division, its five
 // acquisition modes, its record depths, the 20 MHz limit, the 1 MΩ input
 // and the five F-keys (the page's own assumptions of a scope without caps,
 // so its page is the same with them), and the setup memory this adapter
@@ -218,6 +219,14 @@ func (s *Scope) capsOfThisScope(c *wire.Caps) {
 	}
 	c.Vertical.BWLimits = []string{"full", "20M"}
 	c.Trigger.Types = []string{"edge"}
+	if s.board != nil {
+		runs := hal.ReachableTrigCaps(s.board)
+		for _, n := range []hal.TrigNode{hal.NodePulse, hal.NodeSlope, hal.NodeVideo} {
+			if runs.Has(n) {
+				c.Trigger.Types = append(c.Trigger.Types, n.String())
+			}
+		}
+	}
 	c.Codes.CodesPerDiv = 25
 	c.Acquisition.Modes = []string{"normal", "average", "eres", "peak", "precision"}
 	c.Timebase.Depths = []int{2048, 6144, 14336, int(sramcapture.SamplesPerChannel)}
@@ -290,7 +299,7 @@ func New(sc Engine, fe Analog, lv Levels, panel Panel, screen func() []byte, opt
 		cfg.Routes = routesOf(ext)
 	}
 	if cfg.Board != nil {
-		s.capsOn = true
+		s.capsOn, s.board = true, cfg.Board
 		cfg.CapsEdit = s.capsOfThisScope
 	}
 	s.Scope = scopeweb.New(*cfg)
