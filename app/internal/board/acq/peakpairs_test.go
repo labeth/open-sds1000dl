@@ -5,6 +5,7 @@ package acq
 import (
 	"context"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/labeth/open-dso-core/hal"
@@ -61,7 +62,8 @@ func (m pairMem) RecallReadsOf(ctx context.Context, _ sramcapture.Metadata, read
 // In Peak Detect at a decimating timebase, on an image that keeps peak pairs,
 // the plan's records are the pairs alone and the capture asks the fabric for
 // them, not for picked samples; Normal picks as before, the full rate needs
-// neither, and an image without them picks in Peak Detect too.
+// neither, and an image without them refuses Peak Detect: it would record picked
+// samples as a peak record.
 // TRLC-LINKS: REQ-SDS-010
 func TestPeakDetectPlansFabricPairs(t *testing.T) {
 	for _, tc := range []struct {
@@ -75,7 +77,7 @@ func TestPeakDetectPlansFabricPairs(t *testing.T) {
 		{"peak detect, slow", true, hal.PeakDetect, 10e-3, true, false, sample.ContentSetOf(sample.PeakPairs)},
 		{"normal, slow", true, hal.Normal, 10e-3, false, true, sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)},
 		{"peak detect, full rate", true, hal.PeakDetect, 1e-6, false, false, sample.ContentSetOf(sample.RawFullRate, sample.PeakPairs)},
-		{"peak detect, no fabric pairs", false, hal.PeakDetect, 10e-3, false, true, sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)},
+		{"peak detect, no fabric pairs", false, hal.PeakDetect, 10e-3, false, false, 0},
 	} {
 		m := &fakeMem{freezeAt: 1, caps: map[string]bool{}}
 		b := New(Config{Memory: pairMem{fakeMem: m, peak: tc.peakImage}, Panel: &cs3Log{}})
@@ -84,6 +86,12 @@ func TestPeakDetectPlansFabricPairs(t *testing.T) {
 			t.Fatalf("%s: probed peak detect %v", tc.name, c.PeakDetect)
 		}
 		plan, err := b.Planner().Plan(hal.Request{Mode: tc.mode, Channels: []int{0, 1}, TimePerDivS: tc.tdiv, PretrigFrac: .5})
+		if tc.content == 0 {
+			if err == nil || !strings.Contains(err.Error(), noPeakDetect) {
+				t.Errorf("%s: %v, want it refused", tc.name, err)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
