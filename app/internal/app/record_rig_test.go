@@ -202,7 +202,7 @@ type recordRig struct {
 	*scopeapp.Env
 	t   *testing.T
 	url string
-	mem *sram
+	mem *sram // newRecordRigWith's
 	c   *composition
 }
 
@@ -223,7 +223,19 @@ func newRecordRigOn(t *testing.T, m *sram) *recordRig {
 // newRecordRigWith is newRecordRigOn on the bus p.
 func newRecordRigWith(t *testing.T, m *sram, p bus.Bus) *recordRig {
 	t.Helper()
+	r := rigOn(t, m, p, nil)
+	r.mem = m
+	return r
+}
+
+// rigOn is newRecordRig on the fabric m, the bus p and the images im, nil for
+// none.
+func rigOn(t *testing.T, m acq.Memory, p bus.Bus, im acq.ImageSwitcher) *recordRig {
+	t.Helper()
 	b := acq.New(acq.Config{Memory: m, Panel: p})
+	if im != nil {
+		b.SetImages(im)
+	}
 	c := &composition{acq: b, codes: board.NewModelCodes(nil)}
 	c.fe = analog.New(nullSPI{}, func(time.Duration) {}, nil)
 	c.fe.OnOffset(func(ch int, code uint16) {
@@ -267,7 +279,7 @@ func newRecordRigWith(t *testing.T, m *sram, p bus.Bus) *recordRig {
 		}
 		slotsKept(t, env)
 	})
-	return &recordRig{Env: env, t: t, url: srv.URL, mem: m, c: c}
+	return &recordRig{Env: env, t: t, url: srv.URL, c: c}
 }
 
 // slotsKept fails the test when a hold on a long record was forgotten or
