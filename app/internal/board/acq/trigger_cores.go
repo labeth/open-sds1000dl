@@ -32,8 +32,7 @@ const (
 // for this scope.)
 // TRLC-LINKS: REQ-SDS-011, REQ-SDS-016
 func (pp *planPart) compares() comparedWords {
-	switch {
-	case pp.decimLog2 != 0:
+	if pp.decimLog2 != 0 {
 		return rawHeld
 	}
 	return rawFirst
