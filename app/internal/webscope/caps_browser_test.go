@@ -130,9 +130,10 @@ func TestCapsBrowserSamePage(t *testing.T) {
 		t.Fatalf("with caps the title is %q, not the unit's", t0)
 	}
 	// the trigger types the board cannot run (the DL+ has no qualifier
-	// image: no pulse, slope or video) are disabled with its caps
+	// image: no pulse, slope or video) are disabled with its caps; Serial,
+	// the last, always is: it is armed in BUS, not picked here
 	rc := hal.ReachableTrigCaps(cmlBoard(t, analog.New(remoteSPI{}, func(time.Duration) {}, nil)))
-	want := []any{false, !rc.Has(hal.NodePulse), !rc.Has(hal.NodeSlope), !rc.Has(hal.NodeVideo)}
+	want := []any{false, !rc.Has(hal.NodePulse), !rc.Has(hal.NodeSlope), !rc.Has(hal.NodeVideo), true}
 	if got, _ := served["ttypeDisabled"].([]any); !reflect.DeepEqual(got, want) {
 		t.Fatalf("with caps the trigger types disabled are %v, want %v", got, want)
 	}
