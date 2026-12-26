@@ -4,6 +4,8 @@ package scpi
 
 import (
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -56,14 +58,18 @@ func TestSaveRecallSetupMemory(t *testing.T) {
 
 type fakeCurMeas struct {
 	fakeDisplay
-	cursors, meas bool
+	cursors bool
+	meas    []string
 }
 
 func (d *fakeCurMeas) CursorsOn() bool { return d.cursors }
 
 func (d *fakeCurMeas) SetCursorsOn(on bool) { d.cursors = on }
 
-func (d *fakeCurMeas) SetMeasOn(on bool) { d.meas = on }
+func (d *fakeCurMeas) AddMeas(id string, ch int) bool {
+	d.meas = append(d.meas, id+" C"+strconv.Itoa(ch+1))
+	return id != ""
+}
 
 type fakeSetupFiles struct {
 	fakeSetups
@@ -118,9 +124,11 @@ func TestPanelMemoryAndCursorVerbsActOrRefuse(t *testing.T) {
 	ok("CRMS OFF")
 	tok("CRMS TRACK", errOutOfRange)
 	ok("PACU PKPK,C1")
-	if !d.meas {
-		t.Fatal("PACU did not show the measurements")
+	ok("PACU FREQ,C2")
+	if want := []string{"pkpk C1", "freq C2"}; !slices.Equal(d.meas, want) {
+		t.Fatalf("PACU put %q on the display, want %q", d.meas, want)
 	}
+	tok("PACU NDUTY,C1", errOutOfRange) // the display has no such reading
 	tok("PACU BOGUS,C1", errOutOfRange)
 	tok("PACU PKPK,C3", errSuffix)
 	tok("CRST HREF,2.0", errOutOfRange)
