@@ -124,6 +124,9 @@ func composeInto(c *sramcapture.Config, pp *planPart, tp *trigPart) {
 		*c = sramcapture.Config{}
 	}
 	c.Source, c.DecimationLog2, c.Pick, c.Peak, c.Quad = pp.source, pp.decimLog2, pp.pick, pp.peak, pp.quad
+	if tp != nil {
+		tp.edge.place(c, pp.decimLog2 != 0)
+	}
 	if pp.words == 0 {
 		return
 	}
