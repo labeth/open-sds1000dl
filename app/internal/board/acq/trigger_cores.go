@@ -17,6 +17,28 @@ import (
 // where one core's noise fired without an edge. So the level is sent as the core
 // that decides will read it.
 
+// comparedWords is what the edge comparator of the image a capture runs on reads.
+type comparedWords uint8
+
+const (
+	rawFirst comparedWords = iota // each raw sample: the first core past the level fires
+	rawHeld                       // the raw samples, five on end past the level: the last core decides
+)
+
+// compares is what the comparator reads in a capture of plan pp: selected_trigger and
+// trigger_sustain of fpga/common/top.v:292-306. Every image compares the raw samples at every
+// timebase, and holds a crossing for a sample of every core where it decimates.
+// (STREAM_CAPTURE's images compare the averages they stream; fpga/build.ts builds none
+// for this scope.)
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-016
+func (pp *planPart) compares() comparedWords {
+	switch {
+	case pp.decimLog2 != 0:
+		return rawHeld
+	}
+	return rawFirst
+}
+
 // edgeLevel is an edge trigger's level for the comparator: its code on the record,
 // and how far the channel's lowest and highest core read from the record there.
 type edgeLevel struct {
@@ -43,16 +65,16 @@ func (in *trigInputs) edgeLevel(ch int, v float64, least uint8) edgeLevel {
 	return e
 }
 
-// place sets c's comparator level and re-arm band. The first core past the level
-// fires: the highest on a rising edge, the lowest on a falling one; and the band
-// spans the cores, for the one at the other end arms it again. held (a decimated
-// record): a sample of every core past the level fires, so the last core decides,
-// which is also the one that arms.
+// place sets c's comparator level and re-arm band for a comparator that reads words. The
+// first core past the level fires: the highest on a rising edge, the lowest on a
+// falling one; and the band spans the cores, for the one at the other end arms it
+// again. Held, the last core decides, which is also the one that arms.
 // TRLC-LINKS: REQ-SDS-011, REQ-SDS-016
-func (e *edgeLevel) place(c *sramcapture.Config, held bool) {
+func (e *edgeLevel) place(c *sramcapture.Config, words comparedWords) {
 	if !e.on {
 		return
 	}
+	held := words == rawHeld
 	off := e.hi
 	if c.Falling != held {
 		off = e.lo
