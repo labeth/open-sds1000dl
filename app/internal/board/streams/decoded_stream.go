@@ -148,7 +148,6 @@ func (d *DecodedStreams) ReadDecodedLines(ctx context.Context, id sramcapture.Re
 		if err := d.decodedIdentity(id); err != nil {
 			return nil, err
 		}
-		d.decodedContact = time.Now() // a reader follows the session
 		if lines = d.decodedLines; !lines {
 			return nil, nil
 		}
