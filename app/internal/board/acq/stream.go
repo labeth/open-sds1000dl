@@ -183,7 +183,9 @@ func (s *streamerFacet) Start(spec hal.StreamSpec) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := b.mem.StartStreamMarked(ctx, scfg, sramcapture.StreamMarkMode{Rise: marks && mc.Rise, Fall: marks && mc.Fall}); err != nil {
+	if err := b.StartCapture(ctx, func(ctx context.Context) error {
+		return b.mem.StartStreamMarked(ctx, scfg, sramcapture.StreamMarkMode{Rise: marks && mc.Rise, Fall: marks && mc.Fall})
+	}); err != nil {
 		if p, ok := b.panel.bus.(streamPumper); ok {
 			_, _ = p.SetIsolatedStreamPump(false) // the ring's memory
 		}

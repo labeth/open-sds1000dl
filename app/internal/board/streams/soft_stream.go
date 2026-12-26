@@ -1509,7 +1509,7 @@ func (d *DecodedStreams) softArmRecord(s *softStream) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	err := d.h.memory().Arm(ctx, c)
+	err := d.h.board().StartCapture(ctx, func(ctx context.Context) error { return d.h.memory().Arm(ctx, c) })
 	cancel()
 	if err != nil {
 		s.err = err
@@ -1568,7 +1568,7 @@ func (d *DecodedStreams) softArmCapture(s *softStream, feature, longest float64)
 	c := d.softRecordConfig(s, words, log, pat)
 	s.symCount = d.h.symbolCount(&c)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	err := d.h.memory().Arm(ctx, c)
+	err := d.h.board().StartCapture(ctx, func(ctx context.Context) error { return d.h.memory().Arm(ctx, c) })
 	cancel()
 	if err != nil {
 		d.h.busErr(err)
