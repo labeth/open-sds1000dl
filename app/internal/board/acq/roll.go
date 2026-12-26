@@ -131,7 +131,7 @@ func (b *Board) rollStart(spec hal.StreamSpec) error {
 	p := PlanRoll(b.plan.Request.TimePerDivS)
 	p.Screen = b.plan.WinSamples
 	b.roll = rollState{
-		running: true, plan: p, chans: slices.Clone(spec.Channels), scaleSeen: b.panel.scaleGen.Load(),
+		running: true, plan: p, chans: slices.Clone(spec.Channels), scaleSeen: b.panel.scaleGen.Load(), settle: b.settledAt,
 		cfg: sramcapture.Config{
 			Source: sramcapture.ADC, DecimationLog2: p.Log, PreWords: uint32(p.Chunk - 1), PostWords: 1, //nolint:gosec // G115: a chunk is 8..Words words
 			Peak: b.plan.Content.Has(sample.PeakPairs),

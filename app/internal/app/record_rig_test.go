@@ -22,6 +22,7 @@ import (
 	scope "github.com/labeth/open-sds1000dl/app"
 	"github.com/labeth/open-sds1000dl/app/internal/board"
 	"github.com/labeth/open-sds1000dl/app/internal/board/acq"
+	"github.com/labeth/open-sds1000dl/app/internal/bus"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
 )
 
@@ -216,7 +217,13 @@ func newRecordRig(t *testing.T, signal func(id uint32, ns float64) float64) *rec
 // newRecordRigOn is newRecordRig over fabric m.
 func newRecordRigOn(t *testing.T, m *sram) *recordRig {
 	t.Helper()
-	b := acq.New(acq.Config{Memory: m, Panel: nullBus{}})
+	return newRecordRigWith(t, m, nullBus{})
+}
+
+// newRecordRigWith is newRecordRigOn on the bus p.
+func newRecordRigWith(t *testing.T, m *sram, p bus.Bus) *recordRig {
+	t.Helper()
+	b := acq.New(acq.Config{Memory: m, Panel: p})
 	c := &composition{acq: b, codes: board.NewModelCodes(nil)}
 	c.fe = analog.New(nullSPI{}, func(time.Duration) {}, nil)
 	c.fe.OnOffset(func(ch int, code uint16) {
