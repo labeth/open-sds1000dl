@@ -53,6 +53,29 @@ type streamerFacet Board
 // it takes longer than the fabric waits (bus.Dev with a worker).
 type streamHolder interface{ HoldIsolatedStreamRing() error }
 
+// SetRoomLook has the memory for a stream (StreamRoom) told by look in place of
+// the system (a test's scope that is short of it); set before the owner runs.
+// TRLC-LINKS: REQ-SDS-035
+func (b *Board) SetRoomLook(look func() error) { b.roomLook = look }
+
+// StreamRoom refuses a stream while the scope has not the memory for one; nil
+// when it has, and on a board without a worker. A decoded capture asks it before
+// it touches anything: its events and transcript take memory while it runs. ANY.
+// TRLC-LINKS: REQ-SDS-018, REQ-SDS-035
+func (b *Board) StreamRoom() error {
+	if _, ok := b.panel.bus.(streamHolder); !ok {
+		return nil
+	}
+	look := b.roomLook
+	if look == nil {
+		look = bus.RingRoom
+	}
+	if err := look(); err != nil {
+		return hal.RefuseNow("stream", err.Error())
+	}
+	return nil
+}
+
 // streamPumper is the bus worker's stream-bank pump (bus.Dev with a worker).
 type streamPumper interface {
 	SetIsolatedStreamPump(bool) (bool, error)

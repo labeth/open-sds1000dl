@@ -71,6 +71,7 @@ type Board struct {
 	scratch    readScratch
 	cond       condState
 	stream     streamState
+	roomLook   func() error // whether the scope has the memory for a stream (StreamRoom); nil: bus.RingRoom
 	roll       rollState
 	peak       peakState              // the roll stream on the stream image (roll_stream.go)
 	rollStream atomic.Bool            // roll streams peak pairs on the stream image (SetRollStream)

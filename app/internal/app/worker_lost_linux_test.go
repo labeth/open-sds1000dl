@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -36,6 +37,13 @@ func TestMain(m *testing.M) {
 	}
 	os.Exit(m.Run())
 }
+
+// lostLine is what the log last said of a lost worker.
+var lostLine atomic.Pointer[string]
+
+// lostSays is that line: the memory, both processes, the thread that started the
+// worker, and the look before, when both were there.
+var lostSays = regexp.MustCompile(`now MemFree \d+ kB, to be had \d+ kB; app oom_score \d+ VmRSS \d+ kB; worker .*; the thread that started it is alive; [\d.]+ s before: MemFree .* worker oom_score \d+ VmRSS \d+ kB$`)
 
 // answerCalls is a worker without a GPMC: it answers each call on the socket fd
 // with as many bytes of ones as were asked for.
@@ -165,7 +173,11 @@ func TestALostWorkerEndsTheApplication(t *testing.T) {
 				t.Error(err)
 			}
 			err = d.StartWorker(self, func(f string, a ...any) {
-				if _, pid, ok := strings.Cut(fmt.Sprintf(f, a...), "pid="); ok {
+				line := fmt.Sprintf(f, a...)
+				if strings.Contains(line, "is lost") {
+					lostLine.Store(&line)
+				}
+				if _, pid, ok := strings.Cut(line, "pid="); ok {
 					_, _ = fmt.Sscan(pid, &worker)
 				}
 			})
@@ -242,6 +254,11 @@ func TestALostWorkerEndsTheApplication(t *testing.T) {
 		}
 		if !told && c.sig == syscall.SIGSTOP {
 			t.Errorf("%s: the screen shows live captures until the end", name)
+		}
+		if l := lostLine.Swap(nil); l == nil || !lostSays.MatchString(*l) {
+			t.Errorf("%s: the log does not say what there was: %v", name, l)
+		} else {
+			t.Log(*l)
 		}
 		env, _, stop, done := start()
 		if st := env.Model.Snapshot(); !st.Running || st.TdivS != tb.TdivS {
