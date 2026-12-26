@@ -146,6 +146,8 @@ func recordRoute(t *testing.T, h http.Handler, rq routeReq, out *bytes.Buffer) *
 		return rec
 	}
 	b = normalizeClock(b)
+	// The goldens are of the 125 MHz build; another one states its own full rate.
+	b = bytes.ReplaceAll(b, fmt.Appendf(nil, `"full_rate_s":%de-9`, int(1000/sramcapture.SampleRateMHz)), []byte(`"full_rate_s":4e-9`))
 	sum := sha256.Sum256(b)
 	fmt.Fprintf(out, "body: %d bytes, sha256 %s\n", len(b), hex.EncodeToString(sum[:]))
 	switch ct := res.Header.Get("Content-Type"); {
