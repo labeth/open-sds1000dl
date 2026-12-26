@@ -203,6 +203,7 @@ func (s *streamerFacet) Start(spec hal.StreamSpec) error {
 		owned, err := p.SetIsolatedStreamPump(true)
 		if err != nil {
 			_ = s.Stop()
+			_, _ = p.SetIsolatedStreamPump(false) // the ring's memory
 			return err
 		}
 		if owned {
