@@ -226,8 +226,19 @@ func (d *Draft) ConfigInto(c *sramcapture.Config) { composeInto(c, &d.plan, d.tr
 // first arm since Stop (CommitArms counts them); a plain re-arm commits the
 // same configuration again. OWNER.
 // TRLC-LINKS: REQ-SDS-008
-func (a *acquirerFacet) Arm() error {
-	b := (*Board)(a)
+func (a *acquirerFacet) Arm() error { return (*Board)(a).arm(false) }
+
+var _ hal.SettledArmer = (*acquirerFacet)(nil)
+
+// ArmSettled is Arm once the front end is at rest after what it writes. A
+// capture armed before (Arm) says so in its status when its record holds
+// samples of the settling. OWNER.
+// TRLC-LINKS: REQ-SDS-008, REQ-SDS-015
+func (a *acquirerFacet) ArmSettled() error { return (*Board)(a).arm(true) }
+
+// arm is Arm, or with settled ArmSettled.
+// TRLC-LINKS: REQ-SDS-008
+func (b *Board) arm(settled bool) error {
 	if b.mem == nil {
 		return hal.Refuse("acquisition", "no SRAM capture fabric")
 	}
@@ -244,8 +255,10 @@ func (a *acquirerFacet) Arm() error {
 	// The offset DACs a range's change staged, and the level's, before the
 	// capture: written after it, they moved the trace within the record.
 	b.flushPanel()
-	b.settleFrontEnd()
+	b.settleFrontEnd(settled)
 	b.takeRecordAt(b.armFrontEnd())
+	b.armedAt = b.now()
+	b.untrigAt, b.preTime = b.armedAt, b.planned.preTime()
 	ctx, cancel := context.WithTimeout(context.Background(), armTimeout)
 	cfg := b.staged()
 	err := b.mem.Arm(ctx, *cfg)
@@ -279,6 +292,7 @@ func (a *acquirerFacet) Wait(ctx context.Context, timeout time.Duration) (hal.St
 	b := (*Board)(a)
 	deadline := time.Now().Add(timeout)
 	for {
+		at := b.now()
 		m, err := b.mem.Poll()
 		if err != nil {
 			return hal.Status{}, err
@@ -299,7 +313,11 @@ func (a *acquirerFacet) Wait(ctx context.Context, timeout time.Duration) (hal.St
 			// a forced record is no trigger, whatever the fabric's flag says
 			// after the force (the owner forces only an untriggered capture)
 			b.recStatus = hal.Status{Triggered: m.Triggered && !b.forced, Forced: b.forced, Done: true, Coherent: true, Record: recordID(m)}
+			b.recStatus.Unsettled = b.unsettled()
 			return b.recStatus, nil
+		}
+		if !m.Triggered {
+			b.untrigAt = at
 		}
 		if err := ctx.Err(); err != nil {
 			return hal.Status{Triggered: m.Triggered}, err
@@ -324,8 +342,13 @@ var _ hal.AutoWaiter = (*acquirerFacet)(nil)
 // holds samples on both sides. OWNER.
 // TRLC-LINKS: REQ-SDS-009, REQ-SDS-011
 func (a *acquirerFacet) AutoWait() time.Duration {
-	p := (*Board)(a).planned
-	return autoWaitBase + time.Duration(float64(p.pre)*float64(p.perWord)*p.sampleS*float64(time.Second))
+	return autoWaitBase + (*Board)(a).planned.preTime()
+}
+
+// preTime is how long the record's part before the trigger is.
+// TRLC-LINKS: REQ-SDS-008
+func (p *planPart) preTime() time.Duration {
+	return time.Duration(float64(p.pre) * float64(p.perWord) * p.sampleS * float64(time.Second))
 }
 
 // Force forces the waiting capture's trigger. OWNER.
