@@ -245,7 +245,7 @@ func (b *Board) arm(settled bool) error {
 	if b.mem == nil {
 		return hal.Refuse("acquisition", "no SRAM capture fabric")
 	}
-	b.followACLevel()
+	b.followInputs()
 	commit := b.stopped || b.stageGen != b.armedGen
 	if b.frontEnd != nil {
 		b.quadFrontEnd(b.planned.quad, int(b.planned.quadCh))
