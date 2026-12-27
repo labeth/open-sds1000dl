@@ -296,7 +296,12 @@ var errNoReload = errors.New("no image switcher")
 // TRLC-LINKS: REQ-SDS-231
 func (b *Board) StartConverters(why string, reload func() error) {
 	b.adc.retry = time.Time{}
-	if err := b.restartEncode(); err != nil {
+	// it also sets CH2's capture edge (ch2Late), which no later step does
+	for range 3 {
+		err := b.restartEncode()
+		if err == nil {
+			break
+		}
 		b.logf("engine: encode restart: %v", err)
 	}
 	b.beat()

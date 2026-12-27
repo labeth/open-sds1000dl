@@ -231,3 +231,23 @@ func TestAFailedCheckClearsNoFault(t *testing.T) {
 		t.Errorf("after checks that failed: %+v", h)
 	}
 }
+
+// The restart after an image load, which also sets CH2's capture edge, is tried again
+// when it fails: CH2 stayed half a period off CH1 until the next load.
+// TRLC-LINKS: REQ-SDS-231
+func TestAFailedRestartIsTriedAgain(t *testing.T) {
+	b, _, _ := newTestBoard()
+	n := 0
+	b.SetConverterPort(ConverterPort{
+		Snapshot: func(context.Context) ([10]uint8, error) { return [10]uint8{}, errors.New("no answer") },
+		Restart: func() error {
+			if n++; n == 1 {
+				return errors.New("a lost write")
+			}
+			return nil
+		},
+	})
+	if b.StartConverters("the start", nil); n != 2 {
+		t.Errorf("%d restarts for one that failed", n)
+	}
+}
