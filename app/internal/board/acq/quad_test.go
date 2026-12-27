@@ -177,7 +177,7 @@ func TestQuadOffsets(t *testing.T) {
 	if !q.ready {
 		t.Fatal("no estimate after 40 records")
 	}
-	own := (want[0] + want[2]) / 2 // C1's own cores keep their level
+	own := (want[0] + want[1]) / 2 // C1's own cores keep their level
 	for p := range 4 {
 		if math.Abs(q.off[p]-(want[p]-own)) > .1 {
 			t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
@@ -315,8 +315,9 @@ func TestQuadOffsetsAtAnyStart(t *testing.T) {
 				if !q.ready {
 					t.Fatalf("no estimate after 20 records (%g windows)", q.n)
 				}
-				// the shown channel's own cores, ch and ch+2, keep its level
-				own := (want[ch] + want[ch+2]) / 2
+				// the shown channel's own cores keep its level: E3.CH1 and
+				// E4.CH1 are bytes 0 and 1 of a word, E3.CH2 and E4.CH2 2 and 3
+				own := (want[2*ch] + want[2*ch+1]) / 2
 				for p := range 4 {
 					if math.Abs(q.off[p]-(want[p]-own)) > .1 {
 						t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
@@ -442,7 +443,7 @@ func TestQuadGains(t *testing.T) {
 			sum[k&3] += float64(v) / 256
 			n[k&3]++
 		}
-		ref := (sum[0]/float64(n[0]) + sum[2]/float64(n[2])) / 2 // C1's own cores
+		ref := (sum[0]/float64(n[0]) + sum[1]/float64(n[1])) / 2 // C1's own cores
 		for p := range 4 {
 			if d := sum[p]/float64(n[p]) - ref; math.Abs(d) > .15 {
 				t.Errorf("level %g: core %d %.2f codes from the own cores after the correction (slopes %v)", want, p, d, q.slope)
@@ -506,13 +507,13 @@ func TestQuadFollowsTheRange(t *testing.T) {
 		}
 		b.armedPlan = hal.Plan{Request: hal.Request{Channels: []int{0}}, AcqDecim: 1, SampleS: 1e-9}
 	}
-	// core 1 reads delta codes off the others
+	// core 2, of the other path, reads delta codes off the others
 	records := func(n int, delta float64) {
 		for i := range n {
 			f := quadFrame(16384)
 			for k := range 16384 {
 				v := 128 + 40*math.Sin(2*math.Pi*float64(k)/20000+float64(i)) + rng.NormFloat64()*.7
-				if k&3 == 1 {
+				if k&3 == 2 {
 					v += delta
 				}
 				f.Codes8(0)[k] = uint8(math.Round(v))
@@ -523,8 +524,8 @@ func TestQuadFollowsTheRange(t *testing.T) {
 	arm()
 	records(40, 4)
 	q := &b.cond.quad
-	if !q.ready || math.Abs(q.off[1]-4) > .3 {
-		t.Fatalf("offsets %.2f (ready %v), want core 1 at +4", q.off, q.ready)
+	if !q.ready || math.Abs(q.off[2]-4) > .3 {
+		t.Fatalf("offsets %.2f (ready %v), want core 2 at +4", q.off, q.ready)
 	}
 	n := q.n
 	vdiv = 1
@@ -537,8 +538,8 @@ func TestQuadFollowsTheRange(t *testing.T) {
 		t.Fatal("the first record at another range is left uncorrected")
 	}
 	records(39, -3)
-	if math.Abs(q.off[1]+3) > .3 {
-		t.Fatalf("offsets %.2f at the new range, want core 1 at -3: the old range's records count", q.off)
+	if math.Abs(q.off[2]+3) > .3 {
+		t.Fatalf("offsets %.2f at the new range, want core 2 at -3: the old range's records count", q.off)
 	}
 }
 
@@ -590,5 +591,30 @@ func TestARefusedTriggerChangesNoCapture(t *testing.T) {
 	}
 	if !quadPlan(b.plan) || b.trig.reads != reads || b.trig.bus || b.Staged() != cfg {
 		t.Errorf("one channel %v, the trigger reads %d (was %d)", quadPlan(b.plan), b.trig.reads, reads)
+	}
+}
+
+// One channel on: the other channel's path, codes away, does not move the level shown.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestTheOtherPathDoesNotMoveTheLevel(t *testing.T) {
+	for ch := range 2 {
+		x := make([]uint8, 16384)
+		for k := range x {
+			if x[k] = 128; k&3 >= 2 == (ch == 0) {
+				x[k] = 138
+			}
+		}
+		var q quadEstimator
+		q.observe(ch, 1, x)
+		if !q.ready {
+			t.Fatal("not measured")
+		}
+		out := make([]uint16, len(x))
+		q.apply(x, out)
+		for k, v := range out {
+			if v != 128<<8 {
+				t.Fatalf("C%d: sample %d reads %.2f, the channel is at 128", ch+1, k, float64(v)/256)
+			}
+		}
 	}
 }
