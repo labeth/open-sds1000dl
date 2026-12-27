@@ -84,8 +84,9 @@ func (b *Board) SetWantedTrigger(fn func() hal.TriggerSpec) { b.wantTrig = fn }
 // trigger reads none, so any channel may be shown; otherwise every stage is
 // an edge, pulse, slope, runt, timeout or video node, or a bus of one line,
 // on one analog channel, with no gate, pattern or zone on another channel.
-// The fabric matches a bus or a zone on the converter path of its own
-// channel, whose stream the mode leaves as it is.
+// The fabric reads samples ch and ch+2 of a word, a core of each path
+// (dl_frontend.v), a bus the second alone: trigInputs takes their offsets into
+// the levels and the band.
 // TRLC-LINKS: REQ-SDS-293
 func triggerReads(s hal.TriggerSpec) int {
 	if s.FreeRun {

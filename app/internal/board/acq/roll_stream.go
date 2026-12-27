@@ -73,9 +73,10 @@ func peakRollPlanOf(r hal.Request) hal.Plan {
 // short chunks on whatever image is loaded, so a timebase step into or out
 // of roll is instant; on, it streams peak pairs on the stream image, gap
 // free, at the cost of an image load whenever roll starts or ends. Its
-// planner answers a roll request with the way chosen. ANY.
+// planner answers a roll request with the way chosen. A board without the stream
+// image rolls in chunks and keeps no other wish. ANY.
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-035
-func (b *Board) SetRollStream(on bool) { b.rollStream.Store(on) }
+func (b *Board) SetRollStream(on bool) { b.rollStream.Store(on && b.HasImage(ImageStream)) }
 
 // RollStream is the roll-stream preference. ANY.
 // TRLC-LINKS: REQ-SDS-010, REQ-SDS-035

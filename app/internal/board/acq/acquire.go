@@ -179,7 +179,7 @@ func (d *Draft) Configure(p hal.Plan) error {
 // TRLC-LINKS: REQ-SDS-011
 func (d *Draft) Program(s hal.TriggerSpec) error {
 	b := d.b
-	in := b.trigInputs()
+	in := b.trigInputsOf(&d.plan)
 	if b.trig.kept.matches(&s, &in) {
 		d.trig = b.trig.stagedPart()
 		return nil

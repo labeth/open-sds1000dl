@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -376,3 +377,13 @@ func (m boardMatrix) ReadMatrix() ([5]uint16, bool) { return m.b.ReadMatrix() }
 
 // TRLC-LINKS: REQ-SDS-135
 func (m boardMatrix) SetLEDs(word uint16) { m.b.StageLamps(word) }
+
+// noStacker is the FPGA stacking source of a scope without the stacking image: it
+// says why, before any capture is stopped for it.
+type noStacker string
+
+// FPGAStack refuses with the reason.
+// TRLC-LINKS: REQ-SDS-141
+func (why noStacker) FPGAStack(context.Context, engine.FPGAStackRequest) (engine.FPGAStackResult, error) {
+	return engine.FPGAStackResult{}, errors.New(string(why))
+}

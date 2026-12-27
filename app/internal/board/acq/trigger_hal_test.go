@@ -256,3 +256,36 @@ func TestSlopeLevelsLeaveRoomForTheirBand(t *testing.T) {
 		}
 	}
 }
+
+// A decimated Peak Detect record holds a bucket's two extremes alone, which are what the
+// zones read there: a zone trigger is refused with the reason, in a draft too, and taken
+// in Normal.
+// TRLC-LINKS: REQ-SDS-014
+func TestZonesAreRefusedOnPeakPairs(t *testing.T) {
+	b, _, _ := newTestBoard()
+	b.trig.caps.Qualifier, b.trig.caps.PeakDetect = true, true
+	src := hal.Source{Kind: hal.Analog}
+	spec := hal.TriggerSpec{Stages: []hal.TrigStage{{
+		Node: hal.NodeEdge, Source: src, Levels: hal.Levels{Slope: hal.Rising},
+		Zones: []hal.Zone{{Source: src, FromS: 1e-6, ToS: 2e-6, Low: .1, High: .2}},
+	}}}
+	d := b.Draft()
+	for _, mode := range []hal.AcqMode{hal.Normal, hal.PeakDetect, hal.Normal} {
+		plan, err := b.Planner().Plan(hal.Request{Channels: []int{0, 1}, TimePerDivS: 500e-6, Mode: mode})
+		if err != nil || plan.AcqDecim == 1 {
+			t.Fatalf("mode %v: decimated by %d, %v", mode, plan.AcqDecim, err)
+		}
+		d.Reset()
+		if err := d.Configure(plan); err != nil {
+			t.Fatal(err)
+		}
+		drafted := d.Program(spec)
+		if err := b.Acquirer().Configure(plan); err != nil {
+			t.Fatal(err)
+		}
+		staged := b.Trigger().Program(spec)
+		if want := mode == hal.PeakDetect; (drafted != nil) != want || (staged != nil) != want {
+			t.Errorf("mode %v: drafted %v, staged %v", mode, drafted, staged)
+		}
+	}
+}
