@@ -211,6 +211,7 @@ type trigInputs struct {
 	// quad: offsets are the one-channel mode's, of the two cores the trigger reads;
 	// the bus receivers read the second alone
 	quad bool
+	peak bool // the record's words are the fabric's peak pairs
 }
 
 // trigInputs is the board's inputs now.
@@ -220,7 +221,7 @@ func (b *Board) trigInputs() trigInputs { return b.trigInputsOf(&b.planned) }
 // trigInputsOf is the board's inputs for a capture of plan pp.
 // TRLC-LINKS: REQ-SDS-011
 func (b *Board) trigInputsOf(pp *planPart) trigInputs {
-	in := trigInputs{scale: b.armFrontEnd().scale, caps: b.trig.caps}
+	in := trigInputs{peak: pp.peak, scale: b.armFrontEnd().scale, caps: b.trig.caps}
 	if b.trig.offsets != nil {
 		in.offsets, in.haveOffsets = *b.trig.offsets, true
 		if c := b.cond.cal; c != nil {
@@ -326,6 +327,10 @@ func (b *Board) trigConfig(s *hal.TriggerSpec, in *trigInputs, tp *trigPart) err
 		z, delayS, why := b.planZones(g.Zones, in)
 		if !b.trig.caps.Qualifier && !s.FreeRun && !b.HasImage(ImageQualify) {
 			return notOnBoard("zone trigger", "it needs the qualifier FPGA image")
+		}
+		if why == "" && in.peak {
+			// the zones read the record's words (top.v, zone_trigger_word)
+			why = "in Peak Detect at this time/div the FPGA keeps the lowest and highest value alone, so a signal through a zone between them is not seen: use Normal"
 		}
 		if why != "" && !s.FreeRun {
 			return hal.Refuse("zone trigger", why)
