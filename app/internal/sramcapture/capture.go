@@ -807,7 +807,7 @@ func (c *Capture) Arm(ctx context.Context, cfg Config) (err error) { //nolint:go
 		return e
 	}
 	if revision >= 6 && cfg.Pair != 0 {
-		return errors.New("sramcapture: interleaved image uses all five pairs; pair must be zero")
+		return errors.New("sramcapture: the image uses both converter pairs; pair must be zero")
 	}
 	if revision < 9 && cfg.DecimationLog2 != 0 {
 		return errors.New("sramcapture: fabric lacks precision decimation")

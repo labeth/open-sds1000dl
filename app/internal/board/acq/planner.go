@@ -84,7 +84,7 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		// all four cores on the one channel: twice the rate and the samples
 		plan.SampleS, plan.Depth, plan.WinSamples = p.SampleS/2, 2*p.Samples, 2*p.Screen
 		plan.IndexStep = quadIndexStep
-		plan.Note = "one channel on: all four converter cores sample it, 500 MS/s"
+		plan.Note = fmt.Sprintf("one channel on: all four converter cores sample it, %.0f MS/s", 1e-6/plan.SampleS)
 	}
 	if p.Log != 0 {
 		plan.Content = sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)
