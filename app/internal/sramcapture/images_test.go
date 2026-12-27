@@ -126,7 +126,7 @@ func TestRecallOnEveryImage(t *testing.T) {
 		t.Logf("%s: revision %d, buffer %d", name, im.revision, im.buffer)
 		f := frozenBus()
 		f.revision, f.bufferCapacity = im.revision, im.buffer
-		f.staged[15], f.staged[19] = 500, 2
+		f.staged[15], f.staged[19] = SampleRateMHz, 2 // the converters' rate, locked
 		f.corruptBurstHead = true
 		c := client(t, f)
 		var dst bytes.Buffer
