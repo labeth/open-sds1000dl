@@ -3,7 +3,7 @@
 package streams
 
 import (
-	"errors"
+	"strings"
 	"testing"
 
 	"github.com/labeth/open-dso-core/decodedlines"
@@ -67,12 +67,13 @@ func TestDecodedStreamOnErrorPlansTheErrorToken(t *testing.T) {
 	}
 }
 
-// A stream to stop on an I2C error is refused in words, not started to run for
-// ever: the DL+ has no external SRAM, and so no BUS stream of any kind.
+// I2C's receiver reports no errors: a stream to stop on one is refused in
+// words, not started to run for ever.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func TestI2CStreamOnErrorIsRefused(t *testing.T) {
-	_, err := testStreams(nil, nil).BeginDecodedStream(t.Context(), SerialParams{Proto: core.SerI2C, ChB: 1}, StreamOnError, 0)
-	if !errors.Is(err, ErrNoBusStream) {
+	d, _ := reloadStreams(t, &loadRecorder{}) // with the stream image the SDS1000DL+ does not have
+	_, err := d.BeginDecodedStream(t.Context(), SerialParams{Proto: core.SerI2C, ChB: 1}, StreamOnError, 0)
+	if err == nil || !strings.Contains(err.Error(), "reports no errors") {
 		t.Fatalf("a stream to stop on an I2C error: %v", err)
 	}
 }

@@ -171,7 +171,8 @@ type softStream struct {
 	ringLog  uint8
 	ringCfg  sramcapture.Config
 	ringErr  error
-	ringWhy  string // why a value stop has no ring
+	ringRan  time.Duration // the stream's time when the ring was seen frozen
+	ringWhy  string        // why a value stop has no ring
 	sessBase uint64
 	sessAt   time.Time // when this stream session started
 
@@ -407,7 +408,7 @@ func (d *DecodedStreams) beginSoftStream(ctx context.Context, p SerialParams, tr
 			return nil, fmt.Errorf("not on the SDS1000DL+: streaming %s needs the %s FPGA image", dec.Name, want)
 		}
 		d.h.soundYield()
-		if err := d.h.memory().Halt(ctx); err != nil {
+		if err := d.h.board().EndCapture(ctx); err != nil {
 			return nil, err
 		}
 		if d.h.protocolImage() != want {
@@ -418,6 +419,9 @@ func (d *DecodedStreams) beginSoftStream(ctx context.Context, p SerialParams, tr
 		}
 		if s.ring && !d.h.memory().StreamRingSupported() {
 			s.ring, s.ringWhy = false, "the bits image has no history ring"
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err // who asked has given up: nobody would read or end it
 		}
 		d.h.setRunning(false) // streaming is not RUN
 		d.softEpoch++
@@ -441,7 +445,7 @@ func (d *DecodedStreams) beginSoftStream(ctx context.Context, p SerialParams, tr
 		} else {
 			s.capWait = 20 * time.Millisecond
 		}
-		d.soft = s
+		d.soft, d.decodedContact = s, time.Now()
 		mode := s.modeText(0)
 		d.mu.Lock()
 		d.stats.DecodedStreamMode = mode
@@ -573,6 +577,9 @@ func (d *DecodedStreams) softStreamStart(s *softStream) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	if err := d.h.board().EndCapture(ctx); err != nil { // of the stream before a loss
+		return err
+	}
 	pump := func() error {
 		if _, ok := d.h.bus().(streamPumper); ok {
 			pump, err := d.h.ownStreamPump()
@@ -1640,6 +1647,14 @@ func edgesUpTo(line []uint8, most int) int {
 	return len(line)
 }
 
+// valueHit reports whether the captures mode's record ended on the stop value: the
+// symbol trigger fired on it, its matches now being count. A forced record's match
+// was the trigger's set before, or came after the record's end.
+// TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
+func (s *softStream) valueHit(count int) bool {
+	return s.trig == StreamOnValue && !s.forced && s.symCount >= 0 && count != s.symCount
+}
+
 // softCapture runs the captures mode one step: arm a record on the symbol
 // trigger, force it when the trigger does not fire, read and decode it.
 // TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
@@ -1682,7 +1697,7 @@ func (d *DecodedStreams) softCapture(s *softStream) {
 	}
 	end := d.h.clock().Now()
 	s.armed = false
-	hit := s.trig == StreamOnValue && s.symCount >= 0 && d.h.symbolCount(&s.capCfg) != s.symCount
+	hit := s.valueHit(d.h.symbolCount(&s.capCfg))
 	n := int(m.Length) * int(m.SamplesPerWord)
 	if n == 0 || !(m.SampleRateHz > 0) {
 		return
@@ -1758,12 +1773,14 @@ func (d *DecodedStreams) softFor(id sramcapture.RecordIdentity) bool {
 	return d.soft != nil && d.soft.id == id
 }
 
-// softIdentity checks id against the running software stream.
+// softIdentity checks id against the running software stream and notes that its
+// reader called (expireDecoded).
 // TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
 func (d *DecodedStreams) softIdentity(id sramcapture.RecordIdentity) error {
 	if d.soft == nil || d.soft.id != id {
 		return errors.New("decoded capture identity is no longer active")
 	}
+	d.decodedContact = time.Now()
 	return nil
 }
 

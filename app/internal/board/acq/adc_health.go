@@ -213,17 +213,17 @@ func (b *Board) NoteRecordCores(c1, c2 []uint8) {
 	}
 }
 
-// coreNames lists stuck cores by converter, "E2" for both its cores and
-// "E4 CH1" for one ("E2, E4 CH1").
+// coreNames lists stuck cores by converter as the board has them, E3 and E4:
+// "E4" for both its cores and "E3 CH1" for one ("E3 CH1, E4").
 // TRLC-LINKS: REQ-SDS-231
 func coreNames(stuck uint16) string {
 	var names []string
 	for p := range converters {
 		switch (stuck >> (2 * p)) & 3 {
 		case 3:
-			names = append(names, fmt.Sprintf("E%d", p+1))
+			names = append(names, fmt.Sprintf("E%d", p+3))
 		case 1, 2:
-			names = append(names, fmt.Sprintf("E%d CH%d", p+1, 1+int(stuck>>(2*p+1))&1))
+			names = append(names, fmt.Sprintf("E%d CH%d", p+3, 1+int(stuck>>(2*p+1))&1))
 		}
 	}
 	return strings.Join(names, ", ")
@@ -296,7 +296,12 @@ var errNoReload = errors.New("no image switcher")
 // TRLC-LINKS: REQ-SDS-231
 func (b *Board) StartConverters(why string, reload func() error) {
 	b.adc.retry = time.Time{}
-	if err := b.restartEncode(); err != nil {
+	// it also sets CH2's capture edge (ch2Late), which no later step does
+	for range 3 {
+		err := b.restartEncode()
+		if err == nil {
+			break
+		}
 		b.logf("engine: encode restart: %v", err)
 	}
 	b.beat()
@@ -346,11 +351,12 @@ func (b *Board) EnsureCores(why string, reload func() error) {
 			b.logf("engine: converter recovery (%s): %v", action, err)
 			continue
 		}
-		stuck, _, err = b.CheckCores()
+		now, _, err := b.CheckCores()
 		if err != nil {
 			b.logf("engine: converter check: %v", err)
-			continue
+			continue // the cores found before stand
 		}
+		stuck = now
 		if stuck == 0 {
 			b.logf("engine: converter cores %s back after %s", coreNames(found), action)
 			b.publishHealth(func(h *ConverterHealth) {

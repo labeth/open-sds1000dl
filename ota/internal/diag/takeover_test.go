@@ -473,6 +473,17 @@ func unfittedCore(part string) bool {
 	return false
 }
 
+// The edge tests run on the converters the SDS1000DL+ has, which the probe image records.
+// TRLC-LINKS: REQ-SDS-290
+func TestTheEdgeTestsTakeAConverterThatIsThere(t *testing.T) {
+	bn := &bench{cores: map[string][]int{"E3.CH1": nil, "E3.CH2": nil, "E4.CH1": nil, "E4.CH2": nil}}
+	for ch := range 2 {
+		if r := bn.edges(nil, TriggerResult{}, ch, 0, 0); !strings.Contains(r.Error, "comparator") {
+			t.Errorf("C%d: %q, want the test to get as far as the comparator", ch+1, r.Error)
+		}
+	}
+}
+
 // triggerBoard is a fake board with the 1 kHz square on both channels and one
 // trigger comparator, on ball A12, of the channel that relay byte 2 routes to
 // it.
@@ -520,7 +531,7 @@ func TestEachChannelsComparatorIsFound(t *testing.T) {
 	nap := func(time.Duration) {}
 	bn := &bench{
 		b: f, f: f, p: &probe{b: f, n: len(f.balls), sleep: nap}, sleep: nap, log: t.Logf,
-		cores: map[string][]int{"E1.CH1": nil, "E1.CH2": nil},
+		cores: map[string][]int{"E3.CH1": nil, "E3.CH2": nil},
 	}
 	centre := [2]uint16{dacMid, dacMid}
 	r := bn.triggerTests(f.balls, [2]int{6, 6}, centre)

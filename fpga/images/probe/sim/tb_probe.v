@@ -12,8 +12,25 @@ module adc_phase_pll(input refclk,output [4:0] phase,output reg locked=0);
  initial #500 locked=1;
 endmodule
 
+// The DL+ clocks, behaviourally: the encode clock and its shifted copies.
+// TRLC-LINKS: REQ-SDS-288
+module dl_pll #(parameter ENC_MHZ=100)(input refclk,output core,enc180,enc90,halfclk,output reg locked=0);
+ reg half=0;always @(posedge refclk)half<=!half;
+ assign core=refclk,enc180=~refclk,halfclk=half;
+ assign #2.5 enc90=refclk;
+ initial #500 locked=1;
+endmodule
+
 // TRLC-LINKS: REQ-SDS-288
 module tb;
+ // DL_BOARD: the SDS1000DL+ build, of pairs E3 and E4 only; its edge capture
+ // records E3's lanes.
+`ifdef DL_BOARD
+ localparam [0:0] DL=1'b1;
+`else
+ localparam [0:0] DL=1'b0;
+`endif
+ localparam integer CAP=DL ? 32 : 0; // the edge capture's pair, its first lane
  localparam integer BALLS=140; // the CML+ list's count; the pull-up build
  reg clk=0;always #10 clk=~clk;       // 50 MHz
  reg mclk=0;always #5 mclk=~mclk;     // 100 MHz
@@ -32,17 +49,23 @@ module tb;
  wire nCS1,nOE,nWE;wire [6:0] sel;wire [15:0] d;wire [4:0] ep,en;
  gpmc_bfm host(.nCS1(nCS1),.nOE(nOE),.nWE(nWE),.sel(sel),.d(d));
  probe_top #(.N(BALLS),.PULLED(1'b1)) dut(.clk(clk),.mclk_in(mclk),.nCS1(nCS1),.nOE(nOE),.nWE(nWE),.sel(sel[6:2]),.gpmc_a2(sel[1]),.gpmc_b1(sel[0]),
-  .gpmc_d(d),.ball(ball),.clkin(bv[BALLS-2:BALLS-7]),.enc_p(ep),.enc_n(en));
+  .gpmc_d(d),.ball(ball),.clkin(bv[BALLS-2:BALLS-7])
+`ifdef DL_BOARD
+  ,.enc_p(ep[3:2]),.enc_n(en[3:2]));
+ assign {ep[4],ep[1:0],en[4],en[1:0]}=6'b0; // not fitted
+`else
+  ,.enc_p(ep),.enc_n(en));
+`endif
  // Ball 0 a 10.6 MHz clock, ball 1 held high, ball 2 held low, ball 3 toggled once.
- always @* bv[0]=fast;
+ always @* begin bv[0]=fast;bv[CAP]=fast;end
  reg [15:0] v,lo,hi;
  localparam [7:0] NB=BALLS;
  integer edges,highs,k;
  initial begin
-  bv[1]=1;bv[2]=0;bv[3]=0;
+  bv[1]=1;bv[2]=0;bv[3]=0;bv[CAP+1]=1;bv[CAP+2]=0;
   #200;
   host.read(7'h12,v);if(v!==16'h5052)$fatal(1,"identity %h",v);
-  host.read(7'h13,v);if(v!=={NB,8'h01})$fatal(1,"balls/pull %h",v);
+  host.read(7'h13,v);if(v!=={NB,6'b0,DL,1'b1})$fatal(1,"balls/pull %h",v);
   #600;
   host.read(7'h14,v);if(v[1]!==1'b1)$fatal(1,"pll not locked %h",v);
   if(ep!==5'b0 || en!==5'b0)$fatal(1,"a leg runs while off");
@@ -72,11 +95,11 @@ module tb;
   while(v[0] && k<100)begin #1000;host.read(7'h14,v);k=k+1;end
   host.read(7'h50,v);
   if(v[3]!==1'b0)$fatal(1,"ever 0 not cleared");
-  // Leg 4 (E3 enc_p) on: only that ball runs.
-  host.write(7'h18,16'h0010);
+  // E3's enc_p leg (4, on the DL+ 0) on: only that ball runs.
+  host.write(7'h18,DL ? 16'h0001 : 16'h0010);
   #100;
   k=0;repeat(20)begin #1;if(ep[2])k=k+1;end
-  if(k==0)$fatal(1,"leg 4 does not run");
+  if(k==0)$fatal(1,"E3 enc_p does not run");
   if(ep[1:0]!==2'b0 || ep[4:3]!==2'b0 || en!==5'b0)$fatal(1,"another leg runs");
   // The held codes: pair 0's lanes (balls 0..15, ball 0 the 10.6 MHz clock,
   // 1 high, 2 low, 3 high) copied at one instant.
@@ -84,7 +107,7 @@ module tb;
   host.read(7'h00,v);
   if(v[3:1]!==3'b101)$fatal(1,"held code %b",v[3:0]);
   // The edge capture, triggered by ball 0 (the 10.6 MHz clock): 512 words of
-  // pair E1's lanes, ball 0 their bit 0, rising across the middle.
+  // the pair's lanes (E1's, on the DL+ E3's), the 10.6 MHz clock their bit 0, rising across the middle.
   host.write(7'h06,16'h0001);
   k=0;v=0;
   while(!v[0] && k<200)begin #1000;host.read(7'h06,v);k=k+1;end
@@ -95,10 +118,11 @@ module tb;
   host.write(7'h07,16'd0);host.read(7'h08,v);
   host.write(7'h07,16'd511);host.read(7'h08,lo);
   if(v[1]!==1'b1 || lo[1]!==1'b1 || v[2]!==1'b0)$fatal(1,"edge capture's held lanes %b %b",v[2:1],lo[2:1]);
-  // The other balls held at the images' levels, then released.
+  // The other balls held at the images' levels, then released; the DL+ images
+  // do not drive G2.
   if(ball[119]!==1'bz || ball[122]!==1'bz)$fatal(1,"D1/A11 driven before asked");
   host.write(7'h19,16'h0001);#100;
-  if(ball[119]!==1'b0 || ball[120]!==1'b0 || ball[121]!==1'b0 || ball[122]!==1'b1)$fatal(1,"D1 D2 G2 A11 %b",ball[122:119]);
+  if(ball[119]!==1'b0 || ball[120]!==1'b0 || ball[121]!==(DL ? 1'bz : 1'b0) || ball[122]!==1'b1)$fatal(1,"D1 D2 G2 A11 %b",ball[122:119]);
   // The panel: driven, scanned once, the chain's 64 bits read back.
   host.write(7'h19,16'h0002);#100;
   if(ball[118]!==1'b1 || ball[115]!==1'b0)$fatal(1,"panel lines idle %b %b",ball[118],ball[115]);

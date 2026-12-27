@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	core "github.com/labeth/open-dso-core/engine"
@@ -177,7 +178,7 @@ func TestQuadOffsets(t *testing.T) {
 	if !q.ready {
 		t.Fatal("no estimate after 40 records")
 	}
-	own := (want[0] + want[2]) / 2 // C1's own cores keep their level
+	own := (want[0] + want[1]) / 2 // C1's own cores keep their level
 	for p := range 4 {
 		if math.Abs(q.off[p]-(want[p]-own)) > .1 {
 			t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
@@ -315,8 +316,9 @@ func TestQuadOffsetsAtAnyStart(t *testing.T) {
 				if !q.ready {
 					t.Fatalf("no estimate after 20 records (%g windows)", q.n)
 				}
-				// the shown channel's own cores, ch and ch+2, keep its level
-				own := (want[ch] + want[ch+2]) / 2
+				// the shown channel's own cores keep its level: E3.CH1 and
+				// E4.CH1 are bytes 0 and 1 of a word, E3.CH2 and E4.CH2 2 and 3
+				own := (want[2*ch] + want[2*ch+1]) / 2
 				for p := range 4 {
 					if math.Abs(q.off[p]-(want[p]-own)) > .1 {
 						t.Fatalf("core %d offset %.3f, want %.3f (all %v)", p, q.off[p], want[p]-own, q.off)
@@ -442,7 +444,7 @@ func TestQuadGains(t *testing.T) {
 			sum[k&3] += float64(v) / 256
 			n[k&3]++
 		}
-		ref := (sum[0]/float64(n[0]) + sum[2]/float64(n[2])) / 2 // C1's own cores
+		ref := (sum[0]/float64(n[0]) + sum[1]/float64(n[1])) / 2 // C1's own cores
 		for p := range 4 {
 			if d := sum[p]/float64(n[p]) - ref; math.Abs(d) > .15 {
 				t.Errorf("level %g: core %d %.2f codes from the own cores after the correction (slopes %v)", want, p, d, q.slope)
@@ -456,7 +458,8 @@ func TestQuadGains(t *testing.T) {
 // mode, with two channels, or on a decimated record.
 // TRLC-LINKS: REQ-SDS-293
 func TestRateNoteSaysWhatHoldsTheRate(t *testing.T) {
-	bus := hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodeProtocol, Source: hal.Source{Kind: hal.Analog}, Proto: &prototrig.Bus{Request: prototrig.SerialParams{Proto: core.SerSPI, ChB: 1}}}}}
+	bus := hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodeProtocol, Source: hal.Source{Kind: hal.Analog}, Proto: &prototrig.Bus{Levels: [2]float64{.1, .1}, Request: prototrig.SerialParams{Proto: core.SerSPI, HaveThr: true, Addr: -1, RW: 2, ChB: 1, SPIClockHz: 2e5, MSB: true, Bytes: []int{0x48}}}}}}
+	uart := hal.TriggerSpec{Stages: []hal.TrigStage{{Node: hal.NodeProtocol, Source: hal.Source{Kind: hal.Analog}, Proto: &prototrig.Bus{Levels: [2]float64{.1, .1}, Request: prototrig.SerialParams{Proto: core.SerUART, HaveThr: true, ChB: 1, Addr: -1, RW: 2, Baud: 115200, Bits: 8, Bytes: []int{0x55}}}}}}
 	for _, c := range []struct {
 		name  string
 		chans []int
@@ -465,14 +468,15 @@ func TestRateNoteSaysWhatHoldsTheRate(t *testing.T) {
 		want  string
 	}{
 		{"its own trigger", []int{0}, 50e-9, edgeOn(0), ""},
-		{"free run", []int{0}, 50e-9, hal.TriggerSpec{FreeRun: true}, ""},
+		{"free run", []int{0}, 50e-9, hal.TriggerSpec{Stages: edgeOn(0).Stages, FreeRun: true}, ""},
 		{"trigger on the hidden channel", []int{0}, 50e-9, edgeOn(1), "trigger"},
-		{"bus trigger of its one line", []int{0}, 50e-9, busOn(core.SerUART, 0), ""},
+		{"bus trigger of its one line", []int{0}, 50e-9, uart, ""},
 		{"bus trigger", []int{0}, 50e-9, bus, "bus trigger"},
 		{"both channels", []int{0, 1}, 50e-9, bus, ""},
 		{"decimated", []int{0}, 5e-3, edgeOn(1), ""},
 	} {
 		b, _ := quadBoard(0)
+		b.trig.caps.UART, b.trig.caps.SPI = true, true
 		p, err := b.Planner().Plan(hal.Request{Channels: c.chans, TimePerDivS: c.tdiv})
 		if err == nil {
 			err = b.Acquirer().Configure(p)
@@ -480,7 +484,9 @@ func TestRateNoteSaysWhatHoldsTheRate(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		_ = b.Trigger().Program(c.trig) // the bare bus is refused; what it reads is noted first
+		if err := b.Trigger().Program(c.trig); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
 		noter, ok := b.Acquirer().(hal.RateNoter)
 		if !ok {
 			t.Fatalf("%s: the acquirer notes no rate", c.name)
@@ -506,13 +512,13 @@ func TestQuadFollowsTheRange(t *testing.T) {
 		}
 		b.armedPlan = hal.Plan{Request: hal.Request{Channels: []int{0}}, AcqDecim: 1, SampleS: 1e-9}
 	}
-	// core 1 reads delta codes off the others
+	// core 2, of the other path, reads delta codes off the others
 	records := func(n int, delta float64) {
 		for i := range n {
 			f := quadFrame(16384)
 			for k := range 16384 {
 				v := 128 + 40*math.Sin(2*math.Pi*float64(k)/20000+float64(i)) + rng.NormFloat64()*.7
-				if k&3 == 1 {
+				if k&3 == 2 {
 					v += delta
 				}
 				f.Codes8(0)[k] = uint8(math.Round(v))
@@ -523,8 +529,8 @@ func TestQuadFollowsTheRange(t *testing.T) {
 	arm()
 	records(40, 4)
 	q := &b.cond.quad
-	if !q.ready || math.Abs(q.off[1]-4) > .3 {
-		t.Fatalf("offsets %.2f (ready %v), want core 1 at +4", q.off, q.ready)
+	if !q.ready || math.Abs(q.off[2]-4) > .3 {
+		t.Fatalf("offsets %.2f (ready %v), want core 2 at +4", q.off, q.ready)
 	}
 	n := q.n
 	vdiv = 1
@@ -537,7 +543,101 @@ func TestQuadFollowsTheRange(t *testing.T) {
 		t.Fatal("the first record at another range is left uncorrected")
 	}
 	records(39, -3)
-	if math.Abs(q.off[1]+3) > .3 {
-		t.Fatalf("offsets %.2f at the new range, want core 1 at -3: the old range's records count", q.off)
+	if math.Abs(q.off[2]+3) > .3 {
+		t.Fatalf("offsets %.2f at the new range, want core 2 at -3: the old range's records count", q.off)
+	}
+}
+
+// The one-channel mode measured on one channel corrects no other one: its records and
+// its envelopes start with the default gain and no offset.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadOfAnotherChannelStartsAfresh(t *testing.T) {
+	for _, bucket := range []uint32{0, 4} {
+		b, _ := quadBoard(1)
+		b.armedPlan = hal.Plan{Request: hal.Request{Channels: []int{1}}, AcqDecim: 1, SampleS: 1e-9}
+		b.cond.quad = quadEstimator{ch: 0, off: [4]float64{12, 12, 12, 12}, ready: true}
+		f := quadFrame(1024)
+		for path := range 2 {
+			for k := range f.Codes8(path) {
+				f.Codes8(path)[k] = 160
+			}
+		}
+		if b.conditionQuad(sample.Main, bucket, f); b.cond.quad.ch != 1 || b.cond.quad.ready {
+			t.Errorf("bucket %d: C1's estimate stands: channel %d, ready %v", bucket, b.cond.quad.ch, b.cond.quad.ready)
+		}
+		for k, v := range f.Precision(1) {
+			if v != 160<<8 {
+				t.Fatalf("bucket %d: sample %d of a flat line at code 160 reads %.2f", bucket, k, float64(v)/256)
+			}
+		}
+	}
+}
+
+// A trigger that is refused leaves the capture as it was: the one-channel mode goes on
+// at 1 GS/s with the trigger it had.
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-293
+func TestARefusedTriggerChangesNoCapture(t *testing.T) {
+	b, _ := quadBoard(0)
+	plan, err := b.Planner().Plan(hal.Request{Channels: []int{0}, TimePerDivS: 50e-9})
+	if err != nil || !quadPlan(plan) {
+		t.Fatalf("no one-channel plan: %+v, %v", plan, err)
+	}
+	if err := b.Acquirer().Configure(plan); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Trigger().Program(edgeOn(0)); err != nil {
+		t.Fatal(err)
+	}
+	reads, cfg := b.trig.reads, b.Staged()
+	bad := edgeOn(1)
+	bad.Stages[0].Node = hal.NodePulse // the general image has no qualifier
+	if err := b.Trigger().Program(bad); err == nil {
+		t.Fatal("taken")
+	}
+	if !quadPlan(b.plan) || b.trig.reads != reads || b.trig.bus || b.Staged() != cfg {
+		t.Errorf("one channel %v, the trigger reads %d (was %d)", quadPlan(b.plan), b.trig.reads, reads)
+	}
+}
+
+// One channel on: the other channel's path, codes away, does not move the level shown.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestTheOtherPathDoesNotMoveTheLevel(t *testing.T) {
+	for ch := range 2 {
+		x := make([]uint8, 16384)
+		for k := range x {
+			if x[k] = 128; k&3 >= 2 == (ch == 0) {
+				x[k] = 138
+			}
+		}
+		var q quadEstimator
+		q.observe(ch, 1, x)
+		if !q.ready {
+			t.Fatal("not measured")
+		}
+		out := make([]uint16, len(x))
+		q.apply(x, out)
+		for k, v := range out {
+			if v != 128<<8 {
+				t.Fatalf("C%d: sample %d reads %.2f, the channel is at 128", ch+1, k, float64(v)/256)
+			}
+		}
+	}
+}
+
+// A clipped sample stays at the rail whatever its core's offset: the clip is drawn flat
+// and known as one.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadClipStaysAtTheRail(t *testing.T) {
+	x := make([]uint8, 16384)
+	for k := range x {
+		if x[k] = 128; k&3 >= 2 {
+			x[k] = 138
+		}
+	}
+	var q quadEstimator
+	q.observe(0, 1, x)
+	out := make([]uint16, 8)
+	if q.apply([]uint8{255, 255, 255, 255, 0, 0, 0, 0}, out); slices.Max(out[:4]) != 255<<8 || slices.Min(out[:4]) != 255<<8 || slices.Max(out[4:]) != 0 {
+		t.Errorf("the rails read %d", out)
 	}
 }

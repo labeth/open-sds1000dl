@@ -47,6 +47,8 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		return hal.Plan{}, hal.Refuse("roll and stream plans", "they run on the stream image through the Streamer")
 	case r.Mode == hal.Average || r.Mode == hal.HighRes && r.PrecisionHz <= 0:
 		return hal.Plan{}, hal.Refuse(hal.ModeRefusal, "the FPGA records samples as they come: averaging and the enhanced resolution's filter are math on the records")
+	case r.Mode == hal.HighRes && b.trig.caps.PickDecim:
+		return hal.Plan{}, hal.Refuse(hal.ModeRefusal, noPrecision)
 	case r.Depth < 0:
 		return hal.Plan{}, hal.Refuse("record depth", "a depth is a count of samples")
 	}
@@ -82,7 +84,7 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 		// all four cores on the one channel: twice the rate and the samples
 		plan.SampleS, plan.Depth, plan.WinSamples = p.SampleS/2, 2*p.Samples, 2*p.Screen
 		plan.IndexStep = quadIndexStep
-		plan.Note = "one channel on: all four converter cores sample it, 500 MS/s"
+		plan.Note = fmt.Sprintf("one channel on: all four converter cores sample it, %.0f MS/s", 1e-6/plan.SampleS)
 	}
 	if p.Log != 0 {
 		plan.Content = sample.ContentSetOf(sample.RawDecimated, sample.PeakPairs)
@@ -115,6 +117,10 @@ func (pl *plannerFacet) Plan(r hal.Request) (hal.Plan, error) {
 	}
 	return plan, nil
 }
+
+// noPrecision is why an image that keeps one sample of many has no precision
+// words.
+const noPrecision = "not available: this FPGA image keeps one sample of many and has no filter"
 
 // noPeakDetect is why a decimated record of an image without peak detect has
 // none.

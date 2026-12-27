@@ -28,7 +28,9 @@ for tb in "$FPGA"/common/sim/tb_*.v "$FPGA"/trigger/sim/tb_*.v "$FPGA"/images/*/
   n="$(basename "$tb" .v)"
   if grep -rqs --include='*_test.go' "\b$n\b" "$APP/internal" "$CORE"; then skipped=$((skipped+1)); continue; fi
   ran=$((ran+1))
-  if ! iverilog -g2012 -DSIM -I "$FPGA/common" -I "$FPGA/trigger" -y "$LIB" -o "$OUT/$n.vvp" "$tb" >"$OUT/$n.log" 2>&1; then
+  # the probe image as this scope has it: its clocks, two converter pairs
+  board=(); [ "$n" = tb_probe ] && board=(-DDL_BOARD)
+  if ! iverilog -g2012 -DSIM "${board[@]}" -I "$FPGA/common" -I "$FPGA/trigger" -y "$LIB" -o "$OUT/$n.vvp" "$tb" >"$OUT/$n.log" 2>&1; then
     echo "[FAIL] $n (compile)"; sed -n 1,10p "$OUT/$n.log"; fail=1; continue
   fi
   if vvp -N "$OUT/$n.vvp" >>"$OUT/$n.log" 2>&1 && ! grep -qE '^FAIL|FATAL|ERROR' "$OUT/$n.log"; then
@@ -41,10 +43,12 @@ done
 # implicit wire, undriven, which synthesis takes as a constant, dropping the
 # logic it feeds with only a warning (an edge trigger that never fired).
 if node --experimental-strip-types -e 0 2>/dev/null; then
-  for img in general; do
-    d="$(SDS_FPGA_BUILD_LOCKED=1 node --experimental-strip-types "$FPGA/build.ts" --image="$img" --prepare-only 2>/dev/null | sed -n 's/^Prepared //p')"
+  # the probe images run at 100 MHz only (build.ts)
+  for build in {general,packet,frame,line,fast,qualify}/{100,125} probe/100 probepull/100; do
+    img="${build%/*}" encode="${build#*/}"
+    d="$(SDS_FPGA_BUILD_LOCKED=1 node --experimental-strip-types "$FPGA/build.ts" --image="$img" --encode="$encode" --prepare-only 2>/dev/null | sed -n 's/^Prepared //p')"
     ran=$((ran+1))
-    if [ ! -d "$d" ]; then echo "[FAIL] $img top level (prepare)"; fail=1; continue; fi
+    if [ ! -d "$d" ]; then echo "[FAIL] $img $encode MHz top level (prepare)"; fail=1; continue; fi
     top="$(grep -m1 -oE '^module +[A-Za-z_0-9]+' "$d/bench.v" | awk '{print $2}')"
     # iverilog also names a net used above its declaration; only one declared
     # nowhere in the image's preprocessed source is undriven
@@ -54,7 +58,7 @@ if node --experimental-strip-types -e 0 2>/dev/null; then
     for n in $names; do
       grep -qE "\b(wire|reg|input|output|inout|integer|genvar)\b[^;]*\b$n\b" "$d/pre.v" || w="$w $n"
     done
-    if [ -n "$w" ]; then echo "[FAIL] $img top level: undeclared net(s)$w"; fail=1; else echo "[PASS] $img top level declares its nets"; fi
+    if [ -n "$w" ]; then echo "[FAIL] $img $encode MHz top level: undeclared net(s)$w"; fail=1; else echo "[PASS] $img $encode MHz top level declares its nets"; fi
     rm -rf "$d"
   done
 else

@@ -3,6 +3,8 @@
 package acq
 
 import (
+	"context"
+	"errors"
 	"math"
 	"math/rand"
 	"slices"
@@ -70,7 +72,7 @@ func TestStuckCores(t *testing.T) {
 			t.Errorf("%s: stuck %010b, want %010b", c.name, got, c.want)
 		}
 	}
-	if got := coreNames(0b1100 | 1<<0); got != "E1 CH1, E2" {
+	if got := coreNames(0b1100 | 1<<0); got != "E3 CH1, E4" {
 		t.Errorf("names %q", got)
 	}
 }
@@ -149,9 +151,9 @@ func TestStuckCoresSame(t *testing.T) {
 		var stuck uint16
 		vals := make([]int, n)
 		for ch := range 2 {
-			var held [5]bool
+			var held [converters]bool
 			moving := false
-			for p := range 5 {
+			for p := range converters {
 				for i, s := range snaps {
 					vals[i] = int(s[2*p+ch])
 				}
@@ -182,12 +184,13 @@ func TestStuckCoresSame(t *testing.T) {
 		}
 		return stuck
 	}
+	found := 0
 	for seed := range 300 {
 		n := adcSnaps/2 + seed%400
 		snaps := make([][10]uint8, n)
 		for j := range snaps {
 			for k := range 10 {
-				switch (seed + k) % 4 {
+				switch (seed + k + k/2) % 4 { // a channel's converters differ
 				case 0: // held
 					snaps[j][k] = uint8(seed)
 				case 1: // moving widely
@@ -202,8 +205,57 @@ func TestStuckCoresSame(t *testing.T) {
 				}
 			}
 		}
-		if got, want := stuckCores(snaps), ref(snaps); got != want {
+		got, want := stuckCores(snaps), ref(snaps)
+		if got != want {
 			t.Fatalf("seed %d: %#x, want %#x", seed, got, want)
 		}
+		if want != 0 {
+			found++
+		}
+	}
+	if found < 100 {
+		t.Errorf("stuck cores in %d of 300 snapshots: this compares nothing", found)
+	}
+}
+
+// Cores found stuck stay on the screen when the check after their recovery fails: a
+// fabric that does not answer has not brought them back.
+// TRLC-LINKS: REQ-SDS-231
+func TestAFailedCheckClearsNoFault(t *testing.T) {
+	b, _, _ := newTestBoard()
+	n := 0
+	b.SetConverterPort(ConverterPort{
+		Snapshot: func(context.Context) ([10]uint8, error) {
+			if n++; n > adcSnaps {
+				return [10]uint8{}, errors.New("no answer")
+			}
+			v := uint8(20 * (n % 8))
+			return [10]uint8{v, v, 77, v, v, v, v, v, v, v}, nil
+		},
+		Restart: func() error { return nil },
+	})
+	b.EnsureCores("the start", nil)
+	if h := b.ConverterHealth(); h.Fault == "" || h.Recoveries != 0 || b.adc.retry.IsZero() {
+		t.Errorf("after checks that failed: %+v", h)
+	}
+}
+
+// The restart after an image load, which also sets CH2's capture edge, is tried again
+// when it fails: CH2 stayed half a period off CH1 until the next load.
+// TRLC-LINKS: REQ-SDS-231
+func TestAFailedRestartIsTriedAgain(t *testing.T) {
+	b, _, _ := newTestBoard()
+	n := 0
+	b.SetConverterPort(ConverterPort{
+		Snapshot: func(context.Context) ([10]uint8, error) { return [10]uint8{}, errors.New("no answer") },
+		Restart: func() error {
+			if n++; n == 1 {
+				return errors.New("a lost write")
+			}
+			return nil
+		},
+	})
+	if b.StartConverters("the start", nil); n != 2 {
+		t.Errorf("%d restarts for one that failed", n)
 	}
 }

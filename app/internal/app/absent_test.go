@@ -35,7 +35,13 @@ func TestStreamFeaturesAbsentWithReasons(t *testing.T) {
 		t.Error("the board says it holds the stream image")
 	}
 	hw := cmlpanel.Hardware{Absent: p.Absent}
+	if why := hw.AbsentFeature("precision"); why == "" {
+		t.Error("the FPGA images have no filter, and the panel offers precision")
+	}
 	for _, f := range hal.Features {
+		if f == "precision" { // no matter of the SRAM
+			continue
+		}
 		if why := hw.AbsentFeature(f); !strings.Contains(why, "SRAM") {
 			t.Errorf("%s: reason %q does not name the external SRAM", f, why)
 		}

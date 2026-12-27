@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"strings"
 	"testing"
 
 	"github.com/labeth/open-dso-core/hal"
@@ -118,4 +119,35 @@ func record(r *recordRig) (id uint32) {
 func yellow(img image.Image, x, y int) bool {
 	r, g, b, _ := img.At(x, y).RGBA()
 	return r > 0x6000 && g > 0x5000 && b < r/2 && g > r/3*2 // not the trigger lines' orange
+}
+
+// Precision asked for by a saved setup or a host is refused in words, and the scope goes
+// on in the mode before.
+// TRLC-LINKS: REQ-SDS-164, REQ-SDS-010
+func TestPrecisionAskedForGoesBack(t *testing.T) {
+	r := newRecordRigOn(t, &sram{
+		signal:   func(uint32, float64) float64 { return 0 },
+		extremes: func(float64, float64) (lo, hi float64) { return 0, 0 },
+	})
+	said := make(chan string, 16)
+	r.Model.OnRefused(func(err error) {
+		select {
+		case said <- err.Error():
+		default:
+		}
+	})
+	r.set(func(s *instrument.State) { s.Mode, s.Precision, s.PrecisionRateHz = hal.HighRes, true, 31.25e6 })
+	seq := r.seq()
+	r.after(seq+2, "captures go on", func(*sample.Frame) bool { return true })
+	select {
+	case why := <-said:
+		if !strings.Contains(why, "filter") {
+			t.Errorf("said %q", why)
+		}
+	default:
+		t.Error("nothing said")
+	}
+	if s := r.Model.State(); s.Precision {
+		t.Errorf("the mode stays %v, precision %v", s.Mode, s.Precision)
+	}
 }

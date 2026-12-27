@@ -153,6 +153,7 @@ func (b *Board) peakStart(spec hal.StreamSpec) error {
 		owned, err := pm.SetIsolatedStreamPump(true)
 		if err != nil {
 			_ = (*streamerFacet)(b).Stop()
+			_, _ = pm.SetIsolatedStreamPump(false) // the ring's memory
 			return err
 		}
 		if owned {

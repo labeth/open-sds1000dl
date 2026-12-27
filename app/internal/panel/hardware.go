@@ -5,7 +5,6 @@ package panel
 import (
 	ui "github.com/labeth/open-dso-core/uimodel/panel"
 	"github.com/labeth/open-sds1000dl/app/internal/board/acq"
-	"github.com/labeth/open-sds1000dl/app/internal/board/streams"
 	"github.com/labeth/open-sds1000dl/app/internal/buildinfo"
 	engine "github.com/labeth/open-sds1000dl/app/internal/scopeapi"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
@@ -43,11 +42,10 @@ func (Hardware) SearchSamples() int { return engine.SearchLiveSamples }
 // TRLC-LINKS: REQ-SDS-214
 func (Hardware) EnvelopePoints() int { return 2 * sramcapture.EnvelopeBucketsQ8 }
 
-// StreamMode is how the engine streams a protocol at a rate.
+// StreamMode is how the engine streams a protocol at a rate: not at all, the
+// SDS1000DL+ has no stream images (streams.ErrNoBusStream).
 // TRLC-LINKS: REQ-SDS-018, REQ-SDS-240
-func (Hardware) StreamMode(proto, baud int, overdrive bool) string {
-	return streams.SoftStreamMode(proto, baud, overdrive)
-}
+func (Hardware) StreamMode(int, int, bool) string { return "" }
 
 // AbsentFeature is why this scope lacks a feature ("" none given): the
 // panel says it where the feature is looked for.

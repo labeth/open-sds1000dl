@@ -658,3 +658,20 @@ func TestSymbolTriggerProtocols(t *testing.T) {
 		})
 	}
 }
+
+// 1-Wire's speed is the setting, not the baud rate, which the page sends as whatever
+// the bus before had.
+// TRLC-LINKS: REQ-SDS-013
+func TestOneWireSpeedIsTheSetting(t *testing.T) {
+	plan := func(baud int, over bool) sramcapture.SymbolTriggerConfig {
+		p := symParams(core.SerOneWire, baud)
+		p.Overdrive = over
+		return PlanHardwareSymbol(&p)
+	}
+	if std := plan(16300, false); !std.Enabled || plan(115200, false) != std {
+		t.Error("a standard bus with a baud rate of 115200 left from another is read as overdrive")
+	}
+	if od := plan(16300, true); !od.Enabled || od == plan(16300, false) || od != plan(142000, true) {
+		t.Error("an overdrive bus is read as a standard one")
+	}
+}

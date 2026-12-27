@@ -218,7 +218,7 @@ func (b *Board) armedQuadCh() int {
 // a code (the input flat there, whatever the cores' offsets), each core's
 // mean less the eight samples' mean is its offset less the four offsets'
 // mean, plus noise; the offsets are then taken relative to the shown
-// channel's own two cores (cores ch and ch+2), which its offset DAC and
+// channel's own two cores (2ch and 2ch+1), which its offset DAC and
 // the two-channel calibration set: the other path's mean is no DC of it.
 // Comparing a core only with itself, the estimate starts at any offsets:
 // a sample's neighbours are two other cores, which a few codes apart are
@@ -328,11 +328,12 @@ windows:
 		}
 		q.off[p] = mt + q.slope[p]*(128-ml)
 	}
-	// the shown channel's own cores (its bytes of a two-channel word, cores
-	// ch and ch+2) keep their level and scale: the other path's mean offset
-	// is not the shown channel's DC
-	own := (q.off[ch&1] + q.off[ch&1+2]) / 2
-	ownSlope := (q.slope[ch&1] + q.slope[ch&1+2]) / 2
+	// the shown channel's own cores (E3 and E4 on its path, bytes 0 and 1 of
+	// a word for C1, 2 and 3 for C2: dl_frontend.v) keep their level and
+	// scale: the other path's mean offset is not the shown channel's DC
+	e3 := 2 * (ch & 1)
+	own := (q.off[e3] + q.off[e3+1]) / 2
+	ownSlope := (q.slope[e3] + q.slope[e3+1]) / 2
 	for p := range 4 {
 		q.off[p] -= own
 		q.slope[p] -= ownSlope
@@ -340,6 +341,7 @@ windows:
 			c := math.Round((float64(v) - q.off[p] - q.slope[p]*(float64(v)-128)) * 256)
 			q.tbl[p][v] = uint16(math.Max(0, math.Min(0xffff, c)))
 		}
+		q.tbl[p][0], q.tbl[p][255] = 0, 255<<8 // clipped samples do not change (interleave_cal.go)
 	}
 	q.ready = true
 }
@@ -405,6 +407,9 @@ func (b *Board) conditionQuad(role sample.Role, bucket uint32, f *sample.Frame) 
 	c := &b.cond
 	ch := b.armedQuadCh()
 	n := f.Len()
+	if c.quad.ch != ch { // what the other channel measured is not this one's
+		c.quad = quadEstimator{ch: ch, scale: c.scale[ch]}
+	}
 	if bucket != 0 {
 		b.mergeQuadEnvelope(ch, f)
 		if role == sample.Main {
