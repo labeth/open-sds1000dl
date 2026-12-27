@@ -33,6 +33,7 @@ type wordsScope struct {
 	session  uint32
 	through  uint64
 	released int
+	full     bool // the scope's queue of frames
 }
 
 func (s *wordsScope) ReadClientWords(seq uint64, _ int, wait time.Duration, dst []engine.ClientChunk) (engine.ClientWords, func()) {
@@ -57,6 +58,9 @@ func (s *wordsScope) ReadClientWords(seq uint64, _ int, wait time.Duration, dst 
 }
 
 func (s *wordsScope) PostClientFrames(b []byte) error {
+	if s.full {
+		return engine.ErrClientQueueFull
+	}
 	// the frames' layout walked as the engine reads them (engine's tests
 	// hold what it makes of them)
 	if len(b) < 20 || string(b[:4]) != "SDF1" {
@@ -190,6 +194,13 @@ func TestStreamWordsEndpoints(t *testing.T) {
 		}
 		_ = pr.Body.Close()
 	}
+	// a full queue is no refusal of the page: it sends the frames again
+	sc.full = true
+	pr, err = httpPost(t, nil, srv.URL+"/api/stream/frames.bin", "application/octet-stream", bytes.NewReader(fb))
+	if err != nil || pr.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("a full queue: %v %v", err, pr)
+	}
+	_ = pr.Body.Close()
 	// a scope without client decode
 	plain := httptest.NewServer(newServer(&fakeScope{}, nil, nil, nil).Handler())
 	defer plain.Close()

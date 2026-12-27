@@ -27,6 +27,7 @@ type fakeBoard struct {
 	dac     [2]uint16
 	dacLo   [2]uint16
 	code    map[string]uint8 // each core's last code
+	railed  map[string]bool  // the cores that were at their high rail
 	chsel   [8]uint16
 	e0, e1  []bool
 	edges   [8]uint32
@@ -39,7 +40,7 @@ type fakeBoard struct {
 func newFakeBoard(pull bool) *fakeBoard {
 	f := &fakeBoard{
 		balls: probeBalls(), pull: pull, absent: map[string]bool{}, noFront: map[int]bool{}, held: map[string]bool{},
-		clocks: map[string]uint32{"M2": 100000}, code: map[string]uint8{},
+		clocks: map[string]uint32{"M2": 100000}, code: map[string]uint8{}, railed: map[string]bool{},
 	}
 	for _, b := range f.balls {
 		switch c := probeReference()[b.Ball]; {
@@ -71,7 +72,8 @@ func (f *fakeBoard) coreCode(core string, alt bool) uint8 {
 		d = 0x8000
 	case d < 0x2000:
 		return 0x00
-	case d > 0xe000:
+	case d > 0x4000: // dacHigh, not the step before it
+		f.railed[core] = true
 		return 0xff
 	}
 	_ = d
@@ -348,7 +350,14 @@ func TestConfigureShiftsLSBFirst(t *testing.T) {
 	rbf := make([]byte, 1024)
 	rbf[0] = 0x01
 	rbf[1] = 0x80
-	if err := configure(f, rbf, func(time.Duration) {}); err != nil {
+	var waited time.Duration // since the last write
+	writes := 0
+	if err := configure(f, rbf, func(d time.Duration) {
+		if len(f.cfgOut) != writes {
+			writes, waited = len(f.cfgOut), 0
+		}
+		waited += d
+	}); err != nil {
 		t.Fatal(err)
 	}
 	w := f.cfgOut
@@ -367,6 +376,12 @@ func TestConfigureShiftsLSBFirst(t *testing.T) {
 	}
 	if got, want := len(w), 2+1024*16+128*2+1; got != want {
 		t.Fatalf("%d writes, want %d", got, want)
+	}
+	if writes != len(w) {
+		waited = 0
+	}
+	if waited < 650*time.Microsecond {
+		t.Errorf("the image is used %v after its last bit; the chip takes up to 650 us", waited)
 	}
 }
 
@@ -466,5 +481,86 @@ func TestTheEdgeTestsTakeAConverterThatIsThere(t *testing.T) {
 		if r := bn.edges(nil, TriggerResult{}, ch, 0, 0); !strings.Contains(r.Error, "comparator") {
 			t.Errorf("C%d: %q, want the test to get as far as the comparator", ch+1, r.Error)
 		}
+	}
+}
+
+// triggerBoard is a fake board with the 1 kHz square on both channels and one
+// trigger comparator, on ball A12, of the channel that relay byte 2 routes to
+// it.
+type triggerBoard struct {
+	*fakeBoard
+
+	src     int
+	trig    [2]uint16 // the trigger level, low and high byte
+	srcSeen []int
+}
+
+// TRLC-LINKS: REQ-SDS-290
+func (f *triggerBoard) WriteRelay(word uint32) error {
+	f.src = int(word >> 18 & 3)
+	f.srcSeen = append(f.srcSeen, f.src)
+	return nil
+}
+
+// TRLC-LINKS: REQ-SDS-290
+func (f *triggerBoard) WriteGain(uint8, uint8) error { return nil }
+
+// TRLC-LINKS: REQ-SDS-290
+func (f *triggerBoard) Write(plane uint8, sel, val uint16) error {
+	switch {
+	case plane == planeCS3 && sel == trigDAC[0][0]:
+		f.trig[0] = val
+	case plane == planeCS3 && sel == trigDAC[0][1]:
+		f.trig[1] = val
+	case plane == planeCS1 && sel == prStart:
+		at := f.trig[1]<<8 | f.trig[0]
+		delete(f.clocks, "A12")
+		f.held["A12"] = at < 0x6000
+		if f.dac[f.src] == dacMid && at >= 0x5000 && at < 0x7000 {
+			f.clocks["A12"] = 1000
+		}
+	}
+	return f.fakeBoard.Write(plane, sel, val)
+}
+
+// TestEachChannelsComparatorIsFound: the trigger's source is switched to each
+// channel for its sweeps and its edge captures.
+// TRLC-LINKS: REQ-SDS-290
+func TestEachChannelsComparatorIsFound(t *testing.T) {
+	f := &triggerBoard{fakeBoard: newFakeBoard(false)}
+	nap := func(time.Duration) {}
+	bn := &bench{
+		b: f, f: f, p: &probe{b: f, n: len(f.balls), sleep: nap}, sleep: nap, log: t.Logf,
+		cores: map[string][]int{"E3.CH1": nil, "E3.CH2": nil},
+	}
+	centre := [2]uint16{dacMid, dacMid}
+	r := bn.triggerTests(f.balls, [2]int{6, 6}, centre)
+	if r.Error != "" || r.Comparator != [2]string{"A12", "A12"} {
+		t.Fatalf("%+v", r)
+	}
+	for ch := range 2 {
+		f.srcSeen = nil
+		e := bn.edges(f.balls, r, ch, 6, centre[ch]) // the fake captures nothing
+		if len(f.srcSeen) == 0 || f.srcSeen[0] != ch {
+			t.Errorf("channel %d: its edges are taken with sources %v (%+v)", ch+1, f.srcSeen, e)
+		}
+	}
+}
+
+// TestTheCensusReachesBothRails: the sweep takes every converter to its high
+// rail too, which the verdicts on a sound board do not show.
+// TRLC-LINKS: REQ-SDS-288
+func TestTheCensusReachesBothRails(t *testing.T) {
+	f := newFakeBoard(false)
+	if c := runCensus(f, len(f.balls), func(time.Duration) {}); c.Error != "" {
+		t.Fatal(c.Error)
+	}
+	for core := range f.code {
+		if !f.railed[core] {
+			t.Errorf("%s never at its high rail", core)
+		}
+	}
+	if len(f.code) == 0 {
+		t.Error("no converter ran")
 	}
 }
