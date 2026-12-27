@@ -3,7 +3,7 @@
 package streams
 
 import (
-	"strings"
+	"errors"
 	"testing"
 
 	"github.com/labeth/open-dso-core/decodedlines"
@@ -67,12 +67,12 @@ func TestDecodedStreamOnErrorPlansTheErrorToken(t *testing.T) {
 	}
 }
 
-// I2C's receiver reports no errors: a stream to stop on one is refused in
-// words, not started to run for ever.
+// A stream to stop on an I2C error is refused in words, not started to run for
+// ever: the DL+ has no external SRAM, and so no BUS stream of any kind.
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func TestI2CStreamOnErrorIsRefused(t *testing.T) {
 	_, err := testStreams(nil, nil).BeginDecodedStream(t.Context(), SerialParams{Proto: core.SerI2C, ChB: 1}, StreamOnError, 0)
-	if err == nil || !strings.Contains(err.Error(), "reports no errors") {
+	if !errors.Is(err, ErrNoBusStream) {
 		t.Fatalf("a stream to stop on an I2C error: %v", err)
 	}
 }
@@ -83,7 +83,7 @@ func TestI2CStreamOnErrorIsRefused(t *testing.T) {
 // TRLC-LINKS: REQ-SDS-013, REQ-SDS-018
 func TestARINCStreamPlansOnTheRealHost(t *testing.T) {
 	const brought, learned = 0x8d72a15c, 0x9070a55a
-	plan := func(codes uint32, note uint32) (sramcapture.Config, error) {
+	plan := func(codes, note uint32) (sramcapture.Config, error) {
 		e := testStreams(nil, nil)
 		if _, ok := e.h.(*boardHost); !ok {
 			t.Fatalf("the streams' host is a %T, not the scope's", e.h)
