@@ -29,3 +29,18 @@ func TestAutoNamesEveryProtocol(t *testing.T) {
 		demotest.AutoNames(t, prof, demo, pace)
 	}
 }
+
+// AUTO and Auto-detect in Bus give no wrong name on the traffic that once had
+// one, on this scope's records of picked samples.
+// TRLC-LINKS: REQ-SDS-223
+func TestBusTrafficIsNamedRight(t *testing.T) {
+	demo, err := os.ReadFile(demoFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prof, err := os.ReadFile("../../profile.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	demotest.BusTraffic(t, prof, demo, 2)
+}
