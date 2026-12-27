@@ -95,6 +95,7 @@ func (b *Board) ProbeImage(logf func(string, ...any)) Caps {
 	}
 	c.NoVideo = b.videoFault() != ""
 	b.trig.caps = c
+	b.publishImage()
 	return c
 }
 
@@ -107,16 +108,19 @@ func (c Caps) Serial() bool {
 // ImageCaps is the loaded image's capabilities, as ProbeImage read them.
 // ANY from the owner's view, as State.
 // TRLC-LINKS: REQ-SDS-013
-func (b *Board) ImageCaps() Caps { return b.trig.caps }
+func (b *Board) ImageCaps() Caps { return b.imageNow().caps }
 
 // SetImageCaps takes capabilities probed elsewhere, for a board whose
 // fabric is a model (the engine's tests). OWNER.
 // TRLC-LINKS: REQ-SDS-013
-func (b *Board) SetImageCaps(c Caps) { b.trig.caps = c }
+func (b *Board) SetImageCaps(c Caps) {
+	b.trig.caps = c
+	b.publishImage()
+}
 
 // trigCaps is the loaded image's trigger nodes.
 // TRLC-LINKS: REQ-SDS-013
-func (b *Board) trigCaps() hal.TrigCaps { return trigCapsOf(b.trig.caps) }
+func (b *Board) trigCaps() hal.TrigCaps { return trigCapsOf(b.imageNow().caps) }
 
 // imageTrigCaps is the trigger nodes image runs: the loaded image's as its
 // registers say, another image's as built (the qualifier image's
@@ -125,7 +129,7 @@ func (b *Board) trigCaps() hal.TrigCaps { return trigCapsOf(b.trig.caps) }
 // for is planned then (Choose). ANY.
 // TRLC-LINKS: REQ-SDS-005, REQ-SDS-013
 func (b *Board) imageTrigCaps(image string) hal.TrigCaps {
-	if image == b.imageLoaded {
+	if image == b.imageNow().name {
 		return b.trigCaps()
 	}
 	return trigCapsOf(Caps{Qualifier: image == ImageQualify, NoVideo: b.videoFault() != ""})
