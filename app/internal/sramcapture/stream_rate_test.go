@@ -22,7 +22,8 @@ func (f *rateFake) Read(p uint8, r uint16) (uint16, error) {
 }
 
 // The stream's word rate is the one the image runs at: the decimation's, a peak
-// bucket's or sixteen digital periods' pace, or a paced ramp's.
+// bucket's or sixteen digital periods' pace, or a paced ramp's, of this scope's
+// encode clock.
 // TRLC-LINKS: REQ-SDS-035
 func TestStreamWordRate(t *testing.T) {
 	for _, c := range []struct {
@@ -30,12 +31,12 @@ func TestStreamWordRate(t *testing.T) {
 		log, ring, lo, hi, ramps uint16
 		want                     float64
 	}{
-		{"2^8", 8, 0, 0, 0, 0, 1953125},
-		{"2^20", 20, 0, 0, 0, 0, 476.837},
-		{"a bucket of 100 words", 8, 0, 100, 0, 0, 2.5e6},
-		{"a bucket of 2^19 words", 8, 0, 0, 8, 0, 476.837},
-		{"a digital period of 7 words", 9, streamRingCapability, 7, 0, 0, 250e6 / 112},
-		{"a ramp a word each 125 clocks", 9, 0, 0, 0, 125, 2e6},
+		{"2^8", 8, 0, 0, 0, 0, EncodeHz / 128},
+		{"2^20", 20, 0, 0, 0, 0, EncodeHz / (1 << 19)},
+		{"a bucket of 100 words", 8, 0, 100, 0, 0, EncodeHz / 100},
+		{"a bucket of 2^19 words", 8, 0, 0, 8, 0, EncodeHz / (1 << 19)},
+		{"a digital period of 7 words", 9, streamRingCapability, 7, 0, 0, EncodeHz / 112},
+		{"a ramp a word each 125 clocks", 9, 0, 0, 0, 125, EncodeHz / 125},
 	} {
 		f := frozenBus()
 		f.revision = 11
