@@ -208,11 +208,18 @@ type trigInputs struct {
 	offsets     [2][lanes]float64
 	slopes      [2][lanes]float64 // the cores' gain differences about code 128, codes a code
 	haveOffsets bool
+	// quad: offsets are the one-channel mode's, of the two cores the trigger reads;
+	// the bus receivers read the second alone
+	quad bool
 }
 
 // trigInputs is the board's inputs now.
 // TRLC-LINKS: REQ-SDS-011
-func (b *Board) trigInputs() trigInputs {
+func (b *Board) trigInputs() trigInputs { return b.trigInputsOf(&b.planned) }
+
+// trigInputsOf is the board's inputs for a capture of plan pp.
+// TRLC-LINKS: REQ-SDS-011
+func (b *Board) trigInputsOf(pp *planPart) trigInputs {
 	in := trigInputs{scale: b.armFrontEnd().scale, caps: b.trig.caps}
 	if b.trig.offsets != nil {
 		in.offsets, in.haveOffsets = *b.trig.offsets, true
@@ -220,7 +227,39 @@ func (b *Board) trigInputs() trigInputs {
 			in.slopes = c.slope
 		}
 	}
+	if pp.quad {
+		b.quadInputs(&in, int(pp.quadCh))
+	}
 	return in
+}
+
+// quadInputs puts the core offsets of the one-channel mode on ch into in, once its records have
+// taught them: there the trigger reads samples ch and ch+2 of a word, one core of each
+// signal path, and the paths lie codes apart. In quarters of a code, so that the
+// trigger is not planned again at every record.
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-016, REQ-SDS-293
+func (b *Board) quadInputs(in *trigInputs, ch int) {
+	q := &b.cond.quad
+	if !q.ready || q.ch != ch {
+		return
+	}
+	for k := range lanes {
+		in.offsets[q.ch][k] = math.Round(4*q.off[q.ch+2*k]) / 4
+		in.slopes[q.ch][k] = math.Round(256*q.slope[q.ch+2*k]) / 256
+	}
+	in.haveOffsets, in.quad = true, true
+}
+
+// receiverWord is volts v on channel ch as a bus receiver of the fabric reads them: it
+// takes the second sample of a channel alone.
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-013, REQ-SDS-293
+func (in *trigInputs) receiverWord(ch int, v float64) float64 {
+	ch &= 1
+	code := in.scale[ch].Word(v)
+	if !in.quad {
+		return code
+	}
+	return min(max(code+in.offsets[ch][1]+in.slopes[ch][1]*(code-128), 0), 255)
 }
 
 // code is volts v at channel ch's tip as a record code.
@@ -299,7 +338,7 @@ func (b *Board) trigConfig(s *hal.TriggerSpec, in *trigInputs, tp *trigPart) err
 		c.Normal = false
 	}
 	least := in.codes(ch, g.Levels.Hysteresis, minHysteresis)
-	b.planHysteresis(c, least)
+	in.planHysteresis(c, least)
 	switch g.Node { //nolint:exhaustive // the others compare in receivers of their own, on raw samples
 	case hal.NodeEdge:
 		tp.edge = in.edgeLevel(ch, g.Levels.High, least)
@@ -367,8 +406,8 @@ func (b *Board) busConfig(bus *prototrig.Bus, in *trigInputs, c *sramcapture.Con
 		return hal.Refuse("serial trigger", "this FPGA image has no matcher for any bus")
 	}
 	p := bus.Request
-	p.Threshold = in.scale[p.ChA&1].Word(bus.Levels[0])
-	p.ThresholdB = in.scale[p.ChB&1].Word(bus.Levels[1])
+	p.Threshold = in.receiverWord(p.ChA, bus.Levels[0])
+	p.ThresholdB = in.receiverWord(p.ChB, bus.Levels[1])
 	var arinc uint32
 	if len(bus.ARINCSlicer) == 4 {
 		for _, v := range bus.ARINCSlicer {

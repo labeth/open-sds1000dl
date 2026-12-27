@@ -278,7 +278,8 @@ func TestTheReArmBandOfAPulse(t *testing.T) {
 	for decim, want := range map[int]uint8{1: 13, 16: minHysteresis} {
 		b, _ := coredBoard(t, offsetFrontEnd{vdiv: [2]float64{1, 1}}, decim)
 		tp := &trigPart{edge: edgeLevel{pair: true, least: minHysteresis}}
-		b.planHysteresis(&tp.cfg, minHysteresis)
+		in := b.trigInputs()
+		in.planHysteresis(&tp.cfg, minHysteresis)
 		var c sramcapture.Config
 		composeInto(&c, &b.planned, tp)
 		if c.TriggerHysteresis != want {

@@ -641,3 +641,47 @@ func TestQuadClipStaysAtTheRail(t *testing.T) {
 		t.Errorf("the rails read %d", out)
 	}
 }
+
+// In the one-channel mode the trigger reads a core of each signal path, which lie codes
+// apart: once the records have taught how far, the re-arm band spans the two and the
+// level is the deciding core's, so a flat line between them fires nothing, and a bus is
+// read at its level as the one core reads it that the receiver takes.
+// TRLC-LINKS: REQ-SDS-011, REQ-SDS-013, REQ-SDS-293
+func TestTheTriggerKnowsThePathsOfTheOneChannelMode(t *testing.T) {
+	for _, ch := range []int{0, 1} {
+		b, _ := quadBoard(ch)
+		b.trig.caps.UART, b.trig.caps.Qualifier = true, true
+		b.SetConverterOffsets(&[2][lanes]float64{{1, -1}, {1, -1}})
+		plan, err := b.Planner().Plan(hal.Request{Channels: []int{ch}, TimePerDivS: 50e-9})
+		if err != nil || !quadPlan(plan) {
+			t.Fatalf("no one-channel plan: %v", err)
+		}
+		if err := b.Acquirer().Configure(plan); err != nil {
+			t.Fatal(err)
+		}
+		// the cores a trigger on ch reads: 0 and 10 codes from the record
+		q := quadEstimator{ch: ch, ready: true}
+		q.off[ch], q.off[ch+2] = 0, 10
+		b.cond.quad = q
+		src := hal.Source{Kind: hal.Analog, Index: ch}
+		uart := prototrig.Bus{Request: prototrig.SerialParams{Proto: core.SerUART, HaveThr: true, ChA: ch, ChB: 1 - ch, Addr: -1, RW: 2, Baud: 115200, Bits: 8, Bytes: []int{0x55}}}
+		zero := int(b.trigInputs().scale[ch].Word(0))
+		for _, c := range []struct {
+			name  string
+			stage hal.TrigStage
+			level int
+		}{
+			{"rising edge", hal.TrigStage{Node: hal.NodeEdge, Source: src, Levels: hal.Levels{Slope: hal.Rising}}, zero + 10},
+			{"falling edge", hal.TrigStage{Node: hal.NodeEdge, Source: src, Levels: hal.Levels{Slope: hal.Falling}}, zero},
+			{"pulse", hal.TrigStage{Node: hal.NodePulse, Source: src, Levels: hal.Levels{Slope: hal.Rising}, Qual: &hal.Qualifier{Op: hal.Longer, MinS: 1e-6}}, zero},
+			{"UART", hal.TrigStage{Node: hal.NodeProtocol, Source: src, Proto: &uart}, zero + 10},
+		} {
+			if err := b.Trigger().Program(hal.TriggerSpec{Stages: []hal.TrigStage{c.stage}}); err != nil {
+				t.Fatalf("C%d %s: %v", ch+1, c.name, err)
+			}
+			if cfg := b.Staged(); !cfg.Quad || int(cfg.TriggerLevel) != c.level || cfg.TriggerHysteresis < 12 {
+				t.Errorf("C%d %s: one channel %v, level %d and band %d, want %d and at least 12", ch+1, c.name, cfg.Quad, cfg.TriggerLevel, cfg.TriggerHysteresis, c.level)
+			}
+		}
+	}
+}
