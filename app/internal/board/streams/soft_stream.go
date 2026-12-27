@@ -408,7 +408,7 @@ func (d *DecodedStreams) beginSoftStream(ctx context.Context, p SerialParams, tr
 			return nil, fmt.Errorf("not on the SDS1000DL+: streaming %s needs the %s FPGA image", dec.Name, want)
 		}
 		d.h.soundYield()
-		if err := d.h.memory().Halt(ctx); err != nil {
+		if err := d.h.board().EndCapture(ctx); err != nil {
 			return nil, err
 		}
 		if d.h.protocolImage() != want {
@@ -577,6 +577,9 @@ func (d *DecodedStreams) softStreamStart(s *softStream) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	if err := d.h.board().EndCapture(ctx); err != nil { // of the stream before a loss
+		return err
+	}
 	pump := func() error {
 		if _, ok := d.h.bus().(streamPumper); ok {
 			pump, err := d.h.ownStreamPump()
