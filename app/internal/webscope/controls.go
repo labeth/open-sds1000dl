@@ -100,6 +100,9 @@ func (s *Scope) set(ctx context.Context, req webserver.Control) webserver.Applie
 		// Roll on the stream image (gap-free; an image reload when roll starts
 		// or ends) instead of chunked captures.
 		if sc, ok := s.sc.(interface{ SetRollStream(bool) }); ok {
+			if p := s.board; req.Value != 0 && p != nil && p.Profile().Absent["bus-stream"] != "" {
+				return webserver.Applied{Err: "roll stays in captures: " + p.Profile().Absent["bus-stream"]}
+			}
 			sc.SetRollStream(req.Value != 0)
 			return webserver.Applied{OK: true, Value: req.Value != 0, Brief: true}
 		}

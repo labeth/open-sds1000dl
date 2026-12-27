@@ -468,6 +468,9 @@ func (c *composition) web(env *scopeapp.Env) (webserver.Scope, error) {
 		}
 	}
 	if st, ok := eng.(webscope.FPGAStacker); ok {
+		if _, has := c.acq.Stacker(); !has {
+			st = noStacker(c.acq.Profile().AbsentReason("stacker"))
+		}
 		opts = append(opts, webscope.WithStacker(st))
 	}
 	sc := webscope.New(we, feIface, c.levels, c.pc, env.ScreenPNG, opts...)

@@ -135,10 +135,14 @@ func (b *Board) SetConverterOffsets(off *[2][lanes]float64) { b.trig.offsets = o
 // offsets of the trigger channel (and the second line of I2C/SPI), at
 // least minCodes.
 // TRLC-LINKS: REQ-SDS-011
-func (b *Board) PlanHysteresis(c *sramcapture.Config) { b.planHysteresis(c, minHysteresis) }
+func (b *Board) PlanHysteresis(c *sramcapture.Config) {
+	in := b.trigInputs()
+	in.planHysteresis(c, minHysteresis)
+}
 
+// planHysteresis is PlanHysteresis at the inputs in, of at least minCodes.
 // TRLC-LINKS: REQ-SDS-011
-func (b *Board) planHysteresis(c *sramcapture.Config, minCodes uint8) {
+func (in *trigInputs) planHysteresis(c *sramcapture.Config, minCodes uint8) {
 	// The fabric sees raw interleaved codes, before display calibration. Its
 	// re-arm band must span the measured converter offsets plus quantization
 	// noise, otherwise a calibrated-looking falling trace can trigger rising.
@@ -151,12 +155,11 @@ func (b *Board) planHysteresis(c *sramcapture.Config, minCodes uint8) {
 	// records too: the band spans the cores' offsets there as well. For the edge
 	// comparator edgeLevel.band goes on from here, by what a plan's reads.
 	c.TriggerHysteresis = minCodes
-	off := b.trig.offsets
-	if off == nil {
+	if !in.haveOffsets {
 		return
 	}
 	spread := func(ch int) float64 {
-		offsets := off[ch&1]
+		offsets := in.offsets[ch&1]
 		lo, hi := offsets[0], offsets[0]
 		for _, v := range offsets[1:] {
 			lo = math.Min(lo, v)

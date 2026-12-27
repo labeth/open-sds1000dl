@@ -215,3 +215,12 @@ func TestRollStreamOnTheStreamImage(t *testing.T) {
 		t.Fatal("the preference off still streams")
 	}
 }
+
+// A board without the stream image rolls in chunks, and says so whatever it is asked.
+// TRLC-LINKS: REQ-SDS-010, REQ-SDS-035
+func TestNoRollStreamWithoutItsImage(t *testing.T) {
+	b, _, _ := newTestBoard()
+	if b.SetRollStream(true); b.RollStream() {
+		t.Error("the roll is said to stream")
+	}
+}
