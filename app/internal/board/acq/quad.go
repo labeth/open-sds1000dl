@@ -341,6 +341,7 @@ windows:
 			c := math.Round((float64(v) - q.off[p] - q.slope[p]*(float64(v)-128)) * 256)
 			q.tbl[p][v] = uint16(math.Max(0, math.Min(0xffff, c)))
 		}
+		q.tbl[p][0], q.tbl[p][255] = 0, 255<<8 // clipped samples do not change (interleave_cal.go)
 	}
 	q.ready = true
 }

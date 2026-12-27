@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	core "github.com/labeth/open-dso-core/engine"
@@ -616,5 +617,23 @@ func TestTheOtherPathDoesNotMoveTheLevel(t *testing.T) {
 				t.Fatalf("C%d: sample %d reads %.2f, the channel is at 128", ch+1, k, float64(v)/256)
 			}
 		}
+	}
+}
+
+// A clipped sample stays at the rail whatever its core's offset: the clip is drawn flat
+// and known as one.
+// TRLC-LINKS: REQ-SDS-016, REQ-SDS-293
+func TestQuadClipStaysAtTheRail(t *testing.T) {
+	x := make([]uint8, 16384)
+	for k := range x {
+		if x[k] = 128; k&3 >= 2 {
+			x[k] = 138
+		}
+	}
+	var q quadEstimator
+	q.observe(0, 1, x)
+	out := make([]uint16, 8)
+	if q.apply([]uint8{255, 255, 255, 255, 0, 0, 0, 0}, out); slices.Max(out[:4]) != 255<<8 || slices.Min(out[:4]) != 255<<8 || slices.Max(out[4:]) != 0 {
+		t.Errorf("the rails read %d", out)
 	}
 }
