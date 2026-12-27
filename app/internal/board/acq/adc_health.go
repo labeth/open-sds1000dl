@@ -213,17 +213,17 @@ func (b *Board) NoteRecordCores(c1, c2 []uint8) {
 	}
 }
 
-// coreNames lists stuck cores by converter, "E2" for both its cores and
-// "E4 CH1" for one ("E2, E4 CH1").
+// coreNames lists stuck cores by converter as the board has them, E3 and E4:
+// "E4" for both its cores and "E3 CH1" for one ("E3 CH1, E4").
 // TRLC-LINKS: REQ-SDS-231
 func coreNames(stuck uint16) string {
 	var names []string
 	for p := range converters {
 		switch (stuck >> (2 * p)) & 3 {
 		case 3:
-			names = append(names, fmt.Sprintf("E%d", p+1))
+			names = append(names, fmt.Sprintf("E%d", p+3))
 		case 1, 2:
-			names = append(names, fmt.Sprintf("E%d CH%d", p+1, 1+int(stuck>>(2*p+1))&1))
+			names = append(names, fmt.Sprintf("E%d CH%d", p+3, 1+int(stuck>>(2*p+1))&1))
 		}
 	}
 	return strings.Join(names, ", ")

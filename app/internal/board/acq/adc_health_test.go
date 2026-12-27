@@ -72,7 +72,7 @@ func TestStuckCores(t *testing.T) {
 			t.Errorf("%s: stuck %010b, want %010b", c.name, got, c.want)
 		}
 	}
-	if got := coreNames(0b1100 | 1<<0); got != "E1 CH1, E2" {
+	if got := coreNames(0b1100 | 1<<0); got != "E3 CH1, E4" {
 		t.Errorf("names %q", got)
 	}
 }
