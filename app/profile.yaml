@@ -82,6 +82,7 @@ absent:
   # Features, not optional parts: the panel and the sheets say why.
   deep-memory: "the FPGA leaves the external SRAM unconnected, records use the on-chip memory"
   sound: "the gap-free audio stream needs the external SRAM, which the SDS1000DL+ leaves unconnected"
+  precision: "the FPGA images keep one sample of many and have no filter"
   bus-stream: "a gap-free stream needs the external SRAM, which the SDS1000DL+ leaves unconnected"
 
 budget:

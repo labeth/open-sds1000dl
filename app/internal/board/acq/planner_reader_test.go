@@ -103,3 +103,16 @@ func readerBoard(t *testing.T) *Board {
 	b.ProbeImage(func(string, ...any) {})
 	return b
 }
+
+// Precision is refused on an image that keeps one sample of many: it has no filter, and
+// its words would be picked samples with a bandwidth they do not have.
+// TRLC-LINKS: REQ-SDS-010, REQ-SDS-011
+func TestPrecisionIsRefusedWithoutAFilter(t *testing.T) {
+	b := readerBoard(t)
+	for _, tdiv := range planTdivs {
+		_, err := b.Planner().Plan(hal.Request{Mode: hal.HighRes, PrecisionHz: 31.25e6, Channels: []int{0, 1}, TimePerDivS: tdiv, PretrigFrac: .5})
+		if no, ok := errors.AsType[*hal.Refusal](err); !ok || no.Feature != hal.ModeRefusal || no.Reason == "" {
+			t.Errorf("%g s/div: %v", tdiv, err)
+		}
+	}
+}

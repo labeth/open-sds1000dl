@@ -229,7 +229,7 @@ func (s *Scope) capsOfThisScope(c *wire.Caps) {
 		}
 	}
 	c.Codes.CodesPerDiv = 25
-	c.Acquisition.Modes = []string{"normal", "average", "eres", "peak", "precision"}
+	c.Acquisition.Modes = []string{"normal", "average", "eres", "peak"} // no image filters: no precision words
 	c.Timebase.Depths = []int{2048, 6144, 14336, int(sramcapture.SamplesPerChannel)}
 	c.Vertical.Impedances = []string{"1M"}
 	c.UI.FKeys = 5
