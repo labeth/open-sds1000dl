@@ -228,11 +228,30 @@ func (s *Scope) capsOfThisScope(c *wire.Caps) {
 			}
 		}
 	}
+	s.absentOfThisScope(c)
 	c.Codes.CodesPerDiv = 25
 	c.Acquisition.Modes = []string{"normal", "average", "eres", "peak"} // no image filters: no precision words
 	c.Timebase.Depths = []int{2048, 6144, 14336, int(sramcapture.SamplesPerChannel)}
 	c.Vertical.Impedances = []string{"1M"}
 	c.UI.FKeys = 5
+}
+
+// absentOfThisScope takes out of c what the page would offer in vain, with the
+// profile's reason: the FPGA stack on a board without the stacking image, and the
+// stream where the profile names a reason for no BUS stream (the board's own
+// streamer then feeds the roll's chunks alone).
+// TRLC-LINKS: REQ-SDS-164
+func (s *Scope) absentOfThisScope(c *wire.Caps) {
+	if s.board == nil {
+		return
+	}
+	p := s.board.Profile()
+	if _, ok := s.board.Stacker(); !ok {
+		c.Features["fpga_stack"] = wire.Feature{Why: p.AbsentReason("stacker")}
+	}
+	if why := p.Absent["bus-stream"]; why != "" {
+		c.Features["streamer"] = wire.Feature{Why: why}
+	}
 }
 
 // WithCaps is the scope serving its capabilities document when it was
