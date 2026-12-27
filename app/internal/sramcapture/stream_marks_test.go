@@ -18,9 +18,9 @@ type markFake struct {
 }
 
 // TRLC-LINKS: REQ-SDS-272
-func (f *markFake) RawWrite(s, v uint16) error {
-	f.wrote = append(f.wrote, s)
-	return f.streamFake.RawWrite(s, v)
+func (m *markFake) RawWrite(s, v uint16) error {
+	m.wrote = append(m.wrote, s)
+	return m.streamFake.RawWrite(s, v)
 }
 
 func (m *markFake) Read(p uint8, r uint16) (uint16, error) {
