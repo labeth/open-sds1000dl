@@ -287,7 +287,7 @@ func (c *Capture) DrainStream(ctx context.Context, expected uint64, dst io.Write
 // (ADR-STREAM-IMAGE). Words is the peak stream's bucket (even: whole pairs,
 // 2 to 2^19) or the digital stream's period (2 to 32768, sixteen periods a
 // word); 0 keeps 2^DecimationLog2 samples a word. RampClocks paces the
-// counter source's ramp at a word every that many 250 MHz clocks (2 or
+// counter source's ramp at a word every that many encode clocks (2 or
 // more; 0 at the decimator's words), for measuring the bus's ceiling with
 // every word checked.
 type StreamPace struct {
@@ -346,7 +346,7 @@ func (c *Capture) StreamWordRate() (float64, error) {
 	if v[0] != 11 || v[1]&31 < 1 {
 		return 0, errors.New("sramcapture: no stream's word rate to read")
 	}
-	const core = 250e6 // raw words a second, two samples each
+	const core = EncodeHz // raw words a second, two samples each
 	rate := core / float64(uint32(1)<<(v[1]&31-1))
 	if v[3] != streamPaceCapability {
 		return rate, nil
