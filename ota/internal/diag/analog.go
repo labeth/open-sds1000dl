@@ -599,8 +599,8 @@ func band(p string) bool {
 	return len(p) > 1 && strings.Contains(p[1:], "~~")
 }
 
-// The probe image's edge capture (pair E1: C1's E1.CH1 low byte, C2's
-// E1.CH2 high byte, 512 samples at 100 MS/s, 256 before the trigger).
+// The probe image's edge capture (pair E3: C1's E3.CH1 low byte, C2's
+// E3.CH2 high byte, 512 samples at 100 MS/s, 256 before the trigger).
 const (
 	prCapture  = 0x06
 	prCapAddr  = 0x07

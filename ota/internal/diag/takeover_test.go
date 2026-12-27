@@ -457,3 +457,14 @@ func unfittedCore(part string) bool {
 	}
 	return false
 }
+
+// The edge tests run on the converters the SDS1000DL+ has, which the probe image records.
+// TRLC-LINKS: REQ-SDS-290
+func TestTheEdgeTestsTakeAConverterThatIsThere(t *testing.T) {
+	bn := &bench{cores: map[string][]int{"E3.CH1": nil, "E3.CH2": nil, "E4.CH1": nil, "E4.CH2": nil}}
+	for ch := range 2 {
+		if r := bn.edges(nil, TriggerResult{}, ch, 0, 0); !strings.Contains(r.Error, "comparator") {
+			t.Errorf("C%d: %q, want the test to get as far as the comparator", ch+1, r.Error)
+		}
+	}
+}

@@ -361,11 +361,11 @@ func (s *stick) boardTests(bus regBus, balls []Ball, vs []Verdict, logf func(str
 	return t
 }
 
-// edges runs the edge tests on channel ch: its pair E1 core, triggered by its
+// edges runs the edge tests on channel ch: its pair E3 core (probe_top.v), triggered by its
 // comparator at the middle of the levels where it toggled on the square.
 // TRLC-LINKS: REQ-SDS-290
 func (bn *bench) edges(balls []Ball, tr TriggerResult, ch, det int, centre uint16) EdgeResult {
-	core := []string{"E1.CH1", "E1.CH2"}[ch]
+	core := []string{"E3.CH1", "E3.CH2"}[ch]
 	if _, ok := bn.cores[core]; !ok {
 		return EdgeResult{Error: "converter " + core + " is not present"}
 	}
