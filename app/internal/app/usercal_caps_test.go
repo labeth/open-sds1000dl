@@ -128,14 +128,20 @@ func newRespFakeScope(fcHz float64, count int) *respFakeScope {
 }
 
 func (f *respFakeScope) Row(_ context.Context, id string) (string, error) { return f.rows[id], nil }
-func (f *respFakeScope) SetRow(_ context.Context, id, text string) error  { f.rows[id] = text; return nil }
+func (f *respFakeScope) SetRow(_ context.Context, id, text string) error {
+	f.rows[id] = text
+	return nil
+}
+
 func (f *respFakeScope) SetValue(_ context.Context, id string, _ float64) error {
 	f.rows[id] = "set"
 	return nil
 }
+
 func (f *respFakeScope) Record(context.Context) (codes [2][]uint8, vpc, off [2]float64, err error) {
 	return codes, vpc, off, nil
 }
+
 func (f *respFakeScope) RawRecord(_ context.Context, _ int, afterSeq uint64) (usercal.RawRecord, error) {
 	rec := f.recs[f.next%len(f.recs)]
 	f.next++

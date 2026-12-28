@@ -243,9 +243,7 @@ func TestCapsChainConcurrentUpdates(t *testing.T) {
 
 	stop := make(chan struct{})
 	var writerWG, readerWG sync.WaitGroup
-	writerWG.Add(1)
-	go func() {
-		defer writerWG.Done()
+	writerWG.Go(func() {
 		for i := 0; ; i++ {
 			select {
 			case <-stop:
@@ -254,11 +252,9 @@ func TestCapsChainConcurrentUpdates(t *testing.T) {
 			}
 			fe.SetUserCal(states[i%len(states)], nil, "user-cal-dl.json")
 		}
-	}()
+	})
 	for range 4 {
-		readerWG.Add(1)
-		go func() {
-			defer readerWG.Done()
+		readerWG.Go(func() {
 			for range 40 {
 				c, _ := getCaps(t, h)
 				if len(c.Vertical.Chain) > 2 {
@@ -266,7 +262,7 @@ func TestCapsChainConcurrentUpdates(t *testing.T) {
 				}
 				_ = getCapsGenFromStatus(t, h)
 			}
-		}()
+		})
 	}
 	readerWG.Wait()
 	close(stop)
