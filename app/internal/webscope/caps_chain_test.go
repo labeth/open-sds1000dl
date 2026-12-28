@@ -119,7 +119,7 @@ func TestCapsChainFromUserCal(t *testing.T) {
 	}
 
 	// 2. One channel response (CH1).
-	h1 := []float64{1, 1.02, 1.05, 1.08, 0.95, 0.80, 0.65, 0.50}
+	h1 := []float64{1, 1.02, 1.05, 1.08, 0.95, 0.80, 0.65, 0.50, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	r1 := sampleResponse(1, 10, 72.8e6, h1)
 	u1, err := gainOnly.WithResponse(r1)
 	if err != nil {
@@ -149,7 +149,7 @@ func TestCapsChainFromUserCal(t *testing.T) {
 	}
 
 	// 3. Two channel responses: CH2 has a lower F3Hz than CH1 -> ChainF3Hz = CH2's.
-	h2 := []float64{1, 0.99, 0.96, 0.90, 0.81, 0.70, 0.58, 0.45}
+	h2 := []float64{1, 0.99, 0.96, 0.90, 0.81, 0.70, 0.58, 0.45, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	r2 := sampleResponse(2, 1, 55.2e6, h2)
 	u2, err := u1.WithResponse(r2)
 	if err != nil {
@@ -229,8 +229,8 @@ func TestCapsChainFromUserCal(t *testing.T) {
 // TRLC-LINKS: REQ-SDS-164, REQ-SDS-294
 func TestCapsChainConcurrentUpdates(t *testing.T) {
 	fe, h := capsServer(t)
-	h1 := []float64{1, 1.01, 1.03, 0.98, 0.88, 0.75, 0.60, 0.48}
-	h2 := []float64{1, 0.99, 0.94, 0.85, 0.74, 0.62, 0.50, 0.40}
+	h1 := []float64{1, 1.01, 1.03, 0.98, 0.88, 0.75, 0.60, 0.48, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
+	h2 := []float64{1, 0.99, 0.94, 0.85, 0.74, 0.62, 0.50, 0.40, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	u1, err := (*analog.UserCal)(nil).WithResponse(sampleResponse(1, 10, 70e6, h1))
 	if err != nil {
 		t.Fatal(err)
