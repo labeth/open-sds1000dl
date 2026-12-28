@@ -32,7 +32,7 @@ func TestDescribeUserCal(t *testing.T) {
 		t.Errorf("without response: %q", got)
 	}
 
-	h := []float64{1, 1.02, 1.04, 1.01, 0.92, 0.80, 0.68, 0.55}
+	h := []float64{1, 1.02, 1.04, 1.01, 0.92, 0.80, 0.68, 0.55, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	u1, err := u0.WithResponse(analog.ChannelResponse{Ch: 1, Probe: 10, DfHz: 4e6, H: h, F3Hz: 72.8e6, SourceHz: 1e6})
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestDescribeUserCal(t *testing.T) {
 		t.Fatal(err)
 	}
 	got2 := describeUserCal(u2, "user-cal-dl.json")
-	if strings.Contains(got2, "\n") || !strings.Contains(got2, "responses CH1 (10x, -3 dB 72.8 MHz), CH2 (1x, 0..28 MHz)") {
+	if strings.Contains(got2, "\n") || !strings.Contains(got2, "responses CH1 (10x, -3 dB 72.8 MHz), CH2 (1x, 0..76 MHz)") {
 		t.Errorf("two responses: %q", got2)
 	}
 
@@ -154,7 +154,7 @@ func TestCapsFollowUserCalRoutes(t *testing.T) {
 
 	dir := t.TempDir()
 	// Pre-populate user-cal-dl.json with CH1 so startup loading is exercised too.
-	h1 := []float64{1, 1.02, 1.04, 1.00, 0.90, 0.78, 0.64, 0.50}
+	h1 := []float64{1, 1.02, 1.04, 1.00, 0.90, 0.78, 0.64, 0.50, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	startCal, err := (*analog.UserCal)(nil).WithResponse(analog.ChannelResponse{
 		Ch: 1, Probe: 10, DfHz: analog.ResponseDfHz, H: h1, F3Hz: 70e6, SourceHz: 1e6,
 	})
@@ -228,7 +228,7 @@ func TestCapsFollowUserCalRoutes(t *testing.T) {
 
 	// 3. PUT /api/usercal replaces the calibration (CH2 before CH1 in JSON still
 	// publishes in canonical CH1, CH2 order).
-	h2 := []float64{1, 0.99, 0.95, 0.88, 0.78, 0.66, 0.54, 0.42}
+	h2 := []float64{1, 0.99, 0.95, 0.88, 0.78, 0.66, 0.54, 0.42, 0.40, 0.38, 0.36, 0.34, 0.32, 0.30, 0.28, 0.26, 0.24, 0.22, 0.20, 0.18}
 	putBody, err := json.Marshal(analog.UserCal{
 		Response: []analog.ChannelResponse{
 			{Ch: 2, Probe: 1, DfHz: analog.ResponseDfHz, H: h2, F3Hz: 51.5e6, SourceHz: 1e6},
