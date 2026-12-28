@@ -260,7 +260,7 @@ func chainCaps(c *wire.Caps, u *analog.UserCal) {
 	var minF3 float64
 	for _, ch := range []int{1, 2} {
 		r, ok := u.ResponseFor(ch)
-		if !ok || r.DfHz <= 0 || len(r.H) < 2 {
+		if !ok || !(r.DfHz > 0) || len(r.H) < 2 {
 			continue
 		}
 		chain = append(chain, wire.ChainResponse{
