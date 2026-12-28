@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -656,5 +657,34 @@ func describeUserCal(u *analog.UserCal, file string) string {
 	if u.Gain != nil {
 		g = len(u.Gain.VdivV)
 	}
-	return fmt.Sprintf("%s: zeros at %d V/div steps, gain factors at %d", file, z, g)
+	var resps []string
+	for _, ch := range []int{1, 2} {
+		r, ok := u.ResponseFor(ch)
+		if !ok {
+			continue
+		}
+		var parts []string
+		if r.Probe > 0 {
+			parts = append(parts, fmt.Sprintf("%gx", r.Probe))
+		}
+		if r.F3Hz > 0 {
+			parts = append(parts, fmt.Sprintf("-3 dB %.1f MHz", r.F3Hz/1e6))
+		} else if top := float64(max(len(r.H)-1, 0)) * r.DfHz / 1e6; top > 0 {
+			parts = append(parts, fmt.Sprintf("0..%.0f MHz", top))
+		}
+		entry := fmt.Sprintf("CH%d", r.Ch)
+		if len(parts) > 0 {
+			entry += " (" + strings.Join(parts, ", ") + ")"
+		}
+		resps = append(resps, entry)
+	}
+	base := fmt.Sprintf("%s: zeros at %d V/div steps, gain factors at %d", file, z, g)
+	switch len(resps) {
+	case 0:
+		return base
+	case 1:
+		return base + ", response " + resps[0]
+	default:
+		return base + ", responses " + strings.Join(resps, ", ")
+	}
 }

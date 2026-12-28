@@ -19,6 +19,7 @@ import (
 	"github.com/labeth/open-dso-core/uimodel/panel"
 	"github.com/labeth/open-dso-core/webserver"
 	"github.com/labeth/open-dso-core/webserver/wire"
+	"github.com/labeth/open-sds1000-board/analog"
 	"github.com/labeth/open-sds1000dl/app/internal/buildinfo"
 	engine "github.com/labeth/open-sds1000dl/app/internal/scopeapi"
 	"github.com/labeth/open-sds1000dl/app/internal/sramcapture"
@@ -99,6 +100,14 @@ type Analog interface {
 type channelSwitch interface {
 	ChannelOn(ch int) bool
 	SetChannelOn(ch int, on bool)
+}
+
+// userCalSource is a front end that exposes the user calibration in force
+// (analog.FrontEnd). Type-asserted so test doubles without user calibration
+// omit chain responses.
+// TRLC-LINKS: REQ-SDS-164, REQ-SDS-294
+type userCalSource interface {
+	UserCal() *analog.UserCal
 }
 
 // Levels is the board's trigger level and offsets: offsets in volts at the
@@ -209,16 +218,19 @@ type FPGAStacker interface {
 // capsOfThisScope completes the HAL's projection with what this engine
 // serves: the trigger types its board runs on any of its images (the
 // page's four: edge, pulse, slope and video), 25 codes a division, its five
-// acquisition modes, its record depths, the 20 MHz limit, the 1 MΩ input
-// and the five F-keys (the page's own assumptions of a scope without caps,
-// so its page is the same with them), and the setup memory this adapter
-// holds.
-// TRLC-LINKS: REQ-SDS-164
+// acquisition modes, its record depths, the 20 MHz limit, the 1 MΩ input,
+// the five F-keys (the page's own assumptions of a scope without caps,
+// so its page is the same with them), the setup memory this adapter holds,
+// and any measured probe responses from the user calibration in force.
+// TRLC-LINKS: REQ-SDS-164, REQ-SDS-294
 func (s *Scope) capsOfThisScope(c *wire.Caps) {
 	if s.setups != nil {
 		c.Features["setups"] = wire.Feature{OK: true, Slots: panel.SetupSlots}
 	}
 	c.Vertical.BWLimits = []string{"full", "20M"}
+	if uc, ok := s.fe.(userCalSource); ok {
+		chainCaps(c, uc.UserCal())
+	}
 	c.Trigger.Types = []string{"edge"}
 	if s.board != nil {
 		runs := hal.ReachableTrigCaps(s.board)
@@ -234,6 +246,36 @@ func (s *Scope) capsOfThisScope(c *wire.Caps) {
 	c.Timebase.Depths = []int{2048, 6144, 14336, int(sramcapture.SamplesPerChannel)}
 	c.Vertical.Impedances = []string{"1M"}
 	c.UI.FKeys = 5
+}
+
+// chainCaps fills c.Vertical.Chain and ChainF3Hz from the user calibration u
+// in force (nil: none): each measured channel in channel order, and the
+// lowest positive -3 dB frequency among the published channels (0 if none).
+// TRLC-LINKS: REQ-SDS-164, REQ-SDS-294
+func chainCaps(c *wire.Caps, u *analog.UserCal) {
+	if u == nil {
+		return
+	}
+	var chain []wire.ChainResponse
+	var minF3 float64
+	for _, ch := range []int{1, 2} {
+		r, ok := u.ResponseFor(ch)
+		if !ok || r.DfHz <= 0 || len(r.H) < 2 {
+			continue
+		}
+		chain = append(chain, wire.ChainResponse{
+			Ch:    r.Ch,
+			Probe: r.Probe,
+			DfHz:  r.DfHz,
+			H:     r.H,
+			F3Hz:  r.F3Hz,
+		})
+		if r.F3Hz > 0 && (minF3 == 0 || r.F3Hz < minF3) {
+			minF3 = r.F3Hz
+		}
+	}
+	c.Vertical.Chain = chain
+	c.Vertical.ChainF3Hz = minF3
 }
 
 // absentOfThisScope takes out of c what the page would offer in vain, with the

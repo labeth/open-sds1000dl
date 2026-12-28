@@ -60,13 +60,20 @@ and the built-in zero trim. It holds two optional tables, each by V/div step:
 - **points**: the known voltages measured, as evidence: channel, step, true volts, what the factory
   calibration read and a comment. A step's gain factor is the fit through its points. Steps are not
   interpolated: each is its own analog range.
+- **response**: each channel's measured magnitude response (`ch`, `probe`, `df_hz`, `h`, `f3_hz`,
+  `source_hz`, `comment`), at most one entry per channel (1 or 2), on a uniform frequency grid
+  from 0 Hz in `df_hz` steps (default 4 MHz). Published in `GET /api/caps` under `vertical.chain`
+  with the lowest positive `f3_hz` as `vertical.chain_f3_hz` (both omitted when none is stored),
+  and updated immediately on any calibration change without a restart.
 
 A file with any fault is refused whole and the factory calibration alone applies (logged):
 
 - a step off the ladder;
 - a zero beyond the range's offset reach;
 - a gain factor outside 0.8–1.25 (a 10x probe left at 1x, or the wrong range, gives 10, 2 or 2.5);
-- lists of different lengths.
+- lists of different lengths;
+- a response with duplicate or invalid channel, `df_hz` outside 1–10 MHz, fewer than 8 or more
+  than 64 points, or any magnitude outside 0.01–4.0.
 
 The calibration source (`/api/status` `cal_source`) reads `file + user-cal-dl.json` while a user
 calibration applies.
@@ -81,8 +88,9 @@ The web server carries it:
 | `POST /api/usercal/zero` | measures both channels' zeros at every step with **both inputs shorted to ground** (each probe's tip on its ground clip; an open input floats away on its bias current: on the reference unit 0.1–0.2 mV, 1–3 codes at 2 mV/div): DC, 1x, the offset dithered through 32 values evenly across ±1 ADC code, two records at each. An input with little noise sits on one code, which no number of records averages below; with each reading's applied offset taken off, the dither resolves it to a fraction of a code. An input reading further than half a division from 0 V or spreading more than 2 codes is not shorted: it stops, changing nothing. A reading within twice its standard error of 0 V keeps the trim in use; the others set the trim in use plus the reading. At each step it first reads with the offset at +3 and −3 divisions (16 dither points each): half their difference is how far an offset of 3 divisions misses, and the step's offset scale corrects the slope (kept within twice its error). The zero trim's DAC excursion goes through the slope, so the trim in use is divided by the new scale before the reading is added. A record whose codes spread more than 2.5 is read again, up to three times: on the reference unit about one record in a few hundred left without its converter-core correction. The settings are restored after. It takes about 16 minutes. |
 | `GET /api/usercal/progress` | the procedure running: the event it is at and the share of its events done; after it, its result table |
 | `POST /api/usercal/point?ch=1&volts=1.532&comment=AA+cell` | gain points from a DC voltage the user knows (a battery or a supply read on a meter, a reference): `ch` 1, 2 or `both` (the same source on both inputs). It is measured at every step where it lands 1.5 to 3.8 divisions from 0 V with the offset at 0 (a 1.5 V cell: 0.5 and 1 V/div), dithered as the zeros are; each step adds a point with what the factory calibration read, and its factor is the least-squares fit through all its points, so each voltage adds to the calibration. A reading spreading more than 3 codes (not steady DC) or 0.8 to 1.25 off the voltage stops it, changing nothing. Measure the zeros first. |
+| `POST /api/usercal/response?ch=1&comment=10x+spring` | channel `ch` (1 or 2) magnitude response (front end, probe and ground lead together) from a clean fast-edged 50 % duty square wave of about 1 MHz (0.4–6 MHz accepted, at least 2 divisions, unclipped). Switches the other channel off for full single-channel rate, sets Normal acquisition, Edge rising trigger (Auto) and 5 µs/div, captures 60 full-rate raw records, fits the odd-harmonic comb onto a 4 MHz grid up to 200 MHz (bounded by Nyquist and SNR), saves and applies the entry, and restores all changed settings. |
 
-The procedures drive the scope through its own web API (the settings rows and `/api/record.bin`),
+The procedures drive the scope through its own web API (the settings rows, `/api/record.bin` and `/api/frame.bin?raw=1`),
 as a script would. On the reference unit a zero 0.5 V higher moved the readings down 0.509 V and
 0.498 V, and a gain factor of 1.05 scaled a square's swing by 1.050.
 

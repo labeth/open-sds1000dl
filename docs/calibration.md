@@ -3,7 +3,9 @@
 The factory calibration of every scope is in the vendor's calibration file, and this firmware uses
 all of it. You can add a calibration of your own on top of it, measured on your own scope: it
 corrects each V/div step's **zero** (where 0 V sits), its **offset** (how far the position knob's
-offset really moves the trace) and its **gain** (how many volts a division really is). The factory
+offset really moves the trace) and its **gain** (how many volts a division really is), and can
+also store each channel's **probe response** (front end and probe together) for bandwidth
+compensation on the super-resolution stack. The factory
 file is never changed; yours is a separate file you can delete at any time.
 
 On the SDS1102CML+ the project is developed on, the factory values were:
@@ -25,6 +27,9 @@ The numbers below are from the CML+ bench unit: the DL+ has the same front end, 
 * For the gain: a steady DC voltage (a bench supply or a battery) and a multimeter better than
   0.1 % on DC (most 4½-digit meters are). The scope reads to about 0.05 % after averaging, so the
   meter sets how good the gain gets.
+* For the probe response (optional, for super-resolution bandwidth compensation): a clean,
+  fast-edged square wave of about 1 MHz with 50 % duty cycle, and the probe (with its ground
+  connection) that you plan to use on that channel.
 * A computer on the same network, with `curl` (Linux and macOS have it; on Windows type `curl.exe`
   in PowerShell, not `curl`). The scope's address is at the top of its screen; below it is written
   `<scope-ip>`.
@@ -117,10 +122,86 @@ about 32 mV (10 mV/div) and 1 kΩ over 47 Ω about 67 mV (20 mV/div). The 2 and
 A point is refused if the source is not steady DC, if no step fits the voltage, or if it reads
 more than 20 % off the factory reading (usually a probe switched to 10x or a mistyped voltage).
 
+## Step 3: probe response (a few seconds per channel, optional)
+
+The web page's super-resolution stack can compensate the analog roll-off and probe peaking of a
+channel, flattening its response up toward the converter Nyquist limit. It only runs when a
+measured response table is stored for that channel; without one the compensation row stays hidden.
+
+### What to connect
+
+* A **clean, fast-edged square wave of about 1 MHz** (0.5 to 5 MHz works best; 0.4 to 6 MHz is
+  accepted) with **50 % duty cycle** (the procedure rejects a wave whose 2nd or 4th harmonic is
+  above 5 % of the fundamental).
+* Set the probe switch (for example 10x or 1x) and the scope's probe menu to the attenuation you
+  will actually use, and adjust V/div and offset so the square spans **at least 2 divisions**
+  peak-to-peak (4–6 divisions gives the best high-frequency signal-to-noise ratio) and **does not
+  clip** at the top or bottom of the screen.
+* Use a **short ground connection** — a probe ground spring, or the exact ground lead you will
+  measure with.
+
+> **Source quality matters:** the harmonic-comb fit assumes the source's odd harmonics fall as
+> 1/*m* (a clean, flat-top, fast-edged square). A ringing, slow-edged or poorly terminated source
+> is measured as part of the chain, and its defects will then be inverted onto every compensated
+> stack.
+
+### Running it
+
+Start the measurement for channel 1 (`ch=2` for channel 2; `comment` is optional and stored with
+the table):
+
+```
+curl -X POST 'http://<scope-ip>:8080/api/usercal/response?ch=1&comment=10x+spring'
+```
+
+You can also start it from the web page's Super-Res card, which calls the same address and reloads
+the scope's capabilities when it finishes.
+
+While it runs, the procedure temporarily turns the chosen channel **on** and the other channel
+**off** (so all converter cores sample that channel at full rate), sets acquisition mode to
+**Normal**, trigger to **Edge** rising on that channel in **Auto** mode, and timebase to
+**5 µs/div**. Your V/div, offset, coupling and probe setting are kept as you set them. It takes
+60 full-rate raw records, measures the odd harmonics against the inter-harmonic noise floor,
+resamples the magnitude response onto a 4 MHz grid from 0 Hz up to where harmonics stay above the
+floor (at most 200 MHz, bounded by the converter Nyquist), and finds the first −3 dB frequency.
+When it finishes — or if it stops with a refusal (silent, clipped, under 2 divisions, not 50 %
+duty, out-of-range frequency, or fewer than 8 points) — all changed settings are restored and a
+refused job changes nothing.
+
+### What it stores and what it belongs to
+
+The result is saved in `ota/user-cal-dl.json` under `response` (`ch`, `probe`, `df_hz`, `h`,
+`f3_hz`, `source_hz` and `comment`), keeping your zeros, offset scales, gain points and the other
+channel's response. Running it again for the same channel replaces only that channel's entry.
+
+The new table takes effect immediately without a restart: `GET /api/caps` publishes every stored
+channel under `vertical.chain` and the lowest positive −3 dB frequency as `vertical.chain_f3_hz`
+(advancing `caps_gen`), so open web pages pick it up on the next status poll.
+
+Each stored table belongs to **that probe, its ground lead and that channel**. Switching 1x/10x,
+swapping a ground spring for an alligator lead, changing probes or moving the probe to the other
+channel changes the high-frequency response — re-measure before using bandwidth compensation with
+the new setup.
+
+### Removing a probe response
+
+* **Remove only the probe response** (keeping zeros, offset scales and gain points): save the
+  current calibration with `curl -s http://<scope-ip>:8080/api/usercal`, extract its `user_cal`
+  object, delete the `"response"` field (or just the channel entry you want to drop), and upload
+  it back with
+  `curl -X PUT --data-binary @edited-cal.json http://<scope-ip>:8080/api/usercal`.
+* **Remove the entire user calibration:** `curl -X DELETE http://<scope-ip>:8080/api/usercal`, or
+  delete `ota/user-cal-dl.json` from the stick.
+
+In both cases `GET /api/caps` drops the removed channel immediately without a restart.
+
 ## Check it
 
 * `curl http://<scope-ip>:8080/api/usercal` shows what is in use: the zeros, the offset scales, the
-  gain factors and every point with its comment.
+  gain factors, every point with its comment, and any stored probe response tables.
+* `curl http://<scope-ip>:8080/api/caps` publishes any stored probe responses under
+  `vertical.chain` and their lowest −3 dB frequency as `vertical.chain_f3_hz` (both omitted when
+  no response is stored).
 * `curl http://<scope-ip>:8080/api/status` reports `"cal_source": "file + user-cal-dl.json"` while yours is in
   use (just `"file"` without it).
 * Measure one of your voltages again with the Mean measurement at the step it was taken on: it
